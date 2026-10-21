@@ -1,0 +1,32 @@
+import type { Segment } from "../store/editorStore";
+
+export const segDur = (s: Segment) => s.end - s.start;
+
+export const totalDuration = (tl: Segment[]) =>
+  tl.reduce((a, s) => a + segDur(s), 0);
+
+export function locate(tl: Segment[], t: number) {
+  if (tl.length === 0) return null;
+  let acc = 0;
+  for (let i = 0; i < tl.length; i++) {
+    const d = segDur(tl[i]);
+    if (t < acc + d) {
+      return { index: i, offset: Math.max(0, t - acc), segStart: acc };
+    }
+    acc += d;
+  }
+  const last = tl[tl.length - 1];
+  return {
+    index: tl.length - 1,
+    offset: segDur(last),
+    segStart: acc - segDur(last),
+  };
+}
+
+export function fmtTime(sec: number) {
+  const safe = Math.max(0, sec);
+  const m = Math.floor(safe / 60);
+  const s = Math.floor(safe % 60).toString().padStart(2, "0");
+  const tenth = Math.floor((safe * 10) % 10);
+  return `${m}:${s}.${tenth}`;
+}

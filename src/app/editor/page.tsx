@@ -1,3 +1,7 @@
+import MediaPanel from "../../components/editor/MediaPanel";
+import PreviewPlayer from "../../components/editor/PreviewPlayer";
+import Timeline from "../../components/editor/Timeline";
+
 export default function EditorPage() {
   return (
     <div className="grid h-screen grid-rows-[48px_1fr_260px] bg-neutral-950 text-neutral-100">
@@ -11,14 +15,18 @@ export default function EditorPage() {
       </header>
 
       <div className="grid min-h-0 grid-cols-[280px_1fr_300px]">
-        <aside className="border-r border-neutral-800 p-3">Media</aside>
-        <section className="flex items-center justify-center bg-black">
-          Preview
+        <aside className="min-h-0 border-r border-neutral-800 p-3">
+          <MediaPanel />
+        </aside>
+        <section className="flex min-h-0 items-center justify-center overflow-hidden bg-black p-2">
+          <PreviewPlayer />
         </section>
         <aside className="border-l border-neutral-800 p-3">Properties</aside>
       </div>
 
-      <footer className="border-t border-neutral-800 p-3">Timeline</footer>
+      <footer className="min-h-0 border-t border-neutral-800">
+        <Timeline />
+      </footer>
     </div>
   );
 }
