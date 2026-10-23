@@ -1,13 +1,25 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { useEditorStore } from "../../store/editorStore";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { useEditorStore, type TextOverlay } from "../../store/editorStore";
 import { locate, totalDuration } from "../../lib/timeline";
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState({ left: 0, top: 0, width: 0, height: 0 });
+
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
+  const texts = useEditorStore((s) => s.texts);
+  const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
 
@@ -15,6 +27,28 @@ export default function PreviewPlayer() {
   const seg = loc ? timeline[loc.index] : null;
   const clip = seg ? clips.find((c) => c.id === seg.clipId) : null;
   const sourceTime = seg && loc ? seg.start + loc.offset : 0;
+
+  // Video displayed rect track cheyyadam (overlay position kosam)
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const update = () =>
+      setRect({
+        left: v.offsetLeft,
+        top: v.offsetTop,
+        width: v.offsetWidth,
+        height: v.offsetHeight,
+      });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(v);
+    if (wrapRef.current) ro.observe(wrapRef.current);
+    v.addEventListener("loadedmetadata", update);
+    return () => {
+      ro.disconnect();
+      v.removeEventListener("loadedmetadata", update);
+    };
+  }, [clip?.url]);
 
   // Segment leda clip maarinappudu: src set chesi correct time ki seek
   useEffect(() => {
@@ -48,6 +82,7 @@ export default function PreviewPlayer() {
     const v = videoRef.current;
     if (v) v.volume = seg?.volume ?? 1;
   }, [seg?.id, seg?.volume]);
+
   // Play / pause
   useEffect(() => {
     const v = videoRef.current;
@@ -86,16 +121,83 @@ export default function PreviewPlayer() {
     return () => cancelAnimationFrame(raf);
   }, [isPlaying]);
 
+  function startDrag(e: ReactPointerEvent, t: TextOverlay) {
+    e.preventDefault();
+    e.stopPropagation();
+    const st = useEditorStore.getState();
+    st.selectText(t.id);
+    st.beginEdit();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const ox = t.x;
+    const oy = t.y;
+    const w = rect.width || 1;
+    const h = rect.height || 1;
+    const move = (ev: PointerEvent) => {
+      useEditorStore.getState().updateText(t.id, {
+        x: clamp(ox + ((ev.clientX - sx) / w) * 100, 0, 100),
+        y: clamp(oy + ((ev.clientY - sy) / h) * 100, 0, 100),
+      });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  const visible = texts.filter(
+    (t) => playhead >= t.start && playhead < t.start + t.duration
+  );
+
   return (
-    <>
-      {!clip && (
-        <p className="text-neutral-500">Import a video to preview</p>
-      )}
+    <div
+      ref={wrapRef}
+      className="relative flex h-full w-full items-center justify-center"
+    >
+      {!clip && <p className="text-neutral-500">Import a video to preview</p>}
       <video
         ref={videoRef}
         playsInline
         className={`max-h-full max-w-full ${clip ? "" : "hidden"}`}
       />
-    </>
+      {clip && (
+        <div
+          className="pointer-events-none absolute overflow-hidden"
+          style={{
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          }}
+        >
+          {visible.map((t) => (
+            <div
+              key={t.id}
+              onPointerDown={(e) => startDrag(e, t)}
+              className={`pointer-events-auto absolute cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
+                t.id === selectedTextId
+                  ? "outline outline-dashed outline-cyan-400"
+                  : ""
+              }`}
+              style={{
+                left: `${t.x}%`,
+                top: `${t.y}%`,
+                transform: "translate(-50%, -50%)",
+                maxWidth: "95%",
+                fontSize: (rect.height * t.size) / 100,
+                color: t.color,
+                fontWeight: t.bold ? 700 : 400,
+                fontFamily: t.font,
+                textShadow: "0 1px 4px rgba(0,0,0,0.8)",
+              }}
+            >
+              {t.text}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

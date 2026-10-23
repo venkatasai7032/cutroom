@@ -15,6 +15,21 @@ export type Segment = {
   volume: number;
 };
 
+export type TextOverlay = {
+  id: string;
+  text: string;
+  start: number;
+  duration: number;
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+  bold: boolean;
+  font: string;
+};
+
+type Snapshot = { timeline: Segment[]; texts: TextOverlay[] };
+
 const MIN_SEG = 0.2;
 const uid = () => crypto.randomUUID();
 const total = (tl: Segment[]) => tl.reduce((a, s) => a + (s.end - s.start), 0);
@@ -22,36 +37,48 @@ const total = (tl: Segment[]) => tl.reduce((a, s) => a + (s.end - s.start), 0);
 type EditorState = {
   clips: Clip[];
   timeline: Segment[];
+  texts: TextOverlay[];
   selectedSegmentId: string | null;
+  selectedTextId: string | null;
   playhead: number;
   isPlaying: boolean;
-  past: Segment[][];
-  future: Segment[][];
+  past: Snapshot[];
+  future: Snapshot[];
   addClip: (clip: Clip) => void;
   addToTimeline: (clipId: string) => void;
   removeClip: (id: string) => void;
   selectSegment: (id: string | null) => void;
+  selectText: (id: string | null) => void;
   setPlayhead: (t: number) => void;
   setPlaying: (p: boolean) => void;
   togglePlay: () => void;
   splitAtPlayhead: () => void;
   deleteSelected: () => void;
-  beginTrim: () => void;
+  beginEdit: () => void;
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
+  addText: () => void;
+  updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
   undo: () => void;
   redo: () => void;
 };
 
+const snap = (s: EditorState): Snapshot => ({
+  timeline: s.timeline,
+  texts: s.texts,
+});
+
 const withHistory = (s: EditorState) => ({
-  past: [...s.past.slice(-49), s.timeline],
-  future: [] as Segment[][],
+  past: [...s.past.slice(-49), snap(s)],
+  future: [] as Snapshot[],
 });
 
 export const useEditorStore = create<EditorState>((set) => ({
   clips: [],
   timeline: [],
+  texts: [],
   selectedSegmentId: null,
+  selectedTextId: null,
   playhead: 0,
   isPlaying: false,
   past: [],
@@ -99,7 +126,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       };
     }),
 
-  selectSegment: (id) => set({ selectedSegmentId: id }),
+  selectSegment: (id) => set({ selectedSegmentId: id, selectedTextId: null }),
+  selectText: (id) => set({ selectedTextId: id, selectedSegmentId: null }),
   setPlayhead: (t) => set({ playhead: t }),
   setPlaying: (p) => set({ isPlaying: p }),
 
@@ -133,6 +161,7 @@ export const useEditorStore = create<EditorState>((set) => ({
               ...s.timeline.slice(i + 1),
             ],
             selectedSegmentId: right.id,
+            selectedTextId: null,
           };
         }
         acc += dur;
@@ -142,6 +171,13 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   deleteSelected: () =>
     set((s) => {
+      if (s.selectedTextId) {
+        return {
+          ...withHistory(s),
+          texts: s.texts.filter((x) => x.id !== s.selectedTextId),
+          selectedTextId: null,
+        };
+      }
       if (!s.selectedSegmentId) return {};
       const timeline = s.timeline.filter((x) => x.id !== s.selectedSegmentId);
       return {
@@ -152,7 +188,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       };
     }),
 
-  beginTrim: () => set((s) => withHistory(s)),
+  beginEdit: () => set((s) => withHistory(s)),
 
   trimSegment: (id, edge, value) =>
     set((s) => {
@@ -178,18 +214,59 @@ export const useEditorStore = create<EditorState>((set) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
     })),
 
+  addText: () =>
+    set((s) => {
+      const t = total(s.timeline);
+      if (t === 0) return {};
+      const start = Math.min(s.playhead, Math.max(0, t - 0.5));
+      const duration = Math.max(0.5, Math.min(3, t - start));
+      const item: TextOverlay = {
+        id: uid(),
+        text: "Your text",
+        start,
+        duration,
+        x: 50,
+        y: 80,
+        size: 7,
+        color: "#ffffff",
+        bold: true,
+        font: "Arial, sans-serif",
+      };
+      return {
+        ...withHistory(s),
+        texts: [...s.texts, item],
+        selectedTextId: item.id,
+        selectedSegmentId: null,
+      };
+    }),
+
+  updateText: (id, patch) =>
+    set((s) => ({
+      texts: s.texts.map((x) => {
+        if (x.id !== id) return x;
+        const next = { ...x, ...patch };
+        next.start = Math.max(0, next.start);
+        next.duration = Math.max(MIN_SEG, next.duration);
+        return next;
+      }),
+    })),
+
   undo: () =>
     set((s) => {
       if (s.past.length === 0) return {};
       const prev = s.past[s.past.length - 1];
       return {
         past: s.past.slice(0, -1),
-        future: [s.timeline, ...s.future],
-        timeline: prev,
-        selectedSegmentId: prev.some((x) => x.id === s.selectedSegmentId)
+        future: [snap(s), ...s.future],
+        timeline: prev.timeline,
+        texts: prev.texts,
+        selectedSegmentId: prev.timeline.some((x) => x.id === s.selectedSegmentId)
           ? s.selectedSegmentId
           : null,
-        playhead: Math.min(s.playhead, total(prev)),
+        selectedTextId: prev.texts.some((x) => x.id === s.selectedTextId)
+          ? s.selectedTextId
+          : null,
+        playhead: Math.min(s.playhead, total(prev.timeline)),
         isPlaying: false,
       };
     }),
@@ -199,13 +276,17 @@ export const useEditorStore = create<EditorState>((set) => ({
       if (s.future.length === 0) return {};
       const next = s.future[0];
       return {
-        past: [...s.past, s.timeline],
+        past: [...s.past, snap(s)],
         future: s.future.slice(1),
-        timeline: next,
-        selectedSegmentId: next.some((x) => x.id === s.selectedSegmentId)
+        timeline: next.timeline,
+        texts: next.texts,
+        selectedSegmentId: next.timeline.some((x) => x.id === s.selectedSegmentId)
           ? s.selectedSegmentId
           : null,
-        playhead: Math.min(s.playhead, total(next)),
+        selectedTextId: next.texts.some((x) => x.id === s.selectedTextId)
+          ? s.selectedTextId
+          : null,
+        playhead: Math.min(s.playhead, total(next.timeline)),
         isPlaying: false,
       };
     }),

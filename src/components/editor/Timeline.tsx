@@ -6,7 +6,11 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useEditorStore, type Segment } from "../../store/editorStore";
+import {
+  useEditorStore,
+  type Segment,
+  type TextOverlay,
+} from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 
 export default function Timeline() {
@@ -15,15 +19,18 @@ export default function Timeline() {
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
+  const texts = useEditorStore((s) => s.texts);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const selectedId = useEditorStore((s) => s.selectedSegmentId);
+  const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
   const togglePlay = useEditorStore((s) => s.togglePlay);
   const splitAtPlayhead = useEditorStore((s) => s.splitAtPlayhead);
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
   const selectSegment = useEditorStore((s) => s.selectSegment);
+  const addText = useEditorStore((s) => s.addText);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
 
@@ -38,7 +45,8 @@ export default function Timeline() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLInputElement | null;
       const tag = el?.tagName;
-      if ((tag === "INPUT" && el?.type !== "range") || tag === "TEXTAREA") return;
+      if (tag === "TEXTAREA" || tag === "SELECT") return;
+      if (tag === "INPUT" && el?.type !== "range") return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
@@ -55,13 +63,15 @@ export default function Timeline() {
         togglePlay();
       } else if (e.key === "s" || e.key === "S") {
         splitAtPlayhead();
+      } else if (e.key === "t" || e.key === "T") {
+        addText();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         deleteSelected();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, splitAtPlayhead, deleteSelected, undo, redo]);
+  }, [togglePlay, splitAtPlayhead, deleteSelected, addText, undo, redo]);
 
   function startTrim(
     e: ReactPointerEvent,
@@ -73,12 +83,46 @@ export default function Timeline() {
     const st = useEditorStore.getState();
     st.selectSegment(seg.id);
     st.setPlaying(false);
-    st.beginTrim();
+    st.beginEdit();
     const startX = e.clientX;
     const orig = edge === "start" ? seg.start : seg.end;
     const move = (ev: PointerEvent) => {
       const dt = (ev.clientX - startX) / pps;
       useEditorStore.getState().trimSegment(seg.id, edge, orig + dt);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
+  function startTextDrag(
+    e: ReactPointerEvent,
+    t: TextOverlay,
+    mode: "move" | "resize"
+  ) {
+    e.stopPropagation();
+    e.preventDefault();
+    const st = useEditorStore.getState();
+    st.selectText(t.id);
+    st.setPlaying(false);
+    st.beginEdit();
+    const startX = e.clientX;
+    const limit = totalDuration(st.timeline);
+    const move = (ev: PointerEvent) => {
+      const dt = (ev.clientX - startX) / pps;
+      const update = useEditorStore.getState().updateText;
+      if (mode === "move") {
+        update(t.id, {
+          start: Math.max(0, Math.min(t.start + dt, limit - t.duration)),
+        });
+      } else {
+        update(t.id, {
+          duration: Math.max(0.2, Math.min(t.duration + dt, limit - t.start)),
+        });
+      }
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -100,7 +144,14 @@ export default function Timeline() {
         <button onClick={splitAtPlayhead} className={btn}>
           Split (S)
         </button>
-        <button onClick={deleteSelected} disabled={!selectedId} className={btn}>
+        <button onClick={addText} disabled={total === 0} className={btn}>
+          + Text (T)
+        </button>
+        <button
+          onClick={deleteSelected}
+          disabled={!selectedId && !selectedTextId}
+          className={btn}
+        >
           Delete
         </button>
         <button onClick={undo} disabled={!canUndo} className={btn}>
@@ -181,6 +232,28 @@ export default function Timeline() {
                   </div>
                 );
               })}
+            </div>
+
+            <div className="relative mt-2 h-8">
+              {texts.map((t) => (
+                <div
+                  key={t.id}
+                  onPointerDown={(e) => startTextDrag(e, t, "move")}
+                  onClick={(e) => e.stopPropagation()}
+                  className={`absolute top-0 h-full cursor-grab touch-none overflow-hidden rounded border px-2 text-xs leading-7 ${
+                    selectedTextId === t.id
+                      ? "border-amber-300 bg-amber-900/60"
+                      : "border-neutral-700 bg-neutral-800"
+                  }`}
+                  style={{ left: t.start * pps, width: t.duration * pps }}
+                >
+                  <span className="block truncate pr-2">T {t.text}</span>
+                  <div
+                    onPointerDown={(e) => startTextDrag(e, t, "resize")}
+                    className="absolute top-0 right-0 h-full w-2 cursor-ew-resize bg-amber-300/60"
+                  />
+                </div>
+              ))}
             </div>
 
             <div
