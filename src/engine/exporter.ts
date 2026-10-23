@@ -1,0 +1,253 @@
+import type { AudioBufferSource } from "mediabunny";
+import {
+  useEditorStore,
+  type Segment,
+  type TextOverlay,
+} from "../store/editorStore";
+import { locate, totalDuration } from "../lib/timeline";
+
+export type ExportOptions = {
+  shortSide: number;
+  fps: number;
+  onProgress: (done: number, total: number, phase: string) => void;
+  isCancelled: () => boolean;
+};
+
+function loadVideo(url: string): Promise<HTMLVideoElement> {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement("video");
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onloadeddata = () => resolve(v);
+    v.onerror = () => reject(new Error("Video load avvaledu"));
+    v.src = url;
+  });
+}
+
+function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) {
+      resolve();
+      return;
+    }
+    const done = () => {
+      v.removeEventListener("seeked", done);
+      resolve();
+    };
+    v.addEventListener("seeked", done);
+    v.currentTime = t;
+  });
+}
+
+async function renderAudio(
+  timeline: Segment[],
+  urlByClip: Map<string, string>,
+  total: number
+): Promise<AudioBuffer | null> {
+  const sampleRate = 48000;
+  const ctx = new AudioContext({ sampleRate });
+  const decoded = new Map<string, AudioBuffer>();
+  for (const [id, url] of urlByClip) {
+    try {
+      const data = await (await fetch(url)).arrayBuffer();
+      decoded.set(id, await ctx.decodeAudioData(data));
+    } catch {
+      // ee clip ki audio ledu leda decode avvaledu
+    }
+  }
+  await ctx.close();
+  if (decoded.size === 0) return null;
+
+  const off = new OfflineAudioContext(
+    2,
+    Math.ceil(total * sampleRate),
+    sampleRate
+  );
+  let at = 0;
+  for (const seg of timeline) {
+    const dur = seg.end - seg.start;
+    const buf = decoded.get(seg.clipId);
+    if (buf) {
+      const src = off.createBufferSource();
+      src.buffer = buf;
+      const gain = off.createGain();
+      gain.gain.value = seg.volume;
+      src.connect(gain);
+      gain.connect(off.destination);
+      src.start(at, seg.start, dur);
+    }
+    at += dur;
+  }
+  return off.startRendering();
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number
+): string[] {
+  const out: string[] = [];
+  for (const para of text.split("\n")) {
+    let line = "";
+    for (const word of para.split(" ")) {
+      const test = line ? line + " " + word : word;
+      if (line && ctx.measureText(test).width > maxW) {
+        out.push(line);
+        line = word;
+      } else {
+        line = test;
+      }
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function drawText(
+  ctx: CanvasRenderingContext2D,
+  tx: TextOverlay,
+  W: number,
+  H: number
+) {
+  const px = (H * tx.size) / 100;
+  ctx.font = `${tx.bold ? 700 : 400} ${px}px ${tx.font}`;
+  ctx.fillStyle = tx.color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,0.8)";
+  ctx.shadowBlur = Math.max(2, H * 0.008);
+  ctx.shadowOffsetY = Math.max(1, H * 0.003);
+  const lines = wrapLines(ctx, tx.text, W * 0.95);
+  const lh = px * 1.25;
+  const top = (tx.y / 100) * H - ((lines.length - 1) * lh) / 2;
+  lines.forEach((ln, i) => {
+    ctx.fillText(ln, (tx.x / 100) * W, top + i * lh);
+  });
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+}
+
+async function renderFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  timeline: Segment[],
+  videos: Map<string, HTMLVideoElement>,
+  texts: TextOverlay[]
+) {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  const loc = locate(timeline, t);
+  if (loc) {
+    const seg = timeline[loc.index];
+    const v = videos.get(seg.clipId);
+    if (v) {
+      const target = Math.min(
+        Math.max(0, seg.start + loc.offset),
+        Math.max(0, v.duration - 0.001)
+      );
+      await seekTo(v, target);
+      const s = Math.min(W / v.videoWidth, H / v.videoHeight);
+      const dw = v.videoWidth * s;
+      const dh = v.videoHeight * s;
+      ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
+  }
+  for (const tx of texts) {
+    if (t >= tx.start && t < tx.start + tx.duration) drawText(ctx, tx, W, H);
+  }
+}
+
+export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
+  if (typeof VideoEncoder === "undefined") {
+    throw new Error(
+      "Ee browser lo export support ledu. Chrome leda Edge vadandi."
+    );
+  }
+  const { timeline, clips, texts } = useEditorStore.getState();
+  const total = totalDuration(timeline);
+  if (timeline.length === 0 || total <= 0) {
+    throw new Error("Timeline lo emi ledu. Mundu video import cheyyandi.");
+  }
+
+  const mb = await import("mediabunny");
+  const videos = new Map<string, HTMLVideoElement>();
+  const urlByClip = new Map<string, string>();
+
+  try {
+    opts.onProgress(0, 1, "Videos prepare avtunnayi");
+    for (const id of new Set(timeline.map((s) => s.clipId))) {
+      const clip = clips.find((c) => c.id === id);
+      if (!clip) continue;
+      urlByClip.set(id, clip.url);
+      videos.set(id, await loadVideo(clip.url));
+    }
+    const first = videos.get(timeline[0].clipId);
+    if (!first) throw new Error("Clip dorakaledu");
+
+    const srcW = first.videoWidth;
+    const srcH = first.videoHeight;
+    const scale = Math.min(1, opts.shortSide / Math.min(srcW, srcH));
+    const W = Math.max(2, Math.round((srcW * scale) / 2) * 2);
+    const H = Math.max(2, Math.round((srcH * scale) / 2) * 2);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas create avvaledu");
+
+    opts.onProgress(0, 1, "Audio mix avtundi");
+    const audioBuffer = await renderAudio(timeline, urlByClip, total);
+
+    const output = new mb.Output({
+      format: new mb.Mp4OutputFormat(),
+      target: new mb.BufferTarget(),
+    });
+    const videoSource = new mb.CanvasSource(canvas, {
+      codec: "avc",
+      bitrate: mb.QUALITY_HIGH,
+    });
+    output.addVideoTrack(videoSource);
+
+    let audioSource: AudioBufferSource | null = null;
+    if (audioBuffer) {
+      const codec = (await mb.canEncodeAudio("aac")) ? "aac" : "opus";
+      audioSource = new mb.AudioBufferSource({ codec, bitrate: 128e3 });
+      output.addAudioTrack(audioSource);
+    }
+
+    await output.start();
+    if (audioSource && audioBuffer) await audioSource.add(audioBuffer);
+
+    const frames = Math.max(1, Math.round(total * opts.fps));
+    for (let i = 0; i < frames; i++) {
+      if (opts.isCancelled()) {
+        await output.cancel();
+        return null;
+      }
+      const t = Math.min(i / opts.fps, total - 0.001);
+      await renderFrame(ctx, W, H, t, timeline, videos, texts);
+      await videoSource.add(i / opts.fps, 1 / opts.fps);
+      if (i % 3 === 0 || i === frames - 1) {
+        opts.onProgress(i + 1, frames, "Frames render avtunnayi");
+      }
+    }
+
+    videoSource.close();
+    audioSource?.close();
+    await output.finalize();
+
+    const buffer = output.target.buffer;
+    if (!buffer) throw new Error("Export file create avvaledu");
+    return new Blob([buffer], { type: "video/mp4" });
+  } finally {
+    videos.forEach((v) => {
+      v.removeAttribute("src");
+      v.load();
+    });
+  }
+}

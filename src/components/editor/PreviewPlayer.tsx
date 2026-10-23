@@ -185,7 +185,7 @@ export default function PreviewPlayer() {
                 left: `${t.x}%`,
                 top: `${t.y}%`,
                 transform: "translate(-50%, -50%)",
-                maxWidth: "95%",
+                width: "max-content", maxWidth: "95%",
                 fontSize: (rect.height * t.size) / 100,
                 color: t.color,
                 fontWeight: t.bold ? 700 : 400,

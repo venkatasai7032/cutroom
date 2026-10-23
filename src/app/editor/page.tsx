@@ -1,3 +1,4 @@
+import ExportButton from "../../components/editor/ExportButton";
 import MediaPanel from "../../components/editor/MediaPanel";
 import PreviewPlayer from "../../components/editor/PreviewPlayer";
 import PropertiesPanel from "../../components/editor/PropertiesPanel";
@@ -10,9 +11,7 @@ export default function EditorPage() {
         <span className="font-bold">
           Cut<span className="text-cyan-400">room</span>
         </span>
-        <button className="rounded bg-cyan-400 px-4 py-1.5 text-sm font-semibold text-black">
-          Export
-        </button>
+        <ExportButton />
       </header>
 
       <div className="grid min-h-0 grid-cols-[280px_1fr_300px]">
