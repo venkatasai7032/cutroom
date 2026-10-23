@@ -1,7 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useEditorStore } from "../../store/editorStore";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { useEditorStore, type Segment } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 
 export default function Timeline() {
@@ -13,10 +18,14 @@ export default function Timeline() {
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const selectedId = useEditorStore((s) => s.selectedSegmentId);
+  const canUndo = useEditorStore((s) => s.past.length > 0);
+  const canRedo = useEditorStore((s) => s.future.length > 0);
   const togglePlay = useEditorStore((s) => s.togglePlay);
   const splitAtPlayhead = useEditorStore((s) => s.splitAtPlayhead);
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
   const selectSegment = useEditorStore((s) => s.selectSegment);
+  const undo = useEditorStore((s) => s.undo);
+  const redo = useEditorStore((s) => s.redo);
 
   const total = totalDuration(timeline);
   const step = pps >= 50 ? 1 : 5;
@@ -27,9 +36,20 @@ export default function Timeline() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-      if (e.code === "Space") {
+      const el = e.target as HTMLInputElement | null;
+      const tag = el?.tagName;
+      if ((tag === "INPUT" && el?.type !== "range") || tag === "TEXTAREA") return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && (e.key === "y" || e.key === "Y")) {
+        e.preventDefault();
+        redo();
+      } else if (mod) {
+        return;
+      } else if (e.code === "Space") {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur();
         togglePlay();
@@ -41,7 +61,32 @@ export default function Timeline() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, splitAtPlayhead, deleteSelected]);
+  }, [togglePlay, splitAtPlayhead, deleteSelected, undo, redo]);
+
+  function startTrim(
+    e: ReactPointerEvent,
+    seg: Segment,
+    edge: "start" | "end"
+  ) {
+    e.stopPropagation();
+    e.preventDefault();
+    const st = useEditorStore.getState();
+    st.selectSegment(seg.id);
+    st.setPlaying(false);
+    st.beginTrim();
+    const startX = e.clientX;
+    const orig = edge === "start" ? seg.start : seg.end;
+    const move = (ev: PointerEvent) => {
+      const dt = (ev.clientX - startX) / pps;
+      useEditorStore.getState().trimSegment(seg.id, edge, orig + dt);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
 
   const btn =
     "rounded bg-neutral-800 px-3 py-1 hover:bg-neutral-700 disabled:opacity-40";
@@ -57,6 +102,12 @@ export default function Timeline() {
         </button>
         <button onClick={deleteSelected} disabled={!selectedId} className={btn}>
           Delete
+        </button>
+        <button onClick={undo} disabled={!canUndo} className={btn}>
+          Undo
+        </button>
+        <button onClick={redo} disabled={!canRedo} className={btn}>
+          Redo
         </button>
         <span className="ml-2 font-mono text-neutral-400">
           {fmtTime(playhead)} / {fmtTime(total)}
@@ -109,14 +160,24 @@ export default function Timeline() {
                   <div
                     key={seg.id}
                     onClick={() => selectSegment(seg.id)}
-                    className={`h-full shrink-0 overflow-hidden rounded border px-2 py-1 text-xs ${
+                    className={`relative h-full shrink-0 overflow-hidden rounded border text-xs ${
                       selected
                         ? "border-cyan-400 bg-cyan-900/60"
                         : "border-neutral-700 bg-neutral-800"
                     }`}
                     style={{ width: segDur(seg) * pps }}
                   >
-                    <span className="block truncate">{clip?.name}</span>
+                    <div
+                      onPointerDown={(e) => startTrim(e, seg, "start")}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute top-0 left-0 z-10 h-full w-2 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300"
+                    />
+                    <span className="block truncate px-3 py-1">{clip?.name}</span>
+                    <div
+                      onPointerDown={(e) => startTrim(e, seg, "end")}
+                      onClick={(e) => e.stopPropagation()}
+                      className="absolute top-0 right-0 z-10 h-full w-2 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300"
+                    />
                   </div>
                 );
               })}

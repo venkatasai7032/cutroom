@@ -1,5 +1,6 @@
 import MediaPanel from "../../components/editor/MediaPanel";
 import PreviewPlayer from "../../components/editor/PreviewPlayer";
+import PropertiesPanel from "../../components/editor/PropertiesPanel";
 import Timeline from "../../components/editor/Timeline";
 
 export default function EditorPage() {
@@ -21,7 +22,9 @@ export default function EditorPage() {
         <section className="flex min-h-0 items-center justify-center overflow-hidden bg-black p-2">
           <PreviewPlayer />
         </section>
-        <aside className="border-l border-neutral-800 p-3">Properties</aside>
+        <aside className="min-h-0 overflow-y-auto border-l border-neutral-800 p-3">
+          <PropertiesPanel />
+        </aside>
       </div>
 
       <footer className="min-h-0 border-t border-neutral-800">

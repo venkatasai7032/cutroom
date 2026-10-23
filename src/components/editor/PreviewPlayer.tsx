@@ -43,6 +43,11 @@ export default function PreviewPlayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seg?.id, clip?.url]);
 
+  // Segment volume
+  useEffect(() => {
+    const v = videoRef.current;
+    if (v) v.volume = seg?.volume ?? 1;
+  }, [seg?.id, seg?.volume]);
   // Play / pause
   useEffect(() => {
     const v = videoRef.current;
