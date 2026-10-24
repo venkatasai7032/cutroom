@@ -21,14 +21,27 @@ function readMeta(url: string): Promise<Meta> {
   });
 }
 
+function readAudioDuration(url: string): Promise<number> {
+  return new Promise((resolve) => {
+    const a = document.createElement("audio");
+    a.preload = "metadata";
+    a.onloadedmetadata = () =>
+      resolve(Number.isFinite(a.duration) ? a.duration : 0);
+    a.onerror = () => resolve(0);
+    a.src = url;
+  });
+}
+
 export default function MediaPanel() {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const audioInput = useRef<HTMLInputElement>(null);
   const clips = useEditorStore((s) => s.clips);
   const addClip = useEditorStore((s) => s.addClip);
+  const addAudio = useEditorStore((s) => s.addAudio);
   const removeClip = useEditorStore((s) => s.removeClip);
   const addToTimeline = useEditorStore((s) => s.addToTimeline);
 
-  async function onFiles(e: ChangeEvent<HTMLInputElement>) {
+  async function onVideos(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     for (const file of files) {
       const url = URL.createObjectURL(file);
@@ -38,21 +51,48 @@ export default function MediaPanel() {
     e.target.value = "";
   }
 
+  async function onMusic(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      const duration = await readAudioDuration(url);
+      if (!duration) {
+        alert("Ee audio file read avvaledu. mp3 / wav / m4a try cheyyandi.");
+        continue;
+      }
+      addAudio({ id: crypto.randomUUID(), name: file.name, url, duration });
+    }
+    e.target.value = "";
+  }
+
   return (
     <div className="flex h-full flex-col gap-3">
       <input
-        ref={inputRef}
+        ref={videoInput}
         type="file"
         accept="video/*"
         multiple
-        onChange={onFiles}
+        onChange={onVideos}
+        className="hidden"
+      />
+      <input
+        ref={audioInput}
+        type="file"
+        accept="audio/*"
+        onChange={onMusic}
         className="hidden"
       />
       <button
-        onClick={() => inputRef.current?.click()}
+        onClick={() => videoInput.current?.click()}
         className="rounded bg-cyan-400 px-3 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
       >
         + Import video
+      </button>
+      <button
+        onClick={() => audioInput.current?.click()}
+        className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
+      >
+        + Add music
       </button>
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (

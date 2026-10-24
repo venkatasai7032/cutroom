@@ -1,5 +1,11 @@
+import AudioPlayback from "../../components/editor/AudioPlayback";
 import EditorLayout from "../../components/editor/EditorLayout";
 
 export default function EditorPage() {
-  return <EditorLayout />;
+  return (
+    <>
+      <AudioPlayback />
+      <EditorLayout />
+    </>
+  );
 }

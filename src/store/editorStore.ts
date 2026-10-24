@@ -45,7 +45,27 @@ export type TextOverlay = {
   font: string;
 };
 
-type Snapshot = { timeline: Segment[]; texts: TextOverlay[] };
+export type AudioClip = {
+  id: string;
+  name: string;
+  url: string;
+  duration: number;
+};
+
+export type AudioItem = {
+  id: string;
+  audioId: string;
+  start: number;
+  offset: number;
+  duration: number;
+  volume: number;
+};
+
+type Snapshot = {
+  timeline: Segment[];
+  texts: TextOverlay[];
+  audio: AudioItem[];
+};
 
 const MIN_SEG = 0.2;
 const uid = () => crypto.randomUUID();
@@ -55,10 +75,14 @@ type EditorState = {
   clips: Clip[];
   timeline: Segment[];
   texts: TextOverlay[];
+  audioClips: AudioClip[];
+  audio: AudioItem[];
   selectedSegmentId: string | null;
   selectedTextId: string | null;
+  selectedAudioId: string | null;
   playhead: number;
   isPlaying: boolean;
+  isRecording: boolean;
   past: Snapshot[];
   future: Snapshot[];
   addClip: (clip: Clip) => void;
@@ -66,8 +90,10 @@ type EditorState = {
   removeClip: (id: string) => void;
   selectSegment: (id: string | null) => void;
   selectText: (id: string | null) => void;
+  selectAudio: (id: string | null) => void;
   setPlayhead: (t: number) => void;
   setPlaying: (p: boolean) => void;
+  setRecording: (r: boolean) => void;
   togglePlay: () => void;
   splitAtPlayhead: () => void;
   deleteSelected: () => void;
@@ -77,6 +103,8 @@ type EditorState = {
   setFx: (id: string, patch: Partial<Fx>) => void;
   addText: () => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
+  addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
+  updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
   undo: () => void;
   redo: () => void;
 };
@@ -84,6 +112,7 @@ type EditorState = {
 const snap = (s: EditorState): Snapshot => ({
   timeline: s.timeline,
   texts: s.texts,
+  audio: s.audio,
 });
 
 const withHistory = (s: EditorState) => ({
@@ -91,14 +120,35 @@ const withHistory = (s: EditorState) => ({
   future: [] as Snapshot[],
 });
 
+const restore = (s: EditorState, p: Snapshot) => ({
+  timeline: p.timeline,
+  texts: p.texts,
+  audio: p.audio,
+  selectedSegmentId: p.timeline.some((x) => x.id === s.selectedSegmentId)
+    ? s.selectedSegmentId
+    : null,
+  selectedTextId: p.texts.some((x) => x.id === s.selectedTextId)
+    ? s.selectedTextId
+    : null,
+  selectedAudioId: p.audio.some((x) => x.id === s.selectedAudioId)
+    ? s.selectedAudioId
+    : null,
+  playhead: Math.min(s.playhead, total(p.timeline)),
+  isPlaying: false,
+});
+
 export const useEditorStore = create<EditorState>((set) => ({
   clips: [],
   timeline: [],
   texts: [],
+  audioClips: [],
+  audio: [],
   selectedSegmentId: null,
   selectedTextId: null,
+  selectedAudioId: null,
   playhead: 0,
   isPlaying: false,
+  isRecording: false,
   past: [],
   future: [],
 
@@ -144,10 +194,15 @@ export const useEditorStore = create<EditorState>((set) => ({
       };
     }),
 
-  selectSegment: (id) => set({ selectedSegmentId: id, selectedTextId: null }),
-  selectText: (id) => set({ selectedTextId: id, selectedSegmentId: null }),
+  selectSegment: (id) =>
+    set({ selectedSegmentId: id, selectedTextId: null, selectedAudioId: null }),
+  selectText: (id) =>
+    set({ selectedTextId: id, selectedSegmentId: null, selectedAudioId: null }),
+  selectAudio: (id) =>
+    set({ selectedAudioId: id, selectedSegmentId: null, selectedTextId: null }),
   setPlayhead: (t) => set({ playhead: t }),
   setPlaying: (p) => set({ isPlaying: p }),
+  setRecording: (r) => set({ isRecording: r }),
 
   togglePlay: () =>
     set((s) => {
@@ -180,6 +235,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             ],
             selectedSegmentId: right.id,
             selectedTextId: null,
+            selectedAudioId: null,
           };
         }
         acc += dur;
@@ -194,6 +250,13 @@ export const useEditorStore = create<EditorState>((set) => ({
           ...withHistory(s),
           texts: s.texts.filter((x) => x.id !== s.selectedTextId),
           selectedTextId: null,
+        };
+      }
+      if (s.selectedAudioId) {
+        return {
+          ...withHistory(s),
+          audio: s.audio.filter((x) => x.id !== s.selectedAudioId),
+          selectedAudioId: null,
         };
       }
       if (!s.selectedSegmentId) return {};
@@ -227,16 +290,16 @@ export const useEditorStore = create<EditorState>((set) => ({
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
     }),
 
+  setVolume: (id, volume) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
+    })),
+
   setFx: (id, patch) =>
     set((s) => ({
       timeline: s.timeline.map((x) =>
         x.id === id ? { ...x, fx: { ...DEFAULT_FX, ...x.fx, ...patch } } : x
       ),
-    })),
-
-  setVolume: (id, volume) =>
-    set((s) => ({
-      timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
     })),
 
   addText: () =>
@@ -262,6 +325,7 @@ export const useEditorStore = create<EditorState>((set) => ({
         texts: [...s.texts, item],
         selectedTextId: item.id,
         selectedSegmentId: null,
+        selectedAudioId: null,
       };
     }),
 
@@ -276,6 +340,47 @@ export const useEditorStore = create<EditorState>((set) => ({
       }),
     })),
 
+  addAudio: (clip, opts) =>
+    set((s) => {
+      const t = total(s.timeline);
+      const start = Math.max(0, opts?.start ?? s.playhead);
+      const room = t - start;
+      const fit = opts?.fit ?? true;
+      const duration =
+        fit && room > 0.5 ? Math.min(clip.duration, room) : clip.duration;
+      const item: AudioItem = {
+        id: uid(),
+        audioId: clip.id,
+        start,
+        offset: 0,
+        duration,
+        volume: 1,
+      };
+      return {
+        ...withHistory(s),
+        audioClips: [...s.audioClips, clip],
+        audio: [...s.audio, item],
+        selectedAudioId: item.id,
+        selectedSegmentId: null,
+        selectedTextId: null,
+      };
+    }),
+
+  updateAudio: (id, patch) =>
+    set((s) => ({
+      audio: s.audio.map((x) => {
+        if (x.id !== id) return x;
+        const clip = s.audioClips.find((c) => c.id === x.audioId);
+        const next = { ...x, ...patch };
+        next.start = Math.max(0, next.start);
+        const maxDur = clip
+          ? Math.max(MIN_SEG, clip.duration - next.offset)
+          : next.duration;
+        next.duration = Math.min(Math.max(MIN_SEG, next.duration), maxDur);
+        return next;
+      }),
+    })),
+
   undo: () =>
     set((s) => {
       if (s.past.length === 0) return {};
@@ -283,16 +388,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       return {
         past: s.past.slice(0, -1),
         future: [snap(s), ...s.future],
-        timeline: prev.timeline,
-        texts: prev.texts,
-        selectedSegmentId: prev.timeline.some((x) => x.id === s.selectedSegmentId)
-          ? s.selectedSegmentId
-          : null,
-        selectedTextId: prev.texts.some((x) => x.id === s.selectedTextId)
-          ? s.selectedTextId
-          : null,
-        playhead: Math.min(s.playhead, total(prev.timeline)),
-        isPlaying: false,
+        ...restore(s, prev),
       };
     }),
 
@@ -303,16 +399,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       return {
         past: [...s.past, snap(s)],
         future: s.future.slice(1),
-        timeline: next.timeline,
-        texts: next.texts,
-        selectedSegmentId: next.timeline.some((x) => x.id === s.selectedSegmentId)
-          ? s.selectedSegmentId
-          : null,
-        selectedTextId: next.texts.some((x) => x.id === s.selectedTextId)
-          ? s.selectedTextId
-          : null,
-        playhead: Math.min(s.playhead, total(next.timeline)),
-        isPlaying: false,
+        ...restore(s, next),
       };
     }),
 }));

@@ -3,6 +3,8 @@ import {
   useEditorStore,
   type Segment,
   type TextOverlay,
+  type AudioItem,
+  type AudioClip,
 } from "../store/editorStore";
 import { locate, totalDuration } from "../lib/timeline";
 import { resolveRatio } from "../lib/aspect";
@@ -46,21 +48,36 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
 async function renderAudio(
   timeline: Segment[],
   urlByClip: Map<string, string>,
-  total: number
+  total: number,
+  audio: AudioItem[],
+  audioClips: AudioClip[]
 ): Promise<AudioBuffer | null> {
   const sampleRate = 48000;
   const ctx = new AudioContext({ sampleRate });
-  const decoded = new Map<string, AudioBuffer>();
-  for (const [id, url] of urlByClip) {
+  const decode = async (url: string) => {
     try {
       const data = await (await fetch(url)).arrayBuffer();
-      decoded.set(id, await ctx.decodeAudioData(data));
+      return await ctx.decodeAudioData(data);
     } catch {
-      // ee clip ki audio ledu leda decode avvaledu
+      return null;
     }
+  };
+
+  const decoded = new Map<string, AudioBuffer>();
+  for (const [id, url] of urlByClip) {
+    const b = await decode(url);
+    if (b) decoded.set(id, b);
+  }
+  const music = new Map<string, AudioBuffer>();
+  for (const item of audio) {
+    if (music.has(item.audioId)) continue;
+    const clip = audioClips.find((c) => c.id === item.audioId);
+    if (!clip) continue;
+    const b = await decode(clip.url);
+    if (b) music.set(item.audioId, b);
   }
   await ctx.close();
-  if (decoded.size === 0) return null;
+  if (decoded.size === 0 && music.size === 0) return null;
 
   const off = new OfflineAudioContext(
     2,
@@ -81,6 +98,18 @@ async function renderAudio(
       src.start(at, seg.start, dur);
     }
     at += dur;
+  }
+  for (const item of audio) {
+    const buf = music.get(item.audioId);
+    if (!buf || item.start >= total) continue;
+    const dur = Math.min(item.duration, total - item.start);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    const gain = off.createGain();
+    gain.gain.value = item.volume;
+    src.connect(gain);
+    gain.connect(off.destination);
+    src.start(item.start, item.offset, dur);
   }
   return off.startRendering();
 }
@@ -172,7 +201,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       "Ee browser lo export support ledu. Chrome leda Edge vadandi."
     );
   }
-  const { timeline, clips, texts } = useEditorStore.getState();
+  const { timeline, clips, texts, audio, audioClips } = useEditorStore.getState();
   const total = totalDuration(timeline);
   if (timeline.length === 0 || total <= 0) {
     throw new Error("Timeline lo emi ledu. Mundu video import cheyyandi.");
@@ -220,7 +249,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     if (!ctx) throw new Error("Canvas create avvaledu");
 
     opts.onProgress(0, 1, "Audio mix avtundi");
-    const audioBuffer = await renderAudio(timeline, urlByClip, total);
+    const audioBuffer = await renderAudio(timeline, urlByClip, total, audio, audioClips);
 
     const output = new mb.Output({
       format: new mb.Mp4OutputFormat(),

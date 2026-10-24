@@ -27,10 +27,65 @@ export default function PropertiesPanel() {
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
   const clip = clips.find((c) => c.id === seg?.clipId);
   const total = totalDuration(timeline);
+  const audioItem = useEditorStore((s) =>
+    s.audio.find((x) => x.id === s.selectedAudioId)
+  );
+  const audioClip = useEditorStore((s) =>
+    s.audioClips.find((c) => c.id === audioItem?.audioId)
+  );
+  const updateAudio = useEditorStore((s) => s.updateAudio);
 
   const label = "mb-1 flex justify-between text-neutral-500";
   const field =
     "w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm";
+
+  if (audioItem) {
+    const a = audioItem;
+    return (
+      <div className="space-y-4 text-sm">
+        <h2 className="font-semibold">Audio</h2>
+        <div>
+          <p className="text-neutral-500">Track</p>
+          <p className="truncate">{audioClip?.name}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+          <div>
+            <p className="text-neutral-500">Start</p>
+            <p>{fmtTime(a.start)}</p>
+          </div>
+          <div>
+            <p className="text-neutral-500">Length</p>
+            <p>{fmtTime(a.duration)}</p>
+          </div>
+        </div>
+        <div>
+          <p className={label}>
+            <span>Volume</span>
+            <span>{Math.round(a.volume * 100)}%</span>
+          </p>
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={a.volume}
+            onPointerDown={beginEdit}
+            onChange={(e) => updateAudio(a.id, { volume: Number(e.target.value) })}
+            className="w-full accent-cyan-400"
+          />
+        </div>
+        <button
+          onClick={deleteSelected}
+          className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
+        >
+          Delete audio
+        </button>
+        <p className="text-xs text-neutral-500">
+          Tip: timeline lo green block drag chesi position maarchandi, right edge drag chesi trim cheyyandi.
+        </p>
+      </div>
+    );
+  }
 
   if (textItem) {
     const t = textItem;

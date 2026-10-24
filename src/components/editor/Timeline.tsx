@@ -8,22 +8,29 @@ import {
 } from "react";
 import {
   useEditorStore,
+  type AudioItem,
   type Segment,
   type TextOverlay,
 } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
+import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 
 export default function Timeline() {
   const [pps, setPps] = useState(60);
   const contentRef = useRef<HTMLDivElement>(null);
+  const recStartRef = useRef(0);
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const texts = useEditorStore((s) => s.texts);
+  const audio = useEditorStore((s) => s.audio);
+  const audioClips = useEditorStore((s) => s.audioClips);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
+  const isRecording = useEditorStore((s) => s.isRecording);
   const selectedId = useEditorStore((s) => s.selectedSegmentId);
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
+  const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
   const togglePlay = useEditorStore((s) => s.togglePlay);
@@ -35,9 +42,10 @@ export default function Timeline() {
   const redo = useEditorStore((s) => s.redo);
 
   const total = totalDuration(timeline);
+  const span = Math.max(total, ...audio.map((a) => a.start + a.duration));
   const step = pps >= 50 ? 1 : 5;
   const ticks = Array.from(
-    { length: Math.floor(total / step) + 2 },
+    { length: Math.floor(span / step) + 2 },
     (_, i) => i * step
   );
 
@@ -72,6 +80,40 @@ export default function Timeline() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [togglePlay, splitAtPlayhead, deleteSelected, addText, undo, redo]);
+
+  async function toggleRecord() {
+    const st = useEditorStore.getState();
+    if (!st.isRecording) {
+      try {
+        await startVoiceover();
+      } catch {
+        alert("Mic access raaledu. Browser lo microphone Allow cheyyandi.");
+        return;
+      }
+      if (totalDuration(useEditorStore.getState().timeline) > 0) {
+        if (!useEditorStore.getState().isPlaying) {
+          useEditorStore.getState().togglePlay();
+        }
+      }
+      recStartRef.current = useEditorStore.getState().playhead;
+      useEditorStore.getState().setRecording(true);
+    } else {
+      useEditorStore.getState().setPlaying(false);
+      useEditorStore.getState().setRecording(false);
+      const res = await stopVoiceover();
+      if (res) {
+        useEditorStore.getState().addAudio(
+          {
+            id: crypto.randomUUID(),
+            name: "Voiceover",
+            url: res.url,
+            duration: res.duration,
+          },
+          { start: recStartRef.current, fit: false }
+        );
+      }
+    }
+  }
 
   function startTrim(
     e: ReactPointerEvent,
@@ -132,6 +174,32 @@ export default function Timeline() {
     window.addEventListener("pointerup", up);
   }
 
+  function startAudioDrag(
+    e: ReactPointerEvent,
+    item: AudioItem,
+    mode: "move" | "resize"
+  ) {
+    e.stopPropagation();
+    e.preventDefault();
+    const st = useEditorStore.getState();
+    st.selectAudio(item.id);
+    if (!st.isRecording) st.setPlaying(false);
+    st.beginEdit();
+    const startX = e.clientX;
+    const move = (ev: PointerEvent) => {
+      const dt = (ev.clientX - startX) / pps;
+      const update = useEditorStore.getState().updateAudio;
+      if (mode === "move") update(item.id, { start: item.start + dt });
+      else update(item.id, { duration: item.duration + dt });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   function startScrub(e: ReactPointerEvent) {
     e.stopPropagation();
     e.preventDefault();
@@ -155,6 +223,8 @@ export default function Timeline() {
 
   const btn =
     "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-1 hover:bg-neutral-700 disabled:opacity-40";
+  const recBtn =
+    "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-1 text-white hover:bg-red-500";
 
   return (
     <div className="flex h-full flex-col">
@@ -168,9 +238,12 @@ export default function Timeline() {
         <button onClick={addText} disabled={total === 0} className={btn}>
           + Text (T)
         </button>
+        <button onClick={toggleRecord} className={isRecording ? recBtn : btn}>
+          {isRecording ? "Stop rec" : "Voice"}
+        </button>
         <button
           onClick={deleteSelected}
-          disabled={!selectedId && !selectedTextId}
+          disabled={!selectedId && !selectedTextId && !selectedAudioId}
           className={btn}
         >
           Delete
@@ -194,7 +267,7 @@ export default function Timeline() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-x-auto overflow-y-hidden">
+      <div className="flex-1 overflow-x-auto overflow-y-auto">
         {timeline.length === 0 ? (
           <p className="p-4 text-sm text-neutral-500">
             Import a video to start editing
@@ -202,8 +275,8 @@ export default function Timeline() {
         ) : (
           <div
             ref={contentRef}
-            className="relative h-full cursor-pointer"
-            style={{ width: total * pps + 200, minWidth: "100%" }}
+            className="relative min-h-full cursor-pointer"
+            style={{ width: span * pps + 200, minWidth: "100%" }}
             onClick={(e) => {
               const rect = contentRef.current!.getBoundingClientRect();
               const t = (e.clientX - rect.left) / pps;
@@ -212,7 +285,10 @@ export default function Timeline() {
               st.setPlayhead(Math.max(0, Math.min(t, total)));
             }}
           >
-            <div onPointerDown={startScrub} className="relative h-8 cursor-col-resize touch-none border-b border-neutral-800 text-[10px] text-neutral-500 md:h-6">
+            <div
+              onPointerDown={startScrub}
+              className="relative h-8 cursor-col-resize touch-none border-b border-neutral-800 text-[10px] text-neutral-500 md:h-6"
+            >
               {ticks.map((t) => (
                 <span
                   key={t}
@@ -242,13 +318,13 @@ export default function Timeline() {
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "start")}
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 left-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 md:w-2 hover:bg-cyan-300"
+                      className="absolute top-0 left-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                     <span className="block truncate px-3 py-1">{clip?.name}</span>
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "end")}
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 right-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 md:w-2 hover:bg-cyan-300"
+                      className="absolute top-0 right-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                   </div>
                 );
@@ -275,6 +351,32 @@ export default function Timeline() {
                   />
                 </div>
               ))}
+            </div>
+
+            <div className="relative mt-2 mb-2 h-8">
+              {audio.map((a) => {
+                const name =
+                  audioClips.find((c) => c.id === a.audioId)?.name ?? "Audio";
+                return (
+                  <div
+                    key={a.id}
+                    onPointerDown={(e) => startAudioDrag(e, a, "move")}
+                    onClick={(e) => e.stopPropagation()}
+                    className={`absolute top-0 h-full cursor-grab touch-none overflow-hidden rounded border px-2 text-xs leading-7 ${
+                      selectedAudioId === a.id
+                        ? "border-emerald-300 bg-emerald-900/60"
+                        : "border-neutral-700 bg-neutral-800"
+                    }`}
+                    style={{ left: a.start * pps, width: a.duration * pps }}
+                  >
+                    <span className="block truncate pr-2">A {name}</span>
+                    <div
+                      onPointerDown={(e) => startAudioDrag(e, a, "resize")}
+                      className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-emerald-300/60 md:w-2"
+                    />
+                  </div>
+                );
+              })}
             </div>
 
             <div
