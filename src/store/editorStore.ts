@@ -4,6 +4,8 @@ export type Clip = {
   id: string;
   name: string;
   url: string;
+  width: number;
+  height: number;
   duration: number;
 };
 

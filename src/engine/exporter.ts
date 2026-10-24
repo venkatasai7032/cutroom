@@ -5,6 +5,8 @@ import {
   type TextOverlay,
 } from "../store/editorStore";
 import { locate, totalDuration } from "../lib/timeline";
+import { resolveRatio } from "../lib/aspect";
+import { useProjectStore } from "../store/projectStore";
 
 export type ExportOptions = {
   shortSide: number;
@@ -191,8 +193,22 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     const srcW = first.videoWidth;
     const srcH = first.videoHeight;
     const scale = Math.min(1, opts.shortSide / Math.min(srcW, srcH));
-    const W = Math.max(2, Math.round((srcW * scale) / 2) * 2);
-    const H = Math.max(2, Math.round((srcH * scale) / 2) * 2);
+    const aspect = useProjectStore.getState().aspect;
+    const ratio = resolveRatio(aspect, { width: srcW, height: srcH });
+    let W = Math.max(2, Math.round((srcW * scale) / 2) * 2);
+    let H = Math.max(2, Math.round((srcH * scale) / 2) * 2);
+    if (aspect !== "original") {
+      if (ratio >= 1) {
+        H = opts.shortSide;
+        W = H * ratio;
+      } else {
+        W = opts.shortSide;
+        H = W / ratio;
+      }
+      W = Math.max(2, Math.round(W / 2) * 2);
+      H = Math.max(2, Math.round(H / 2) * 2);
+    }
+    
 
     const canvas = document.createElement("canvas");
     canvas.width = W;

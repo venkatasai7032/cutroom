@@ -7,6 +7,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
+import { useProjectStore } from "../../store/projectStore";
+import { resolveRatio } from "../../lib/aspect";
 import { locate, totalDuration } from "../../lib/timeline";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -14,7 +16,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [rect, setRect] = useState({ left: 0, top: 0, width: 0, height: 0 });
+  const [box, setBox] = useState({ w: 0, h: 0 });
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
@@ -22,33 +24,28 @@ export default function PreviewPlayer() {
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
+  const aspect = useProjectStore((s) => s.aspect);
 
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
   const clip = seg ? clips.find((c) => c.id === seg.clipId) : null;
   const sourceTime = seg && loc ? seg.start + loc.offset : 0;
 
-  // Video displayed rect track cheyyadam (overlay position kosam)
+  const firstClip = clips.find((c) => c.id === timeline[0]?.clipId) ?? null;
+  const ratio = resolveRatio(aspect, firstClip);
+  const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
+  const stageH = stageW / ratio;
+
+  // Available space track cheyyadam (stage size kosam)
   useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    const update = () =>
-      setRect({
-        left: v.offsetLeft,
-        top: v.offsetTop,
-        width: v.offsetWidth,
-        height: v.offsetHeight,
-      });
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => setBox({ w: el.clientWidth, h: el.clientHeight });
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(v);
-    if (wrapRef.current) ro.observe(wrapRef.current);
-    v.addEventListener("loadedmetadata", update);
-    return () => {
-      ro.disconnect();
-      v.removeEventListener("loadedmetadata", update);
-    };
-  }, [clip?.url]);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Segment leda clip maarinappudu: src set chesi correct time ki seek
   useEffect(() => {
@@ -131,8 +128,8 @@ export default function PreviewPlayer() {
     const sy = e.clientY;
     const ox = t.x;
     const oy = t.y;
-    const w = rect.width || 1;
-    const h = rect.height || 1;
+    const w = stageW || 1;
+    const h = stageH || 1;
     const move = (ev: PointerEvent) => {
       useEditorStore.getState().updateText(t.id, {
         x: clamp(ox + ((ev.clientX - sx) / w) * 100, 0, 100),
@@ -154,29 +151,30 @@ export default function PreviewPlayer() {
   return (
     <div
       ref={wrapRef}
-      className="relative flex h-full w-full items-center justify-center"
+      className="flex h-full w-full items-center justify-center"
     >
-      {!clip && <p className="text-neutral-500">Import a video to preview</p>}
-      <video
-        ref={videoRef}
-        playsInline
-        className={`max-h-full max-w-full ${clip ? "" : "hidden"}`}
-      />
-      {clip && (
-        <div
-          className="pointer-events-none absolute overflow-hidden"
-          style={{
-            left: rect.left,
-            top: rect.top,
-            width: rect.width,
-            height: rect.height,
-          }}
-        >
-          {visible.map((t) => (
+      <div
+        className="relative overflow-hidden bg-black ring-1 ring-neutral-800"
+        style={{ width: stageW, height: stageH }}
+      >
+        {!clip && (
+          <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-neutral-500">
+            Import a video to preview
+          </p>
+        )}
+        <video
+          ref={videoRef}
+          playsInline
+          className={`absolute inset-0 h-full w-full object-contain ${
+            clip ? "" : "hidden"
+          }`}
+        />
+        {clip &&
+          visible.map((t) => (
             <div
               key={t.id}
               onPointerDown={(e) => startDrag(e, t)}
-              className={`pointer-events-auto absolute cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
+              className={`absolute cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
                 t.id === selectedTextId
                   ? "outline outline-dashed outline-cyan-400"
                   : ""
@@ -185,8 +183,9 @@ export default function PreviewPlayer() {
                 left: `${t.x}%`,
                 top: `${t.y}%`,
                 transform: "translate(-50%, -50%)",
-                width: "max-content", maxWidth: "95%",
-                fontSize: (rect.height * t.size) / 100,
+                width: "max-content",
+                maxWidth: "95%",
+                fontSize: (stageH * t.size) / 100,
                 color: t.color,
                 fontWeight: t.bold ? 700 : 400,
                 fontFamily: t.font,
@@ -196,8 +195,7 @@ export default function PreviewPlayer() {
               {t.text}
             </div>
           ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

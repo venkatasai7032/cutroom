@@ -1,3 +1,4 @@
+import AspectSelect from "../../components/editor/AspectSelect";
 import ExportButton from "../../components/editor/ExportButton";
 import MediaPanel from "../../components/editor/MediaPanel";
 import PreviewPlayer from "../../components/editor/PreviewPlayer";
@@ -11,14 +12,17 @@ export default function EditorPage() {
         <span className="font-bold">
           Cut<span className="text-cyan-400">room</span>
         </span>
-        <ExportButton />
+        <div className="flex items-center gap-3">
+          <AspectSelect />
+          <ExportButton />
+        </div>
       </header>
 
       <div className="grid min-h-0 grid-cols-[280px_1fr_300px]">
         <aside className="min-h-0 border-r border-neutral-800 p-3">
           <MediaPanel />
         </aside>
-        <section className="flex min-h-0 items-center justify-center overflow-hidden bg-black p-2">
+        <section className="min-h-0 overflow-hidden bg-neutral-900 p-3">
           <PreviewPlayer />
         </section>
         <aside className="min-h-0 overflow-y-auto border-l border-neutral-800 p-3">

@@ -4,12 +4,19 @@ import { useRef, type ChangeEvent } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime } from "../../lib/timeline";
 
-function readDuration(url: string): Promise<number> {
+type Meta = { duration: number; width: number; height: number };
+
+function readMeta(url: string): Promise<Meta> {
   return new Promise((resolve) => {
     const v = document.createElement("video");
     v.preload = "metadata";
-    v.onloadedmetadata = () => resolve(v.duration || 0);
-    v.onerror = () => resolve(0);
+    v.onloadedmetadata = () =>
+      resolve({
+        duration: v.duration || 0,
+        width: v.videoWidth,
+        height: v.videoHeight,
+      });
+    v.onerror = () => resolve({ duration: 0, width: 0, height: 0 });
     v.src = url;
   });
 }
@@ -25,8 +32,8 @@ export default function MediaPanel() {
     const files = Array.from(e.target.files ?? []);
     for (const file of files) {
       const url = URL.createObjectURL(file);
-      const duration = await readDuration(url);
-      addClip({ id: crypto.randomUUID(), name: file.name, url, duration });
+      const meta = await readMeta(url);
+      addClip({ id: crypto.randomUUID(), name: file.name, url, ...meta });
     }
     e.target.value = "";
   }
