@@ -6,6 +6,7 @@ import {
 } from "../store/editorStore";
 import { locate, totalDuration } from "../lib/timeline";
 import { resolveRatio } from "../lib/aspect";
+import { fxToCss } from "../lib/fx";
 import { useProjectStore } from "../store/projectStore";
 
 export type ExportOptions = {
@@ -155,7 +156,9 @@ async function renderFrame(
       const s = Math.min(W / v.videoWidth, H / v.videoHeight);
       const dw = v.videoWidth * s;
       const dh = v.videoHeight * s;
+      ctx.filter = fxToCss(seg.fx, H);
       ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      ctx.filter = "none";
     }
   }
   for (const tx of texts) {

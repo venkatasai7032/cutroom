@@ -9,12 +9,27 @@ export type Clip = {
   duration: number;
 };
 
+export type Fx = {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  blur: number;
+};
+
+export const DEFAULT_FX: Fx = {
+  brightness: 1,
+  contrast: 1,
+  saturation: 1,
+  blur: 0,
+};
+
 export type Segment = {
   id: string;
   clipId: string;
   start: number;
   end: number;
   volume: number;
+  fx?: Fx;
 };
 
 export type TextOverlay = {
@@ -59,6 +74,7 @@ type EditorState = {
   beginEdit: () => void;
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
+  setFx: (id: string, patch: Partial<Fx>) => void;
   addText: () => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
   undo: () => void;
@@ -210,6 +226,13 @@ export const useEditorStore = create<EditorState>((set) => ({
       );
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
     }),
+
+  setFx: (id, patch) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, fx: { ...DEFAULT_FX, ...x.fx, ...patch } } : x
+      ),
+    })),
 
   setVolume: (id, volume) =>
     set((s) => ({

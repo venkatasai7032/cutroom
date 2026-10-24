@@ -9,6 +9,7 @@ import {
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
+import { fxToCss } from "../../lib/fx";
 import { locate, totalDuration } from "../../lib/timeline";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -35,6 +36,7 @@ export default function PreviewPlayer() {
   const ratio = resolveRatio(aspect, firstClip);
   const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
   const stageH = stageW / ratio;
+  const fxCss = fxToCss(seg?.fx, stageH);
 
   // Available space track cheyyadam (stage size kosam)
   useEffect(() => {
@@ -165,6 +167,7 @@ export default function PreviewPlayer() {
         <video
           ref={videoRef}
           playsInline
+          style={{ filter: fxCss }}
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}

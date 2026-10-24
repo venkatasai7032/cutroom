@@ -2,6 +2,7 @@
 
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
+import FxControls from "./FxControls";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -193,6 +194,7 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
+        <FxControls segId={seg.id} />
         </>
       )}
     </div>

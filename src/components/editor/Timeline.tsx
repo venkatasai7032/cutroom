@@ -132,6 +132,27 @@ export default function Timeline() {
     window.addEventListener("pointerup", up);
   }
 
+  function startScrub(e: ReactPointerEvent) {
+    e.stopPropagation();
+    e.preventDefault();
+    const el = contentRef.current;
+    if (!el) return;
+    useEditorStore.getState().setPlaying(false);
+    const apply = (clientX: number) => {
+      const rect = el.getBoundingClientRect();
+      const t = (clientX - rect.left) / pps;
+      useEditorStore.getState().setPlayhead(Math.max(0, Math.min(t, total)));
+    };
+    apply(e.clientX);
+    const move = (ev: PointerEvent) => apply(ev.clientX);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   const btn =
     "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-1 hover:bg-neutral-700 disabled:opacity-40";
 
@@ -191,7 +212,7 @@ export default function Timeline() {
               st.setPlayhead(Math.max(0, Math.min(t, total)));
             }}
           >
-            <div className="relative h-6 border-b border-neutral-800 text-[10px] text-neutral-500">
+            <div onPointerDown={startScrub} className="relative h-8 cursor-col-resize touch-none border-b border-neutral-800 text-[10px] text-neutral-500 md:h-6">
               {ticks.map((t) => (
                 <span
                   key={t}
