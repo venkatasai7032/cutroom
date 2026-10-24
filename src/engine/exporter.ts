@@ -25,7 +25,7 @@ function loadVideo(url: string): Promise<HTMLVideoElement> {
     v.playsInline = true;
     v.preload = "auto";
     v.onloadeddata = () => resolve(v);
-    v.onerror = () => reject(new Error("Video load avvaledu"));
+    v.onerror = () => reject(new Error("Could not load the video"));
     v.src = url;
   });
 }
@@ -198,13 +198,13 @@ async function renderFrame(
 export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   if (typeof VideoEncoder === "undefined") {
     throw new Error(
-      "Ee browser lo export support ledu. Chrome leda Edge vadandi."
+      "Export is not supported in this browser. Please use Chrome or Edge."
     );
   }
   const { timeline, clips, texts, audio, audioClips } = useEditorStore.getState();
   const total = totalDuration(timeline);
   if (timeline.length === 0 || total <= 0) {
-    throw new Error("Timeline lo emi ledu. Mundu video import cheyyandi.");
+    throw new Error("The timeline is empty. Import a video first.");
   }
 
   const mb = await import("mediabunny");
@@ -212,7 +212,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   const urlByClip = new Map<string, string>();
 
   try {
-    opts.onProgress(0, 1, "Videos prepare avtunnayi");
+    opts.onProgress(0, 1, "Preparing videos");
     for (const id of new Set(timeline.map((s) => s.clipId))) {
       const clip = clips.find((c) => c.id === id);
       if (!clip) continue;
@@ -220,7 +220,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       videos.set(id, await loadVideo(clip.url));
     }
     const first = videos.get(timeline[0].clipId);
-    if (!first) throw new Error("Clip dorakaledu");
+    if (!first) throw new Error("Clip not found");
 
     const srcW = first.videoWidth;
     const srcH = first.videoHeight;
@@ -246,9 +246,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas create avvaledu");
+    if (!ctx) throw new Error("Could not create the canvas");
 
-    opts.onProgress(0, 1, "Audio mix avtundi");
+    opts.onProgress(0, 1, "Mixing audio");
     const audioBuffer = await renderAudio(timeline, urlByClip, total, audio, audioClips);
 
     const output = new mb.Output({
@@ -281,7 +281,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       await renderFrame(ctx, W, H, t, timeline, videos, texts);
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
-        opts.onProgress(i + 1, frames, "Frames render avtunnayi");
+        opts.onProgress(i + 1, frames, "Rendering frames");
       }
     }
 
@@ -290,7 +290,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     await output.finalize();
 
     const buffer = output.target.buffer;
-    if (!buffer) throw new Error("Export file create avvaledu");
+    if (!buffer) throw new Error("Could not create the export file");
     return new Blob([buffer], { type: "video/mp4" });
   } finally {
     videos.forEach((v) => {

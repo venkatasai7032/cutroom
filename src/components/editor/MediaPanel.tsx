@@ -3,6 +3,7 @@
 import { useRef, type ChangeEvent } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime } from "../../lib/timeline";
+import CaptionsButton from "./CaptionsButton";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -57,7 +58,7 @@ export default function MediaPanel() {
       const url = URL.createObjectURL(file);
       const duration = await readAudioDuration(url);
       if (!duration) {
-        alert("Ee audio file read avvaledu. mp3 / wav / m4a try cheyyandi.");
+        alert("Could not read this audio file. Try mp3, wav or m4a.");
         continue;
       }
       addAudio({ id: crypto.randomUUID(), name: file.name, url, duration });
@@ -94,6 +95,7 @@ export default function MediaPanel() {
       >
         + Add music
       </button>
+      <CaptionsButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (
           <li

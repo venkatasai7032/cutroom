@@ -102,6 +102,7 @@ type EditorState = {
   setVolume: (id: string, volume: number) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
   addText: () => void;
+  addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
   addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
   updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
@@ -328,6 +329,12 @@ export const useEditorStore = create<EditorState>((set) => ({
         selectedAudioId: null,
       };
     }),
+
+  addCaptions: (items) =>
+    set((s) => ({
+      ...withHistory(s),
+      texts: [...s.texts, ...items.map((it) => ({ ...it, id: uid() }))],
+    })),
 
   updateText: (id, patch) =>
     set((s) => ({

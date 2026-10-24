@@ -87,7 +87,7 @@ export default function Timeline() {
       try {
         await startVoiceover();
       } catch {
-        alert("Mic access raaledu. Browser lo microphone Allow cheyyandi.");
+        alert("Microphone access was denied. Please allow the microphone in your browser.");
         return;
       }
       if (totalDuration(useEditorStore.getState().timeline) > 0) {

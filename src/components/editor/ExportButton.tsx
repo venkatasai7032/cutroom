@@ -73,7 +73,7 @@ export default function ExportButton() {
 
             {!hasTimeline ? (
               <p className="text-neutral-400">
-                Mundu video import chesi edit cheyyandi.
+                Import a video and edit it first.
               </p>
             ) : (
               <>
@@ -120,7 +120,7 @@ export default function ExportButton() {
 
                 {busy && (
                   <p className="text-xs text-neutral-500">
-                    Export aipoye varaku ee tab open lo unchandi.
+                    Keep this tab open until the export finishes.
                   </p>
                 )}
                 {error && <p className="text-red-400">Error: {error}</p>}
@@ -130,7 +130,7 @@ export default function ExportButton() {
                     download="cutroom-export.mp4"
                     className="block text-cyan-400 underline"
                   >
-                    Download malli
+                    Download again
                   </a>
                 )}
               </>

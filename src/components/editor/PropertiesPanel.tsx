@@ -81,7 +81,7 @@ export default function PropertiesPanel() {
           Delete audio
         </button>
         <p className="text-xs text-neutral-500">
-          Tip: timeline lo green block drag chesi position maarchandi, right edge drag chesi trim cheyyandi.
+          Tip: drag the green block on the timeline to move it, and drag its right edge to trim it.
         </p>
       </div>
     );
@@ -200,7 +200,7 @@ export default function PropertiesPanel() {
           Delete text
         </button>
         <p className="text-xs text-neutral-500">
-          Tip: preview lo text ni drag chesi position maarchandi.
+          Tip: drag the text in the preview to change its position.
         </p>
       </div>
     );
@@ -211,7 +211,7 @@ export default function PropertiesPanel() {
       <h2 className="font-semibold">Properties</h2>
       {!seg ? (
         <p className="text-neutral-500">
-          Timeline lo clip leda text select cheyyandi
+          Select a clip, text or audio on the timeline
         </p>
       ) : (
         <>
