@@ -133,11 +133,11 @@ export default function Timeline() {
   }
 
   const btn =
-    "rounded bg-neutral-800 px-3 py-1 hover:bg-neutral-700 disabled:opacity-40";
+    "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-1 hover:bg-neutral-700 disabled:opacity-40";
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b border-neutral-800 px-3 py-2 text-sm">
+      <div className="flex items-center gap-2 overflow-x-auto border-b border-neutral-800 px-3 py-2 text-sm">
         <button onClick={togglePlay} className={btn}>
           {isPlaying ? "Pause" : "Play"}
         </button>
@@ -160,10 +160,10 @@ export default function Timeline() {
         <button onClick={redo} disabled={!canRedo} className={btn}>
           Redo
         </button>
-        <span className="ml-2 font-mono text-neutral-400">
+        <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-neutral-400">
           {fmtTime(playhead)} / {fmtTime(total)}
         </span>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <button onClick={() => setPps((p) => Math.max(20, p - 20))} className={btn}>
             -
           </button>
@@ -221,13 +221,13 @@ export default function Timeline() {
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "start")}
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 left-0 z-10 h-full w-2 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300"
+                      className="absolute top-0 left-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 md:w-2 hover:bg-cyan-300"
                     />
                     <span className="block truncate px-3 py-1">{clip?.name}</span>
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "end")}
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 right-0 z-10 h-full w-2 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300"
+                      className="absolute top-0 right-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 md:w-2 hover:bg-cyan-300"
                     />
                   </div>
                 );
@@ -250,7 +250,7 @@ export default function Timeline() {
                   <span className="block truncate pr-2">T {t.text}</span>
                   <div
                     onPointerDown={(e) => startTextDrag(e, t, "resize")}
-                    className="absolute top-0 right-0 h-full w-2 cursor-ew-resize bg-amber-300/60"
+                    className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-amber-300/60 md:w-2"
                   />
                 </div>
               ))}
