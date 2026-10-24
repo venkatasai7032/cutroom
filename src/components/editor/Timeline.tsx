@@ -130,7 +130,7 @@ export default function Timeline() {
     const orig = edge === "start" ? seg.start : seg.end;
     const move = (ev: PointerEvent) => {
       const dt = (ev.clientX - startX) / pps;
-      useEditorStore.getState().trimSegment(seg.id, edge, orig + dt);
+      useEditorStore.getState().trimSegment(seg.id, edge, orig + dt * (seg.speed ?? 1));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);

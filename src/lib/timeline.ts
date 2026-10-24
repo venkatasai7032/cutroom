@@ -1,6 +1,8 @@
 import type { Segment } from "../store/editorStore";
 
-export const segDur = (s: Segment) => s.end - s.start;
+export const speedOf = (s: Segment) => s.speed ?? 1;
+
+export const segDur = (s: Segment) => (s.end - s.start) / speedOf(s);
 
 export const totalDuration = (tl: Segment[]) =>
   tl.reduce((a, s) => a + segDur(s), 0);

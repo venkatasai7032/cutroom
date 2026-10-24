@@ -30,6 +30,7 @@ export type Segment = {
   end: number;
   volume: number;
   fx?: Fx;
+  speed?: number;
 };
 
 export type TextOverlay = {
@@ -69,7 +70,8 @@ type Snapshot = {
 
 const MIN_SEG = 0.2;
 const uid = () => crypto.randomUUID();
-const total = (tl: Segment[]) => tl.reduce((a, s) => a + (s.end - s.start), 0);
+const total = (tl: Segment[]) =>
+  tl.reduce((a, s) => a + (s.end - s.start) / (s.speed ?? 1), 0);
 
 type EditorState = {
   clips: Clip[];
@@ -101,6 +103,7 @@ type EditorState = {
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
+  setSpeed: (id: string, speed: number) => void;
   addText: () => void;
   addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
@@ -221,9 +224,9 @@ export const useEditorStore = create<EditorState>((set) => ({
       let acc = 0;
       for (let i = 0; i < s.timeline.length; i++) {
         const seg = s.timeline[i];
-        const dur = seg.end - seg.start;
+        const dur = (seg.end - seg.start) / (seg.speed ?? 1);
         if (s.playhead > acc + 0.05 && s.playhead < acc + dur - 0.05) {
-          const cut = seg.start + (s.playhead - acc);
+          const cut = seg.start + (s.playhead - acc) * (seg.speed ?? 1);
           const left = { ...seg, id: uid(), end: cut };
           const right = { ...seg, id: uid(), start: cut };
           return {
@@ -295,6 +298,14 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
     })),
+
+  setSpeed: (id, speed) =>
+    set((s) => {
+      const timeline = s.timeline.map((x) =>
+        x.id === id ? { ...x, speed } : x
+      );
+      return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
+    }),
 
   setFx: (id, patch) =>
     set((s) => ({

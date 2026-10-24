@@ -22,6 +22,7 @@ export default function PropertiesPanel() {
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const setVolume = useEditorStore((s) => s.setVolume);
+  const setSpeed = useEditorStore((s) => s.setSpeed);
   const updateText = useEditorStore((s) => s.updateText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
@@ -249,7 +250,41 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
-        <FxControls segId={seg.id} />
+        <div>
+            <p className={label}>
+              <span>Speed</span>
+              <span>{(seg.speed ?? 1).toFixed(2)}x</span>
+            </p>
+            <div className="mb-2 grid grid-cols-5 gap-1">
+              {[0.5, 1, 1.5, 2, 3].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    beginEdit();
+                    setSpeed(seg.id, v);
+                  }}
+                  className={`rounded px-1 py-1 text-xs ${
+                    (seg.speed ?? 1) === v
+                      ? "bg-cyan-400 text-black"
+                      : "bg-neutral-800 hover:bg-neutral-700"
+                  }`}
+                >
+                  {v}x
+                </button>
+              ))}
+            </div>
+            <input
+              type="range"
+              min={0.25}
+              max={4}
+              step={0.05}
+              value={seg.speed ?? 1}
+              onPointerDown={beginEdit}
+              onChange={(e) => setSpeed(seg.id, Number(e.target.value))}
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <FxControls segId={seg.id} />
         </>
       )}
     </div>

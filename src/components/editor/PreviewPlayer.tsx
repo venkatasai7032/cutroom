@@ -30,7 +30,8 @@ export default function PreviewPlayer() {
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
   const clip = seg ? clips.find((c) => c.id === seg.clipId) : null;
-  const sourceTime = seg && loc ? seg.start + loc.offset : 0;
+  const sourceTime =
+    seg && loc ? seg.start + loc.offset * (seg.speed ?? 1) : 0;
 
   const firstClip = clips.find((c) => c.id === timeline[0]?.clipId) ?? null;
   const ratio = resolveRatio(aspect, firstClip);
@@ -62,8 +63,9 @@ export default function PreviewPlayer() {
       const l = locate(st.timeline, st.playhead);
       const s = l ? st.timeline[l.index] : null;
       if (!l || !s) return;
-      const target = s.start + l.offset;
+      const target = s.start + l.offset * (s.speed ?? 1);
       if (Math.abs(v.currentTime - target) > 0.15) v.currentTime = target;
+      v.playbackRate = s.speed ?? 1;
       if (st.isPlaying) v.play().catch(() => {});
     };
     if (v.getAttribute("data-url") !== clip.url) {
@@ -79,8 +81,11 @@ export default function PreviewPlayer() {
   // Segment volume
   useEffect(() => {
     const v = videoRef.current;
-    if (v) v.volume = seg?.volume ?? 1;
-  }, [seg?.id, seg?.volume]);
+    if (v) {
+      v.volume = seg?.volume ?? 1;
+      v.playbackRate = seg?.speed ?? 1;
+    }
+  }, [seg?.id, seg?.volume, seg?.speed]);
 
   // Play / pause
   useEffect(() => {

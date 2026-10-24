@@ -49,10 +49,11 @@ async function timelineAudio16k(): Promise<Float32Array | null> {
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
+      src.playbackRate.value = seg.speed ?? 1;
       src.connect(off.destination);
       src.start(at, seg.start, dur);
     }
-    at += dur;
+    at += dur / (seg.speed ?? 1);
   }
   const rendered = await off.startRendering();
   return rendered.getChannelData(0).slice();

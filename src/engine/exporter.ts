@@ -93,11 +93,12 @@ async function renderAudio(
       src.buffer = buf;
       const gain = off.createGain();
       gain.gain.value = seg.volume;
+      src.playbackRate.value = seg.speed ?? 1;
       src.connect(gain);
       gain.connect(off.destination);
       src.start(at, seg.start, dur);
     }
-    at += dur;
+    at += dur / (seg.speed ?? 1);
   }
   for (const item of audio) {
     const buf = music.get(item.audioId);
@@ -178,7 +179,7 @@ async function renderFrame(
     const v = videos.get(seg.clipId);
     if (v) {
       const target = Math.min(
-        Math.max(0, seg.start + loc.offset),
+        Math.max(0, seg.start + loc.offset * (seg.speed ?? 1)),
         Math.max(0, v.duration - 0.001)
       );
       await seekTo(v, target);
