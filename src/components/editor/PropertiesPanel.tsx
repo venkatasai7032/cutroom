@@ -3,6 +3,7 @@
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
+import OverlayVideoControls from "./OverlayVideoControls";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -52,10 +53,11 @@ export default function PropertiesPanel() {
     const spanEnd = Math.max(total, o.start + o.duration);
     return (
       <div className="space-y-4 text-sm">
-        <h2 className="font-semibold">Image / sticker</h2>
+        <h2 className="font-semibold">Overlay</h2>
         <div>
           <p className="text-neutral-500">File</p>
           <p className="truncate">{overlayAsset?.name}</p>
+          <OverlayVideoControls overlayId={o.id} />
         </div>
         <div>
           <p className={label}>
@@ -151,7 +153,7 @@ export default function PropertiesPanel() {
           onClick={deleteSelected}
           className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
         >
-          Delete image
+          Delete overlay
         </button>
         <p className="text-xs text-neutral-500">
           Tip: drag the image in the preview to move it, and drag the cyan corner handle to resize it.

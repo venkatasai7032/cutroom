@@ -72,6 +72,13 @@ export type OverlayAsset = {
   duration: number;
 };
 
+export type Chroma = {
+  enabled: boolean;
+  color: string;
+  similarity: number;
+  smoothness: number;
+};
+
 export type OverlayItem = {
   id: string;
   assetId: string;
@@ -84,6 +91,8 @@ export type OverlayItem = {
   rotation: number;
   opacity: number;
   row: number;
+  volume?: number;
+  chroma?: Chroma;
 };
 
 type Snapshot = {

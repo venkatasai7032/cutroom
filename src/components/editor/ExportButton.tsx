@@ -77,7 +77,7 @@ export default function ExportButton() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="rounded bg-cyan-400 px-4 py-1.5 text-sm font-semibold text-black hover:bg-cyan-300"
+        className="rounded bg-cyan-400 px-3 py-1.5 text-sm font-semibold text-black hover:bg-cyan-300 md:px-4"
       >
         Export
       </button>

@@ -6,6 +6,7 @@ import { fmtTime } from "../../lib/timeline";
 import CaptionsButton from "./CaptionsButton";
 import NewProjectButton from "./NewProjectButton";
 import AddImageButton from "./AddImageButton";
+import AddVideoOverlayButton from "./AddVideoOverlayButton";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -98,6 +99,7 @@ export default function MediaPanel() {
         + Add music
       </button>
       <AddImageButton />
+      <AddVideoOverlayButton />
       <CaptionsButton />
       <NewProjectButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">
