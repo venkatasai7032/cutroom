@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { exportProject } from "../../engine/exporter";
 import { useEditorStore } from "../../store/editorStore";
+import { usePlanStore } from "../../store/planStore";
+import { PLAN_LIMITS } from "../../lib/plans";
 
 export default function ExportButton() {
   const [open, setOpen] = useState(false);
@@ -14,9 +16,23 @@ export default function ExportButton() {
   const [error, setError] = useState("");
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const cancelRef = useRef(false);
+  const plan = usePlanStore((s) => s.plan);
+  const openUpgrade = usePlanStore((s) => s.openUpgrade);
+
+  function pickResolution(v: number) {
+    if (v > PLAN_LIMITS[plan].maxExportShortSide) {
+      openUpgrade("Exporting in 1080p HD is a Premium feature.");
+      return;
+    }
+    setShortSide(v);
+  }
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
 
   async function start() {
+    if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {
+      openUpgrade("Exporting in 1080p HD is a Premium feature.");
+      return;
+    }
     if (resultUrl) URL.revokeObjectURL(resultUrl);
     setResultUrl(null);
     setError("");
@@ -82,12 +98,12 @@ export default function ExportButton() {
                   <select
                     disabled={busy}
                     value={shortSide}
-                    onChange={(e) => setShortSide(Number(e.target.value))}
+                    onChange={(e) => pickResolution(Number(e.target.value))}
                     className={field}
                   >
                     <option value={480}>480p</option>
                     <option value={720}>720p (Free)</option>
-                    <option value={1080}>1080p</option>
+                    <option value={1080}>1080p HD (Premium)</option>
                   </select>
                 </div>
                 <div>

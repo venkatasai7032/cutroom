@@ -3,6 +3,7 @@
 import { useState } from "react";
 import AspectSelect from "./AspectSelect";
 import ExportButton from "./ExportButton";
+import PlanBadge from "./PlanBadge";
 import MediaPanel from "./MediaPanel";
 import PreviewPlayer from "./PreviewPlayer";
 import PropertiesPanel from "./PropertiesPanel";
@@ -29,6 +30,7 @@ export default function EditorLayout() {
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />
           <div className="flex items-center gap-3">
+            <PlanBadge />
             <AspectSelect />
             <ExportButton />
           </div>
@@ -69,7 +71,8 @@ export default function EditorLayout() {
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3">
         <Logo />
         <div className="flex items-center gap-2">
-          <AspectSelect />
+          <PlanBadge />
+            <AspectSelect />
           <ExportButton />
         </div>
       </header>

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { generateCaptions } from "../../engine/captions";
 import { useEditorStore } from "../../store/editorStore";
+import { usePlanStore } from "../../store/planStore";
+import { PLAN_LIMITS } from "../../lib/plans";
 
 export default function CaptionsButton() {
   const [open, setOpen] = useState(false);
@@ -14,8 +16,14 @@ export default function CaptionsButton() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
+  const plan = usePlanStore((s) => s.plan);
+  const openUpgrade = usePlanStore((s) => s.openUpgrade);
 
   function openDialog() {
+    if (!PLAN_LIMITS[plan].autoCaptions) {
+      openUpgrade("AI auto captions is a Premium feature.");
+      return;
+    }
     setError("");
     setStatus("");
     setProgress(null);
@@ -61,7 +69,7 @@ export default function CaptionsButton() {
         onClick={openDialog}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
-        Auto captions
+        Auto captions{plan === "free" && (<span className="ml-2 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-black">PRO</span>)}
       </button>
 
       {toast && (
