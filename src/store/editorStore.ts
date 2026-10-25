@@ -62,10 +62,35 @@ export type AudioItem = {
   volume: number;
 };
 
+export type OverlayAsset = {
+  id: string;
+  name: string;
+  url: string;
+  kind: "image" | "video";
+  width: number;
+  height: number;
+  duration: number;
+};
+
+export type OverlayItem = {
+  id: string;
+  assetId: string;
+  start: number;
+  offset: number;
+  duration: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  opacity: number;
+  row: number;
+};
+
 type Snapshot = {
   timeline: Segment[];
   texts: TextOverlay[];
   audio: AudioItem[];
+  overlays: OverlayItem[];
 };
 
 const MIN_SEG = 0.2;
@@ -73,15 +98,37 @@ const uid = () => crypto.randomUUID();
 const total = (tl: Segment[]) =>
   tl.reduce((a, s) => a + (s.end - s.start) / (s.speed ?? 1), 0);
 
+function freeRow(
+  items: OverlayItem[],
+  start: number,
+  dur: number,
+  excludeId: string | null
+) {
+  for (let r = 0; r < 8; r++) {
+    const clash = items.some(
+      (o) =>
+        o.id !== excludeId &&
+        o.row === r &&
+        start < o.start + o.duration &&
+        o.start < start + dur
+    );
+    if (!clash) return r;
+  }
+  return 7;
+}
+
 type EditorState = {
   clips: Clip[];
   timeline: Segment[];
   texts: TextOverlay[];
   audioClips: AudioClip[];
   audio: AudioItem[];
+  overlayAssets: OverlayAsset[];
+  overlays: OverlayItem[];
   selectedSegmentId: string | null;
   selectedTextId: string | null;
   selectedAudioId: string | null;
+  selectedOverlayId: string | null;
   playhead: number;
   isPlaying: boolean;
   isRecording: boolean;
@@ -93,6 +140,7 @@ type EditorState = {
   selectSegment: (id: string | null) => void;
   selectText: (id: string | null) => void;
   selectAudio: (id: string | null) => void;
+  selectOverlay: (id: string | null) => void;
   setPlayhead: (t: number) => void;
   setPlaying: (p: boolean) => void;
   setRecording: (r: boolean) => void;
@@ -109,6 +157,8 @@ type EditorState = {
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
   addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
   updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
+  addOverlay: (asset: OverlayAsset) => void;
+  updateOverlay: (id: string, patch: Partial<Omit<OverlayItem, "id">>) => void;
   undo: () => void;
   redo: () => void;
 };
@@ -117,6 +167,7 @@ const snap = (s: EditorState): Snapshot => ({
   timeline: s.timeline,
   texts: s.texts,
   audio: s.audio,
+  overlays: s.overlays,
 });
 
 const withHistory = (s: EditorState) => ({
@@ -128,6 +179,7 @@ const restore = (s: EditorState, p: Snapshot) => ({
   timeline: p.timeline,
   texts: p.texts,
   audio: p.audio,
+  overlays: p.overlays,
   selectedSegmentId: p.timeline.some((x) => x.id === s.selectedSegmentId)
     ? s.selectedSegmentId
     : null,
@@ -137,9 +189,19 @@ const restore = (s: EditorState, p: Snapshot) => ({
   selectedAudioId: p.audio.some((x) => x.id === s.selectedAudioId)
     ? s.selectedAudioId
     : null,
+  selectedOverlayId: p.overlays.some((x) => x.id === s.selectedOverlayId)
+    ? s.selectedOverlayId
+    : null,
   playhead: Math.min(s.playhead, total(p.timeline)),
   isPlaying: false,
 });
+
+const noSel = {
+  selectedSegmentId: null,
+  selectedTextId: null,
+  selectedAudioId: null,
+  selectedOverlayId: null,
+};
 
 export const useEditorStore = create<EditorState>((set) => ({
   clips: [],
@@ -147,9 +209,9 @@ export const useEditorStore = create<EditorState>((set) => ({
   texts: [],
   audioClips: [],
   audio: [],
-  selectedSegmentId: null,
-  selectedTextId: null,
-  selectedAudioId: null,
+  overlayAssets: [],
+  overlays: [],
+  ...noSel,
   playhead: 0,
   isPlaying: false,
   isRecording: false,
@@ -198,12 +260,10 @@ export const useEditorStore = create<EditorState>((set) => ({
       };
     }),
 
-  selectSegment: (id) =>
-    set({ selectedSegmentId: id, selectedTextId: null, selectedAudioId: null }),
-  selectText: (id) =>
-    set({ selectedTextId: id, selectedSegmentId: null, selectedAudioId: null }),
-  selectAudio: (id) =>
-    set({ selectedAudioId: id, selectedSegmentId: null, selectedTextId: null }),
+  selectSegment: (id) => set({ ...noSel, selectedSegmentId: id }),
+  selectText: (id) => set({ ...noSel, selectedTextId: id }),
+  selectAudio: (id) => set({ ...noSel, selectedAudioId: id }),
+  selectOverlay: (id) => set({ ...noSel, selectedOverlayId: id }),
   setPlayhead: (t) => set({ playhead: t }),
   setPlaying: (p) => set({ isPlaying: p }),
   setRecording: (r) => set({ isRecording: r }),
@@ -224,9 +284,10 @@ export const useEditorStore = create<EditorState>((set) => ({
       let acc = 0;
       for (let i = 0; i < s.timeline.length; i++) {
         const seg = s.timeline[i];
-        const dur = (seg.end - seg.start) / (seg.speed ?? 1);
+        const sp = seg.speed ?? 1;
+        const dur = (seg.end - seg.start) / sp;
         if (s.playhead > acc + 0.05 && s.playhead < acc + dur - 0.05) {
-          const cut = seg.start + (s.playhead - acc) * (seg.speed ?? 1);
+          const cut = seg.start + (s.playhead - acc) * sp;
           const left = { ...seg, id: uid(), end: cut };
           const right = { ...seg, id: uid(), start: cut };
           return {
@@ -237,9 +298,8 @@ export const useEditorStore = create<EditorState>((set) => ({
               right,
               ...s.timeline.slice(i + 1),
             ],
+            ...noSel,
             selectedSegmentId: right.id,
-            selectedTextId: null,
-            selectedAudioId: null,
           };
         }
         acc += dur;
@@ -261,6 +321,13 @@ export const useEditorStore = create<EditorState>((set) => ({
           ...withHistory(s),
           audio: s.audio.filter((x) => x.id !== s.selectedAudioId),
           selectedAudioId: null,
+        };
+      }
+      if (s.selectedOverlayId) {
+        return {
+          ...withHistory(s),
+          overlays: s.overlays.filter((x) => x.id !== s.selectedOverlayId),
+          selectedOverlayId: null,
         };
       }
       if (!s.selectedSegmentId) return {};
@@ -335,9 +402,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       return {
         ...withHistory(s),
         texts: [...s.texts, item],
+        ...noSel,
         selectedTextId: item.id,
-        selectedSegmentId: null,
-        selectedAudioId: null,
       };
     }),
 
@@ -378,9 +444,8 @@ export const useEditorStore = create<EditorState>((set) => ({
         ...withHistory(s),
         audioClips: [...s.audioClips, clip],
         audio: [...s.audio, item],
+        ...noSel,
         selectedAudioId: item.id,
-        selectedSegmentId: null,
-        selectedTextId: null,
       };
     }),
 
@@ -396,6 +461,49 @@ export const useEditorStore = create<EditorState>((set) => ({
           : next.duration;
         next.duration = Math.min(Math.max(MIN_SEG, next.duration), maxDur);
         return next;
+      }),
+    })),
+
+  addOverlay: (asset) =>
+    set((s) => {
+      const t = total(s.timeline);
+      const start = Math.min(s.playhead, Math.max(0, t - 0.5));
+      const duration = Math.max(0.5, Math.min(3, t - start));
+      const item: OverlayItem = {
+        id: uid(),
+        assetId: asset.id,
+        start,
+        offset: 0,
+        duration,
+        x: 50,
+        y: 50,
+        scale: 0.35,
+        rotation: 0,
+        opacity: 1,
+        row: freeRow(s.overlays, start, duration, null),
+      };
+      return {
+        ...withHistory(s),
+        overlayAssets: [...s.overlayAssets, asset],
+        overlays: [...s.overlays, item],
+        ...noSel,
+        selectedOverlayId: item.id,
+      };
+    }),
+
+  updateOverlay: (id, patch) =>
+    set((s) => ({
+      overlays: s.overlays.map((x) => {
+        if (x.id !== id) return x;
+        const n = { ...x, ...patch };
+        n.start = Math.max(0, n.start);
+        n.duration = Math.max(MIN_SEG, n.duration);
+        n.scale = Math.min(3, Math.max(0.05, n.scale));
+        n.opacity = Math.min(1, Math.max(0, n.opacity));
+        if (patch.start !== undefined || patch.duration !== undefined) {
+          n.row = freeRow(s.overlays, n.start, n.duration, id);
+        }
+        return n;
       }),
     })),
 

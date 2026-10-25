@@ -35,10 +35,130 @@ export default function PropertiesPanel() {
     s.audioClips.find((c) => c.id === audioItem?.audioId)
   );
   const updateAudio = useEditorStore((s) => s.updateAudio);
+  const overlayItem = useEditorStore((s) =>
+    s.overlays.find((x) => x.id === s.selectedOverlayId)
+  );
+  const overlayAsset = useEditorStore((s) =>
+    s.overlayAssets.find((a) => a.id === overlayItem?.assetId)
+  );
+  const updateOverlay = useEditorStore((s) => s.updateOverlay);
 
   const label = "mb-1 flex justify-between text-neutral-500";
   const field =
     "w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm";
+
+  if (overlayItem) {
+    const o = overlayItem;
+    const spanEnd = Math.max(total, o.start + o.duration);
+    return (
+      <div className="space-y-4 text-sm">
+        <h2 className="font-semibold">Image / sticker</h2>
+        <div>
+          <p className="text-neutral-500">File</p>
+          <p className="truncate">{overlayAsset?.name}</p>
+        </div>
+        <div>
+          <p className={label}>
+            <span>Size</span>
+            <span>{Math.round(o.scale * 100)}%</span>
+          </p>
+          <input
+            type="range"
+            min={5}
+            max={300}
+            step={1}
+            value={Math.round(o.scale * 100)}
+            onPointerDown={beginEdit}
+            onChange={(e) =>
+              updateOverlay(o.id, { scale: Number(e.target.value) / 100 })
+            }
+            className="w-full accent-cyan-400"
+          />
+        </div>
+        <div>
+          <p className={label}>
+            <span>Rotation</span>
+            <span>{Math.round(o.rotation)} deg</span>
+          </p>
+          <input
+            type="range"
+            min={-180}
+            max={180}
+            step={1}
+            value={o.rotation}
+            onPointerDown={beginEdit}
+            onChange={(e) =>
+              updateOverlay(o.id, { rotation: Number(e.target.value) })
+            }
+            className="w-full accent-cyan-400"
+          />
+        </div>
+        <div>
+          <p className={label}>
+            <span>Opacity</span>
+            <span>{Math.round(o.opacity * 100)}%</span>
+          </p>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round(o.opacity * 100)}
+            onPointerDown={beginEdit}
+            onChange={(e) =>
+              updateOverlay(o.id, { opacity: Number(e.target.value) / 100 })
+            }
+            className="w-full accent-cyan-400"
+          />
+        </div>
+        <div>
+          <p className={label}>
+            <span>Start</span>
+            <span>{fmtTime(o.start)}</span>
+          </p>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0.2, spanEnd)}
+            step={0.1}
+            value={Math.min(o.start, Math.max(0.2, spanEnd))}
+            onPointerDown={beginEdit}
+            onChange={(e) =>
+              updateOverlay(o.id, { start: Number(e.target.value) })
+            }
+            className="w-full accent-cyan-400"
+          />
+        </div>
+        <div>
+          <p className={label}>
+            <span>Duration</span>
+            <span>{fmtTime(o.duration)}</span>
+          </p>
+          <input
+            type="range"
+            min={0.2}
+            max={Math.max(0.2, total)}
+            step={0.1}
+            value={Math.min(o.duration, Math.max(0.2, total))}
+            onPointerDown={beginEdit}
+            onChange={(e) =>
+              updateOverlay(o.id, { duration: Number(e.target.value) })
+            }
+            className="w-full accent-cyan-400"
+          />
+        </div>
+        <button
+          onClick={deleteSelected}
+          className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
+        >
+          Delete image
+        </button>
+        <p className="text-xs text-neutral-500">
+          Tip: drag the image in the preview to move it, and drag the cyan corner handle to resize it.
+        </p>
+      </div>
+    );
+  }
 
   if (audioItem) {
     const a = audioItem;

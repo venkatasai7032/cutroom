@@ -4,6 +4,7 @@ import { useRef, type ChangeEvent } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime } from "../../lib/timeline";
 import CaptionsButton from "./CaptionsButton";
+import AddImageButton from "./AddImageButton";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -95,6 +96,7 @@ export default function MediaPanel() {
       >
         + Add music
       </button>
+      <AddImageButton />
       <CaptionsButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (

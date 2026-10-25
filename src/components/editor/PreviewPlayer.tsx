@@ -10,6 +10,7 @@ import { useEditorStore, type TextOverlay } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToCss } from "../../lib/fx";
+import OverlayLayer from "./OverlayLayer";
 import { locate, totalDuration } from "../../lib/timeline";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -177,6 +178,7 @@ export default function PreviewPlayer() {
             clip ? "" : "hidden"
           }`}
         />
+        {clip && <OverlayLayer />}
         {clip &&
           visible.map((t) => (
             <div

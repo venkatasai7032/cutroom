@@ -9,11 +9,14 @@ import {
 import {
   useEditorStore,
   type AudioItem,
+  type OverlayItem,
   type Segment,
   type TextOverlay,
 } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
+
+const ROW_H = 36;
 
 export default function Timeline() {
   const [pps, setPps] = useState(60);
@@ -25,12 +28,15 @@ export default function Timeline() {
   const texts = useEditorStore((s) => s.texts);
   const audio = useEditorStore((s) => s.audio);
   const audioClips = useEditorStore((s) => s.audioClips);
+  const overlays = useEditorStore((s) => s.overlays);
+  const overlayAssets = useEditorStore((s) => s.overlayAssets);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const isRecording = useEditorStore((s) => s.isRecording);
   const selectedId = useEditorStore((s) => s.selectedSegmentId);
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
+  const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
   const togglePlay = useEditorStore((s) => s.togglePlay);
@@ -42,7 +48,13 @@ export default function Timeline() {
   const redo = useEditorStore((s) => s.redo);
 
   const total = totalDuration(timeline);
-  const span = Math.max(total, ...audio.map((a) => a.start + a.duration));
+  const span = Math.max(
+    total,
+    ...audio.map((a) => a.start + a.duration),
+    ...overlays.map((o) => o.start + o.duration)
+  );
+  const overlayRows =
+    overlays.length > 0 ? Math.max(...overlays.map((o) => o.row)) + 1 : 0;
   const step = pps >= 50 ? 1 : 5;
   const ticks = Array.from(
     { length: Math.floor(span / step) + 2 },
@@ -115,6 +127,15 @@ export default function Timeline() {
     }
   }
 
+  function drag(move: (ev: PointerEvent) => void) {
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  }
+
   function startTrim(
     e: ReactPointerEvent,
     seg: Segment,
@@ -128,16 +149,12 @@ export default function Timeline() {
     st.beginEdit();
     const startX = e.clientX;
     const orig = edge === "start" ? seg.start : seg.end;
-    const move = (ev: PointerEvent) => {
+    drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
-      useEditorStore.getState().trimSegment(seg.id, edge, orig + dt * (seg.speed ?? 1));
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+      useEditorStore
+        .getState()
+        .trimSegment(seg.id, edge, orig + dt * (seg.speed ?? 1));
+    });
   }
 
   function startTextDrag(
@@ -153,7 +170,7 @@ export default function Timeline() {
     st.beginEdit();
     const startX = e.clientX;
     const limit = totalDuration(st.timeline);
-    const move = (ev: PointerEvent) => {
+    drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateText;
       if (mode === "move") {
@@ -165,13 +182,7 @@ export default function Timeline() {
           duration: Math.max(0.2, Math.min(t.duration + dt, limit - t.start)),
         });
       }
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    });
   }
 
   function startAudioDrag(
@@ -186,18 +197,32 @@ export default function Timeline() {
     if (!st.isRecording) st.setPlaying(false);
     st.beginEdit();
     const startX = e.clientX;
-    const move = (ev: PointerEvent) => {
+    drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateAudio;
       if (mode === "move") update(item.id, { start: item.start + dt });
       else update(item.id, { duration: item.duration + dt });
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    });
+  }
+
+  function startOverlayDrag(
+    e: ReactPointerEvent,
+    item: OverlayItem,
+    mode: "move" | "resize"
+  ) {
+    e.stopPropagation();
+    e.preventDefault();
+    const st = useEditorStore.getState();
+    st.selectOverlay(item.id);
+    st.setPlaying(false);
+    st.beginEdit();
+    const startX = e.clientX;
+    drag((ev) => {
+      const dt = (ev.clientX - startX) / pps;
+      const update = useEditorStore.getState().updateOverlay;
+      if (mode === "move") update(item.id, { start: item.start + dt });
+      else update(item.id, { duration: item.duration + dt });
+    });
   }
 
   function startScrub(e: ReactPointerEvent) {
@@ -212,13 +237,7 @@ export default function Timeline() {
       useEditorStore.getState().setPlayhead(Math.max(0, Math.min(t, total)));
     };
     apply(e.clientX);
-    const move = (ev: PointerEvent) => apply(ev.clientX);
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    drag((ev) => apply(ev.clientX));
   }
 
   const btn =
@@ -243,7 +262,12 @@ export default function Timeline() {
         </button>
         <button
           onClick={deleteSelected}
-          disabled={!selectedId && !selectedTextId && !selectedAudioId}
+          disabled={
+            !selectedId &&
+            !selectedTextId &&
+            !selectedAudioId &&
+            !selectedOverlayId
+          }
           className={btn}
         >
           Delete
@@ -299,6 +323,42 @@ export default function Timeline() {
                 </span>
               ))}
             </div>
+
+            {overlayRows > 0 && (
+              <div
+                className="relative mt-2"
+                style={{ height: overlayRows * ROW_H }}
+              >
+                {overlays.map((o) => {
+                  const name =
+                    overlayAssets.find((a) => a.id === o.assetId)?.name ??
+                    "Overlay";
+                  return (
+                    <div
+                      key={o.id}
+                      onPointerDown={(e) => startOverlayDrag(e, o, "move")}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`absolute h-8 cursor-grab touch-none overflow-hidden rounded border px-2 text-xs leading-7 ${
+                        selectedOverlayId === o.id
+                          ? "border-fuchsia-300 bg-fuchsia-900/60"
+                          : "border-neutral-700 bg-neutral-800"
+                      }`}
+                      style={{
+                        left: o.start * pps,
+                        width: o.duration * pps,
+                        top: o.row * ROW_H,
+                      }}
+                    >
+                      <span className="block truncate pr-2">I {name}</span>
+                      <div
+                        onPointerDown={(e) => startOverlayDrag(e, o, "resize")}
+                        className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-fuchsia-300/60 md:w-2"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="mt-3 flex h-16">
               {timeline.map((seg) => {

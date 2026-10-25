@@ -3,6 +3,7 @@ import {
   useEditorStore,
   type Segment,
   type TextOverlay,
+  type OverlayItem,
   type AudioItem,
   type AudioClip,
 } from "../store/editorStore";
@@ -191,8 +192,49 @@ async function renderFrame(
       ctx.filter = "none";
     }
   }
+  drawOverlayLayers(ctx, W, H, t);
   for (const tx of texts) {
     if (t >= tx.start && t < tx.start + tx.duration) drawText(ctx, tx, W, H);
+  }
+}
+
+type OverlayRuntime = {
+  items: OverlayItem[];
+  images: Map<string, HTMLImageElement>;
+};
+let overlayRuntime: OverlayRuntime | null = null;
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not load an overlay image"));
+    img.src = url;
+  });
+}
+
+function drawOverlayLayers(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number
+) {
+  const rt = overlayRuntime;
+  if (!rt) return;
+  const visible = rt.items
+    .filter((o) => t >= o.start && t < o.start + o.duration)
+    .sort((a, b) => b.row - a.row);
+  for (const o of visible) {
+    const img = rt.images.get(o.assetId);
+    if (!img || img.naturalWidth === 0) continue;
+    const w = o.scale * W;
+    const h = w * (img.naturalHeight / img.naturalWidth);
+    ctx.save();
+    ctx.globalAlpha = o.opacity;
+    ctx.translate((o.x / 100) * W, (o.y / 100) * H);
+    ctx.rotate((o.rotation * Math.PI) / 180);
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    ctx.restore();
   }
 }
 
@@ -209,6 +251,17 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   }
 
   const mb = await import("mediabunny");
+
+  const stNow = useEditorStore.getState();
+  const overlayImages = new Map<string, HTMLImageElement>();
+  for (const o of stNow.overlays) {
+    if (overlayImages.has(o.assetId)) continue;
+    const a = stNow.overlayAssets.find((x) => x.id === o.assetId);
+    if (a && a.kind === "image") {
+      overlayImages.set(o.assetId, await loadImage(a.url));
+    }
+  }
+  overlayRuntime = { items: stNow.overlays, images: overlayImages };
   const videos = new Map<string, HTMLVideoElement>();
   const urlByClip = new Map<string, string>();
 
@@ -294,6 +347,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     if (!buffer) throw new Error("Could not create the export file");
     return new Blob([buffer], { type: "video/mp4" });
   } finally {
+    overlayRuntime = null;
     videos.forEach((v) => {
       v.removeAttribute("src");
       v.load();
