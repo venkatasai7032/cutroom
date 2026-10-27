@@ -9,7 +9,8 @@ import {
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
-import { fxToCss } from "../../lib/fx";
+import { fxToPreviewCss } from "../../lib/fx";
+import { vignetteCss } from "../../lib/grade";
 import { locate, totalDuration } from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
@@ -41,7 +42,7 @@ export default function PreviewPlayer() {
   const ratio = resolveRatio(aspect, firstClip);
   const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
   const stageH = stageW / ratio;
-  const fxCss = fxToCss(seg?.fx, stageH);
+  const fxCss = fxToPreviewCss(seg?.fx, stageH, seg?.id);
 
   // Transition state (outgoing = a, incoming = b)
   const tr = transitionAt(timeline, playhead);
@@ -211,7 +212,7 @@ export default function PreviewPlayer() {
           className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           style={{
             visibility: tr && otherClip ? "visible" : "hidden",
-            filter: fxToCss(otherSeg?.fx, stageH),
+            filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
             zIndex: mainTop ? 1 : 2,
             ...otherStyle,
           }}
@@ -226,6 +227,7 @@ export default function PreviewPlayer() {
         />
         {clip && (
           <div className="pointer-events-none absolute inset-0 z-10">
+            <div className="absolute inset-0" style={{ background: vignetteCss(seg?.fx, stageW, stageH) }} />
             <OverlayLayer />
           </div>
         )}

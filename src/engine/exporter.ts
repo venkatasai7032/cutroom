@@ -11,6 +11,7 @@ import {
 import { locate, totalDuration } from "../lib/timeline";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
+import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
 import { applyChroma } from "../lib/chroma";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
@@ -240,6 +241,17 @@ function getScratch(which: "a" | "b", W: number, H: number) {
   return c;
 }
 
+let scratchG: HTMLCanvasElement | null = null;
+
+function getGradeScratch(W: number, H: number) {
+  if (!scratchG) scratchG = document.createElement("canvas");
+  if (scratchG.width !== W || scratchG.height !== H) {
+    scratchG.width = W;
+    scratchG.height = H;
+  }
+  return scratchG;
+}
+
 async function drawSegFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -258,9 +270,26 @@ async function drawSegFrame(
   const s = Math.min(W / v.videoWidth, H / v.videoHeight);
   const dw = v.videoWidth * s;
   const dh = v.videoHeight * s;
+  if (hasGrade(seg.fx)) {
+    const sc = getGradeScratch(W, H);
+    const sctx = sc.getContext("2d", { willReadFrequently: true });
+    if (sctx) {
+      sctx.filter = "none";
+      sctx.fillStyle = "#000";
+      sctx.fillRect(0, 0, W, H);
+      sctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      applyGradePixels(sctx, W, H, seg.fx);
+      ctx.filter = fxToCss(seg.fx, H);
+      ctx.drawImage(sc, 0, 0);
+      ctx.filter = "none";
+      drawVignette(ctx, W, H, seg.fx);
+      return;
+    }
+  }
   ctx.filter = fxToCss(seg.fx, H);
   ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
   ctx.filter = "none";
+  drawVignette(ctx, W, H, seg.fx);
 }
 
 async function renderFrame(

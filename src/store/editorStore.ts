@@ -15,6 +15,12 @@ export type Fx = {
   contrast: number;
   saturation: number;
   blur: number;
+  temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
+  vignette?: number;
+  sharpen?: number;
 };
 
 export const DEFAULT_FX: Fx = {
