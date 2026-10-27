@@ -381,6 +381,7 @@ export default function Timeline() {
                       className="absolute top-0 left-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                     <span className="block truncate px-3 py-1">{clip?.name}</span>
+                    {seg.transition && (<span className="absolute bottom-1 left-3 rounded bg-black/60 px-1 text-[10px] text-cyan-300">{seg.transition.type}</span>)}
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "end")}
                       onClick={(e) => e.stopPropagation()}

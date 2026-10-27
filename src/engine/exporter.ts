@@ -1,15 +1,18 @@
 import type { AudioBufferSource } from "mediabunny";
 import {
   useEditorStore,
+  type AudioClip,
+  type AudioItem,
+  type OverlayAsset,
+  type OverlayItem,
   type Segment,
   type TextOverlay,
-  type OverlayItem,
-  type AudioItem,
-  type AudioClip,
 } from "../store/editorStore";
 import { locate, totalDuration } from "../lib/timeline";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
+import { applyChroma } from "../lib/chroma";
+import { transitionAt } from "../lib/transition";
 import { useProjectStore } from "../store/projectStore";
 
 export type ExportOptions = {
@@ -17,6 +20,13 @@ export type ExportOptions = {
   fps: number;
   onProgress: (done: number, total: number, phase: string) => void;
   isCancelled: () => boolean;
+};
+
+type OverlayRuntime = {
+  items: OverlayItem[];
+  images: Map<string, HTMLImageElement>;
+  videos: Map<string, HTMLVideoElement>;
+  scratch: HTMLCanvasElement;
 };
 
 function loadVideo(url: string): Promise<HTMLVideoElement> {
@@ -29,6 +39,20 @@ function loadVideo(url: string): Promise<HTMLVideoElement> {
     v.onerror = () => reject(new Error("Could not load the video"));
     v.src = url;
   });
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Could not load an overlay image"));
+    img.src = url;
+  });
+}
+
+function release(v: HTMLVideoElement) {
+  v.removeAttribute("src");
+  v.load();
 }
 
 function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
@@ -51,7 +75,9 @@ async function renderAudio(
   urlByClip: Map<string, string>,
   total: number,
   audio: AudioItem[],
-  audioClips: AudioClip[]
+  audioClips: AudioClip[],
+  overlays: OverlayItem[],
+  overlayAssets: OverlayAsset[]
 ): Promise<AudioBuffer | null> {
   const sampleRate = 48000;
   const ctx = new AudioContext({ sampleRate });
@@ -77,8 +103,18 @@ async function renderAudio(
     const b = await decode(clip.url);
     if (b) music.set(item.audioId, b);
   }
+  const ovAudio = new Map<string, AudioBuffer>();
+  for (const o of overlays) {
+    if (ovAudio.has(o.assetId) || (o.volume ?? 1) <= 0) continue;
+    const a = overlayAssets.find((x) => x.id === o.assetId);
+    if (!a || a.kind !== "video") continue;
+    const b = await decode(a.url);
+    if (b) ovAudio.set(o.assetId, b);
+  }
   await ctx.close();
-  if (decoded.size === 0 && music.size === 0) return null;
+  if (decoded.size === 0 && music.size === 0 && ovAudio.size === 0) {
+    return null;
+  }
 
   const off = new OfflineAudioContext(
     2,
@@ -112,6 +148,18 @@ async function renderAudio(
     src.connect(gain);
     gain.connect(off.destination);
     src.start(item.start, item.offset, dur);
+  }
+  for (const o of overlays) {
+    const buf = ovAudio.get(o.assetId);
+    if (!buf || o.start >= total) continue;
+    const dur = Math.min(o.duration, total - o.start);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    const gain = off.createGain();
+    gain.gain.value = o.volume ?? 1;
+    src.connect(gain);
+    gain.connect(off.destination);
+    src.start(o.start, o.offset, dur);
   }
   return off.startRendering();
 }
@@ -163,6 +211,102 @@ function drawText(
   ctx.shadowOffsetY = 0;
 }
 
+async function drawOverlayLayers(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  rt: OverlayRuntime
+) {
+  const visible = rt.items
+    .filter((o) => t >= o.start && t < o.start + o.duration)
+    .sort((a, b) => b.row - a.row);
+
+  for (const o of visible) {
+    const w = o.scale * W;
+    let source: CanvasImageSource | null = null;
+    let ar = 1;
+
+    const img = rt.images.get(o.assetId);
+    const vid = rt.videos.get(o.assetId);
+    if (img && img.naturalWidth > 0) {
+      source = img;
+      ar = img.naturalHeight / img.naturalWidth;
+    } else if (vid && vid.videoWidth > 0) {
+      const want = Math.min(
+        Math.max(0, o.offset + (t - o.start)),
+        Math.max(0, vid.duration - 0.001)
+      );
+      await seekTo(vid, want);
+      ar = vid.videoHeight / vid.videoWidth;
+      source = vid;
+      if (o.chroma?.enabled) {
+        const sw = Math.max(2, Math.min(vid.videoWidth, Math.round(w)));
+        const sh = Math.max(2, Math.round(sw * ar));
+        const sc = rt.scratch;
+        sc.width = sw;
+        sc.height = sh;
+        const sctx = sc.getContext("2d", { willReadFrequently: true });
+        if (sctx) {
+          sctx.clearRect(0, 0, sw, sh);
+          sctx.drawImage(vid, 0, 0, sw, sh);
+          applyChroma(sctx, sw, sh, o.chroma);
+          source = sc;
+        }
+      }
+    }
+    if (!source) continue;
+
+    const h = w * ar;
+    ctx.save();
+    ctx.globalAlpha = o.opacity;
+    ctx.translate((o.x / 100) * W, (o.y / 100) * H);
+    ctx.rotate((o.rotation * Math.PI) / 180);
+    ctx.drawImage(source, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+}
+
+let scratchA: HTMLCanvasElement | null = null;
+let scratchB: HTMLCanvasElement | null = null;
+
+function getScratch(which: "a" | "b", W: number, H: number) {
+  let c = which === "a" ? scratchA : scratchB;
+  if (!c) {
+    c = document.createElement("canvas");
+    if (which === "a") scratchA = c;
+    else scratchB = c;
+  }
+  if (c.width !== W || c.height !== H) {
+    c.width = W;
+    c.height = H;
+  }
+  return c;
+}
+
+async function drawSegFrame(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  seg: Segment,
+  sourceTime: number,
+  videos: Map<string, HTMLVideoElement>
+) {
+  const v = videos.get(seg.clipId);
+  if (!v) return;
+  const target = Math.min(
+    Math.max(0, sourceTime),
+    Math.max(0, v.duration - 0.001)
+  );
+  await seekTo(v, target);
+  const s = Math.min(W / v.videoWidth, H / v.videoHeight);
+  const dw = v.videoWidth * s;
+  const dh = v.videoHeight * s;
+  ctx.filter = fxToCss(seg.fx, H);
+  ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.filter = "none";
+}
+
 async function renderFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -170,71 +314,87 @@ async function renderFrame(
   t: number,
   timeline: Segment[],
   videos: Map<string, HTMLVideoElement>,
-  texts: TextOverlay[]
+  texts: TextOverlay[],
+  rt: OverlayRuntime
 ) {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
-  const loc = locate(timeline, t);
-  if (loc) {
-    const seg = timeline[loc.index];
-    const v = videos.get(seg.clipId);
-    if (v) {
-      const target = Math.min(
-        Math.max(0, seg.start + loc.offset * (seg.speed ?? 1)),
-        Math.max(0, v.duration - 0.001)
+
+  const tr = transitionAt(timeline, t);
+  if (tr) {
+    const ca = getScratch("a", W, H);
+    const cb = getScratch("b", W, H);
+    const ctxA = ca.getContext("2d");
+    const ctxB = cb.getContext("2d");
+    if (ctxA && ctxB) {
+      for (const [c2, which] of [
+        [ctxA, tr.a],
+        [ctxB, tr.b],
+      ] as const) {
+        c2.fillStyle = "#000";
+        c2.fillRect(0, 0, W, H);
+        await drawSegFrame(c2, W, H, timeline[which.index], which.time, videos);
+      }
+      const p = tr.progress;
+      switch (tr.type) {
+        case "fade":
+          ctx.drawImage(ca, 0, 0);
+          ctx.globalAlpha = p;
+          ctx.drawImage(cb, 0, 0);
+          ctx.globalAlpha = 1;
+          break;
+        case "dip-black":
+          ctx.globalAlpha = Math.max(0, 1 - 2 * p);
+          ctx.drawImage(ca, 0, 0);
+          ctx.globalAlpha = Math.max(0, 2 * p - 1);
+          ctx.drawImage(cb, 0, 0);
+          ctx.globalAlpha = 1;
+          break;
+        case "slide-left":
+          ctx.drawImage(ca, -p * W, 0);
+          ctx.drawImage(cb, (1 - p) * W, 0);
+          break;
+        case "slide-right":
+          ctx.drawImage(ca, p * W, 0);
+          ctx.drawImage(cb, -(1 - p) * W, 0);
+          break;
+        case "zoom-in": {
+          const k = 1 + p * 0.6;
+          ctx.drawImage(cb, 0, 0);
+          ctx.globalAlpha = 1 - p;
+          ctx.drawImage(ca, (W - W * k) / 2, (H - H * k) / 2, W * k, H * k);
+          ctx.globalAlpha = 1;
+          break;
+        }
+        case "wipe-right":
+          ctx.drawImage(ca, 0, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, W * p, H);
+          ctx.clip();
+          ctx.drawImage(cb, 0, 0);
+          ctx.restore();
+          break;
+      }
+    }
+  } else {
+    const loc = locate(timeline, t);
+    if (loc) {
+      const seg = timeline[loc.index];
+      await drawSegFrame(
+        ctx,
+        W,
+        H,
+        seg,
+        seg.start + loc.offset * (seg.speed ?? 1),
+        videos
       );
-      await seekTo(v, target);
-      const s = Math.min(W / v.videoWidth, H / v.videoHeight);
-      const dw = v.videoWidth * s;
-      const dh = v.videoHeight * s;
-      ctx.filter = fxToCss(seg.fx, H);
-      ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
-      ctx.filter = "none";
     }
   }
-  drawOverlayLayers(ctx, W, H, t);
+
+  await drawOverlayLayers(ctx, W, H, t, rt);
   for (const tx of texts) {
     if (t >= tx.start && t < tx.start + tx.duration) drawText(ctx, tx, W, H);
-  }
-}
-
-type OverlayRuntime = {
-  items: OverlayItem[];
-  images: Map<string, HTMLImageElement>;
-};
-let overlayRuntime: OverlayRuntime | null = null;
-
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Could not load an overlay image"));
-    img.src = url;
-  });
-}
-
-function drawOverlayLayers(
-  ctx: CanvasRenderingContext2D,
-  W: number,
-  H: number,
-  t: number
-) {
-  const rt = overlayRuntime;
-  if (!rt) return;
-  const visible = rt.items
-    .filter((o) => t >= o.start && t < o.start + o.duration)
-    .sort((a, b) => b.row - a.row);
-  for (const o of visible) {
-    const img = rt.images.get(o.assetId);
-    if (!img || img.naturalWidth === 0) continue;
-    const w = o.scale * W;
-    const h = w * (img.naturalHeight / img.naturalWidth);
-    ctx.save();
-    ctx.globalAlpha = o.opacity;
-    ctx.translate((o.x / 100) * W, (o.y / 100) * H);
-    ctx.rotate((o.rotation * Math.PI) / 180);
-    ctx.drawImage(img, -w / 2, -h / 2, w, h);
-    ctx.restore();
   }
 }
 
@@ -244,26 +404,22 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       "Export is not supported in this browser. Please use Chrome or Edge."
     );
   }
-  const { timeline, clips, texts, audio, audioClips } = useEditorStore.getState();
+  const { timeline, clips, texts, audio, audioClips, overlays, overlayAssets } =
+    useEditorStore.getState();
   const total = totalDuration(timeline);
   if (timeline.length === 0 || total <= 0) {
     throw new Error("The timeline is empty. Import a video first.");
   }
 
   const mb = await import("mediabunny");
-
-  const stNow = useEditorStore.getState();
-  const overlayImages = new Map<string, HTMLImageElement>();
-  for (const o of stNow.overlays) {
-    if (overlayImages.has(o.assetId)) continue;
-    const a = stNow.overlayAssets.find((x) => x.id === o.assetId);
-    if (a && a.kind === "image") {
-      overlayImages.set(o.assetId, await loadImage(a.url));
-    }
-  }
-  overlayRuntime = { items: stNow.overlays, images: overlayImages };
   const videos = new Map<string, HTMLVideoElement>();
   const urlByClip = new Map<string, string>();
+  const rt: OverlayRuntime = {
+    items: overlays,
+    images: new Map(),
+    videos: new Map(),
+    scratch: document.createElement("canvas"),
+  };
 
   try {
     opts.onProgress(0, 1, "Preparing videos");
@@ -273,6 +429,14 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       urlByClip.set(id, clip.url);
       videos.set(id, await loadVideo(clip.url));
     }
+    for (const o of overlays) {
+      if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
+      const a = overlayAssets.find((x) => x.id === o.assetId);
+      if (!a) continue;
+      if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
+      else rt.videos.set(a.id, await loadVideo(a.url));
+    }
+
     const first = videos.get(timeline[0].clipId);
     if (!first) throw new Error("Clip not found");
 
@@ -294,7 +458,6 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       W = Math.max(2, Math.round(W / 2) * 2);
       H = Math.max(2, Math.round(H / 2) * 2);
     }
-    
 
     const canvas = document.createElement("canvas");
     canvas.width = W;
@@ -303,7 +466,15 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     if (!ctx) throw new Error("Could not create the canvas");
 
     opts.onProgress(0, 1, "Mixing audio");
-    const audioBuffer = await renderAudio(timeline, urlByClip, total, audio, audioClips);
+    const audioBuffer = await renderAudio(
+      timeline,
+      urlByClip,
+      total,
+      audio,
+      audioClips,
+      overlays,
+      overlayAssets
+    );
 
     const output = new mb.Output({
       format: new mb.Mp4OutputFormat(),
@@ -332,7 +503,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         return null;
       }
       const t = Math.min(i / opts.fps, total - 0.001);
-      await renderFrame(ctx, W, H, t, timeline, videos, texts);
+      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt);
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
         opts.onProgress(i + 1, frames, "Rendering frames");
@@ -347,10 +518,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     if (!buffer) throw new Error("Could not create the export file");
     return new Blob([buffer], { type: "video/mp4" });
   } finally {
-    overlayRuntime = null;
-    videos.forEach((v) => {
-      v.removeAttribute("src");
-      v.load();
-    });
+    videos.forEach(release);
+    rt.videos.forEach(release);
   }
 }

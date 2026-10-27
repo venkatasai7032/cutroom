@@ -3,6 +3,7 @@
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
+import TransitionControls from "./TransitionControls";
 import OverlayVideoControls from "./OverlayVideoControls";
 
 const FONTS = [
@@ -406,6 +407,7 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
+          <TransitionControls segId={seg.id} />
           <FxControls segId={seg.id} />
         </>
       )}

@@ -10,13 +10,15 @@ import { useEditorStore, type TextOverlay } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToCss } from "../../lib/fx";
-import OverlayLayer from "./OverlayLayer";
 import { locate, totalDuration } from "../../lib/timeline";
+import { transitionAt, transitionStyles } from "../../lib/transition";
+import OverlayLayer from "./OverlayLayer";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const video2Ref = useRef<HTMLVideoElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
 
@@ -39,6 +41,20 @@ export default function PreviewPlayer() {
   const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
   const stageH = stageW / ratio;
   const fxCss = fxToCss(seg?.fx, stageH);
+
+  // Transition state (outgoing = a, incoming = b)
+  const tr = transitionAt(timeline, playhead);
+  const mainIsA = tr?.currentIs === "a";
+  const other = tr ? (mainIsA ? tr.b : tr.a) : null;
+  const otherSeg = other ? timeline[other.index] : null;
+  const otherClip = otherSeg
+    ? clips.find((c) => c.id === otherSeg.clipId)
+    : null;
+  const otherTime = other?.time ?? 0;
+  const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
+  const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
+  const mainStyle = ts ? (mainIsA ? ts.a : ts.b) : {};
+  const otherStyle = ts ? (mainIsA ? ts.b : ts.a) : {};
 
   // Available space track cheyyadam (stage size kosam)
   useEffect(() => {
@@ -79,7 +95,23 @@ export default function PreviewPlayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seg?.id, clip?.url]);
 
-  // Segment volume
+  // Transition lo "other" clip frozen frame
+  useEffect(() => {
+    const v = video2Ref.current;
+    if (!v || !otherClip) return;
+    const apply = () => {
+      if (Math.abs(v.currentTime - otherTime) > 0.03) v.currentTime = otherTime;
+    };
+    if (v.getAttribute("data-url") !== otherClip.url) {
+      v.setAttribute("data-url", otherClip.url);
+      v.src = otherClip.url;
+      v.addEventListener("loadedmetadata", apply, { once: true });
+    } else {
+      apply();
+    }
+  }, [otherClip?.url, otherTime]);
+
+  // Segment volume + speed
   useEffect(() => {
     const v = videoRef.current;
     if (v) {
@@ -171,20 +203,37 @@ export default function PreviewPlayer() {
           </p>
         )}
         <video
+          ref={video2Ref}
+          playsInline
+          muted
+          preload="auto"
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+          style={{
+            visibility: tr && otherClip ? "visible" : "hidden",
+            filter: fxToCss(otherSeg?.fx, stageH),
+            zIndex: mainTop ? 1 : 2,
+            ...otherStyle,
+          }}
+        />
+        <video
           ref={videoRef}
           playsInline
-          style={{ filter: fxCss }}
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}
+          style={{ filter: fxCss, zIndex: mainTop ? 2 : 1, ...mainStyle }}
         />
-        {clip && <OverlayLayer />}
+        {clip && (
+          <div className="pointer-events-none absolute inset-0 z-10">
+            <OverlayLayer />
+          </div>
+        )}
         {clip &&
           visible.map((t) => (
             <div
               key={t.id}
               onPointerDown={(e) => startDrag(e, t)}
-              className={`absolute cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
+              className={`absolute z-20 cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
                 t.id === selectedTextId
                   ? "outline outline-dashed outline-cyan-400"
                   : ""

@@ -23,6 +23,16 @@ export const DEFAULT_FX: Fx = {
   blur: 0,
 };
 
+export type TransitionType =
+  | "fade"
+  | "dip-black"
+  | "slide-left"
+  | "slide-right"
+  | "zoom-in"
+  | "wipe-right";
+
+export type Transition = { type: TransitionType; duration: number };
+
 export type Segment = {
   id: string;
   clipId: string;
@@ -31,6 +41,7 @@ export type Segment = {
   volume: number;
   fx?: Fx;
   speed?: number;
+  transition?: Transition;
 };
 
 export type TextOverlay = {
@@ -161,6 +172,7 @@ type EditorState = {
   setVolume: (id: string, volume: number) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
+  setTransition: (id: string, tr: Transition | undefined) => void;
   addText: () => void;
   addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
@@ -298,7 +310,7 @@ export const useEditorStore = create<EditorState>((set) => ({
         if (s.playhead > acc + 0.05 && s.playhead < acc + dur - 0.05) {
           const cut = seg.start + (s.playhead - acc) * sp;
           const left = { ...seg, id: uid(), end: cut };
-          const right = { ...seg, id: uid(), start: cut };
+          const right = { ...seg, id: uid(), start: cut, transition: undefined };
           return {
             ...withHistory(s),
             timeline: [
@@ -382,6 +394,13 @@ export const useEditorStore = create<EditorState>((set) => ({
       );
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
     }),
+
+  setTransition: (id, tr) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, transition: tr } : x
+      ),
+    })),
 
   setFx: (id, patch) =>
     set((s) => ({
