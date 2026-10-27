@@ -382,6 +382,7 @@ export default function Timeline() {
                       className="absolute top-0 left-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                     <span className="block truncate px-3 py-1">{clip?.name}</span>
+                    {seg.xf?.keys && seg.xf.keys.length <= 24 && seg.xf.keys.map((k, i) => (<span key={i} className="pointer-events-none absolute bottom-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300" style={{ left: k.t * pps }}>{"\u25C6"}</span>))}
                     {seg.transition && (<span className="absolute bottom-1 left-3 rounded bg-black/60 px-1 text-[10px] text-cyan-300">{seg.transition.type}</span>)}
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "end")}

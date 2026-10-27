@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { resolveOverlay, type Pose } from "../lib/animation";
+import { DEFAULT_XF, resolveXf, segStartOf, splitXf } from "../lib/xform";
 
 export type Clip = {
   id: string;
@@ -40,6 +41,23 @@ export type TransitionType =
 
 export type Transition = { type: TransitionType; duration: number };
 
+export type XfKey = {
+  t: number;
+  scale: number;
+  x: number;
+  y: number;
+  rotation: number;
+  ease?: Easing;
+};
+
+export type SegXf = {
+  scale: number;
+  x: number;
+  y: number;
+  rotation: number;
+  keys?: XfKey[];
+};
+
 export type Segment = {
   id: string;
   clipId: string;
@@ -49,6 +67,7 @@ export type Segment = {
   fx?: Fx;
   speed?: number;
   transition?: Transition;
+  xf?: SegXf;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
@@ -198,6 +217,16 @@ type EditorState = {
   setFx: (id: string, patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
+  setXf: (
+    id: string,
+    patch: Partial<Pick<SegXf, "scale" | "x" | "y" | "rotation">>
+  ) => void;
+  addXfKey: (id: string) => void;
+  removeXfKey: (id: string, index: number) => void;
+  clearXfKeys: (id: string) => void;
+  setXfKeys: (id: string, keys: XfKey[]) => void;
+  setXfEase: (id: string, index: number, ease: Easing) => void;
+  resetXf: (id: string) => void;
   addText: () => void;
   addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
@@ -342,8 +371,10 @@ export const useEditorStore = create<EditorState>((set) => ({
         const dur = (seg.end - seg.start) / sp;
         if (s.playhead > acc + 0.05 && s.playhead < acc + dur - 0.05) {
           const cut = seg.start + (s.playhead - acc) * sp;
-          const left = { ...seg, id: uid(), end: cut };
-          const right = { ...seg, id: uid(), start: cut, transition: undefined };
+          const cutLocal = s.playhead - acc;
+          const [xfL, xfR] = splitXf(seg.xf, cutLocal);
+          const left = { ...seg, id: uid(), end: cut, xf: xfL };
+          const right = { ...seg, id: uid(), start: cut, transition: undefined, xf: xfR };
           return {
             ...withHistory(s),
             timeline: [
@@ -433,6 +464,114 @@ export const useEditorStore = create<EditorState>((set) => ({
       timeline: s.timeline.map((x) =>
         x.id === id ? { ...x, transition: tr } : x
       ),
+    })),
+
+  setXf: (id, patch) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) => {
+        if (x.id !== id) return x;
+        const base: SegXf = { ...DEFAULT_XF, ...x.xf };
+        if (!base.keys || base.keys.length === 0) {
+          return { ...x, xf: { ...base, ...patch } };
+        }
+        const start = segStartOf(s.timeline, id);
+        const dur = (x.end - x.start) / (x.speed ?? 1);
+        const local = Math.min(Math.max(0, s.playhead - start), dur);
+        const merged = { ...resolveXf(base, local), ...patch };
+        const keys = [...base.keys];
+        const idx = keys.findIndex((k) => Math.abs(k.t - local) < 0.05);
+        if (idx >= 0) {
+          keys[idx] = { ...keys[idx], ...merged };
+        } else {
+          keys.push({ t: local, ...merged, ease: "ease" });
+          keys.sort((a, b) => a.t - b.t);
+        }
+        return { ...x, xf: { ...base, keys } };
+      }),
+    })),
+
+  addXfKey: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => {
+        if (x.id !== id) return x;
+        const base: SegXf = { ...DEFAULT_XF, ...x.xf };
+        const start = segStartOf(s.timeline, id);
+        const dur = (x.end - x.start) / (x.speed ?? 1);
+        const local = Math.min(Math.max(0, s.playhead - start), dur);
+        const keys = [...(base.keys ?? [])];
+        if (keys.some((k) => Math.abs(k.t - local) < 0.05)) return x;
+        keys.push({ t: local, ...resolveXf(base, local), ease: "ease" });
+        keys.sort((a, b) => a.t - b.t);
+        return { ...x, xf: { ...base, keys } };
+      }),
+    })),
+
+  removeXfKey: (id, index) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => {
+        if (x.id !== id || !x.xf?.keys) return x;
+        const keys = x.xf.keys.filter((_, i) => i !== index);
+        if (keys.length === 0) {
+          const k = x.xf.keys[index];
+          return {
+            ...x,
+            xf: { scale: k.scale, x: k.x, y: k.y, rotation: k.rotation },
+          };
+        }
+        return { ...x, xf: { ...x.xf, keys } };
+      }),
+    })),
+
+  clearXfKeys: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => {
+        if (x.id !== id || !x.xf?.keys) return x;
+        const start = segStartOf(s.timeline, id);
+        const dur = (x.end - x.start) / (x.speed ?? 1);
+        const local = Math.min(Math.max(0, s.playhead - start), dur);
+        return { ...x, xf: resolveXf(x.xf, local) };
+      }),
+    })),
+
+  setXfKeys: (id, keys) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              xf: {
+                ...DEFAULT_XF,
+                ...x.xf,
+                keys: keys.length ? keys : undefined,
+              },
+            }
+          : x
+      ),
+    })),
+
+  setXfEase: (id, index, ease) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) =>
+        x.id === id && x.xf?.keys
+          ? {
+              ...x,
+              xf: {
+                ...x.xf,
+                keys: x.xf.keys.map((k, i) => (i === index ? { ...k, ease } : k)),
+              },
+            }
+          : x
+      ),
+    })),
+
+  resetXf: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => (x.id === id ? { ...x, xf: undefined } : x)),
     })),
 
   setFx: (id, patch) =>

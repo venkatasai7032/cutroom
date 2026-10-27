@@ -14,6 +14,7 @@ import { vignetteCss } from "../../lib/grade";
 import { locate, totalDuration } from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
+import { withXf } from "../../lib/xform";
 import { textAnimState, textTransform, typedParts } from "../../lib/animation";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -55,8 +56,10 @@ export default function PreviewPlayer() {
   const otherTime = other?.time ?? 0;
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
-  const mainStyle = ts ? (mainIsA ? ts.a : ts.b) : {};
-  const otherStyle = ts ? (mainIsA ? ts.b : ts.a) : {};
+  const mainLocal = seg ? Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1)) : 0;
+  const mainStyle = withXf(ts ? (mainIsA ? ts.a : ts.b) : {}, seg?.xf, mainLocal);
+  const otherLocal = otherSeg ? Math.max(0, (otherTime - otherSeg.start) / (otherSeg.speed ?? 1)) : 0;
+  const otherStyle = withXf(ts ? (mainIsA ? ts.b : ts.a) : {}, otherSeg?.xf, otherLocal);
 
   // Available space track cheyyadam (stage size kosam)
   useEffect(() => {

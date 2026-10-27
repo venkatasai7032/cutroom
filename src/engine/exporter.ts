@@ -16,6 +16,7 @@ import { applyChroma } from "../lib/chroma";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
 import { transitionAt } from "../lib/transition";
+import { resolveXf } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
 
 export type ExportOptions = {
@@ -270,28 +271,36 @@ async function drawSegFrame(
   const s = Math.min(W / v.videoWidth, H / v.videoHeight);
   const dw = v.videoWidth * s;
   const dh = v.videoHeight * s;
+  const local = Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1));
+  const xf = resolveXf(seg.xf, local);
+
+  let source: CanvasImageSource = v;
+  let sw = dw;
+  let sh = dh;
   if (hasGrade(seg.fx)) {
     const sc = getGradeScratch(W, H);
     const sctx = sc.getContext("2d", { willReadFrequently: true });
     if (sctx) {
       sctx.filter = "none";
-      sctx.fillStyle = "#000";
-      sctx.fillRect(0, 0, W, H);
+      sctx.clearRect(0, 0, W, H);
       sctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
       applyGradePixels(sctx, W, H, seg.fx);
-      ctx.filter = fxToCss(seg.fx, H);
-      ctx.drawImage(sc, 0, 0);
-      ctx.filter = "none";
-      drawVignette(ctx, W, H, seg.fx);
-      return;
+      source = sc;
+      sw = W;
+      sh = H;
     }
   }
+
+  ctx.save();
+  ctx.translate(W / 2 + (xf.x / 100) * W, H / 2 + (xf.y / 100) * H);
+  ctx.rotate((xf.rotation * Math.PI) / 180);
+  ctx.scale(xf.scale, xf.scale);
   ctx.filter = fxToCss(seg.fx, H);
-  ctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.drawImage(source, -sw / 2, -sh / 2, sw, sh);
+  ctx.restore();
   ctx.filter = "none";
   drawVignette(ctx, W, H, seg.fx);
 }
-
 async function renderFrame(
   ctx: CanvasRenderingContext2D,
   W: number,

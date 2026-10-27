@@ -1,0 +1,179 @@
+import type { CSSProperties } from "react";
+import type { SegXf, XfKey } from "../store/editorStore";
+
+export type XfPose = {
+  scale: number;
+  x: number;
+  y: number;
+  rotation: number;
+};
+
+export const DEFAULT_XF: XfPose = { scale: 1, x: 0, y: 0, rotation: 0 };
+
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+const smooth = (p: number) => p * p * (3 - 2 * p);
+
+const pickPose = (k: XfPose): XfPose => ({
+  scale: k.scale,
+  x: k.x,
+  y: k.y,
+  rotation: k.rotation,
+});
+
+export function resolveXf(xf: SegXf | undefined, localT: number): XfPose {
+  const base = { ...DEFAULT_XF, ...xf };
+  const ks = xf?.keys;
+  if (!ks || ks.length === 0) return pickPose(base);
+  if (ks.length === 1 || localT <= ks[0].t) return pickPose(ks[0]);
+  const last = ks[ks.length - 1];
+  if (localT >= last.t) return pickPose(last);
+  for (let i = 0; i < ks.length - 1; i++) {
+    const a = ks[i];
+    const b = ks[i + 1];
+    if (localT >= a.t && localT <= b.t) {
+      let p = (localT - a.t) / Math.max(1e-6, b.t - a.t);
+      if ((a.ease ?? "ease") === "ease") p = smooth(p);
+      return {
+        scale: Math.max(0.05, lerp(a.scale, b.scale, p)),
+        x: lerp(a.x, b.x, p),
+        y: lerp(a.y, b.y, p),
+        rotation: lerp(a.rotation, b.rotation, p),
+      };
+    }
+  }
+  return pickPose(last);
+}
+
+export function xfCss(p: XfPose): string {
+  return `translate(${p.x}%, ${p.y}%) rotate(${p.rotation}deg) scale(${p.scale})`;
+}
+
+export function withXf(
+  base: CSSProperties,
+  xf: SegXf | undefined,
+  local: number
+): CSSProperties {
+  if (!xf) return base;
+  const p = resolveXf(xf, local);
+  if (p.scale === 1 && p.x === 0 && p.y === 0 && p.rotation === 0) return base;
+  return {
+    ...base,
+    transform: [base.transform, xfCss(p)].filter(Boolean).join(" "),
+  };
+}
+
+export function segStartOf(
+  tl: { id: string; start: number; end: number; speed?: number }[],
+  id: string
+): number {
+  let acc = 0;
+  for (const s of tl) {
+    if (s.id === id) return acc;
+    acc += (s.end - s.start) / (s.speed ?? 1);
+  }
+  return 0;
+}
+
+export function splitXf(
+  xf: SegXf | undefined,
+  cutLocal: number
+): [SegXf | undefined, SegXf | undefined] {
+  if (!xf || !xf.keys || xf.keys.length === 0) return [xf, xf];
+  const pose = resolveXf(xf, cutLocal);
+  const left: XfKey[] = [
+    ...xf.keys.filter((k) => k.t < cutLocal - 0.01),
+    { t: cutLocal, ...pose, ease: "ease" },
+  ];
+  const right: XfKey[] = [
+    { t: 0, ...pose, ease: "ease" },
+    ...xf.keys
+      .filter((k) => k.t > cutLocal + 0.01)
+      .map((k) => ({ ...k, t: k.t - cutLocal })),
+  ];
+  return [
+    { ...xf, keys: left },
+    { ...xf, keys: right },
+  ];
+}
+
+const key = (t: number, p: Partial<XfPose>): XfKey => ({
+  t,
+  ...DEFAULT_XF,
+  ...p,
+  ease: "ease",
+});
+
+const rnd = (i: number, seed: number) => {
+  const v = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+export const XF_PRESETS: {
+  id: string;
+  label: string;
+  build: (dur: number) => XfKey[];
+}[] = [
+  {
+    id: "zoom-in",
+    label: "Slow zoom in",
+    build: (d) => [key(0, { scale: 1 }), key(d, { scale: 1.25 })],
+  },
+  {
+    id: "zoom-out",
+    label: "Slow zoom out",
+    build: (d) => [key(0, { scale: 1.25 }), key(d, { scale: 1 })],
+  },
+  {
+    id: "pan-lr",
+    label: "Pan left to right",
+    build: (d) => [
+      key(0, { scale: 1.2, x: -6 }),
+      key(d, { scale: 1.2, x: 6 }),
+    ],
+  },
+  {
+    id: "pan-rl",
+    label: "Pan right to left",
+    build: (d) => [
+      key(0, { scale: 1.2, x: 6 }),
+      key(d, { scale: 1.2, x: -6 }),
+    ],
+  },
+  {
+    id: "punch",
+    label: "Punch in",
+    build: (d) => [
+      key(0, { scale: 1 }),
+      key(Math.max(0.1, Math.min(0.25, d / 3)), { scale: 1.3 }),
+    ],
+  },
+  {
+    id: "pulse",
+    label: "Pulse",
+    build: (d) => [
+      key(0, { scale: 1 }),
+      key(d / 2, { scale: 1.15 }),
+      key(d, { scale: 1 }),
+    ],
+  },
+  {
+    id: "shake",
+    label: "Shake",
+    build: (d) => {
+      const step = Math.max(0.08, d / 250);
+      const n = Math.max(2, Math.ceil(d / step));
+      const keys: XfKey[] = [];
+      for (let i = 0; i <= n; i++) {
+        keys.push(
+          key(Math.min(d, i * step), {
+            scale: 1.06,
+            x: (rnd(i, 1) - 0.5) * 2.4,
+            y: (rnd(i, 2) - 0.5) * 2.4,
+            rotation: (rnd(i, 3) - 0.5) * 1.2,
+          })
+        );
+      }
+      return keys;
+    },
+  },
+];

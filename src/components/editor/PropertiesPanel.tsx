@@ -4,6 +4,7 @@ import { useEditorStore } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
 import TransitionControls from "./TransitionControls";
+import ClipTransformControls from "./ClipTransformControls";
 import OverlayVideoControls from "./OverlayVideoControls";
 import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
@@ -414,6 +415,7 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
+          <ClipTransformControls segId={seg.id} />
           <TransitionControls segId={seg.id} />
           <FxControls segId={seg.id} />
         </>
