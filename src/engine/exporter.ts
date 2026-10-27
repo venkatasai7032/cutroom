@@ -12,6 +12,8 @@ import { locate, totalDuration } from "../lib/timeline";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
 import { applyChroma } from "../lib/chroma";
+import { resolveOverlay } from "../lib/animation";
+import { drawAnimatedText } from "./textRender";
 import { transitionAt } from "../lib/transition";
 import { useProjectStore } from "../store/projectStore";
 
@@ -164,53 +166,6 @@ async function renderAudio(
   return off.startRendering();
 }
 
-function wrapLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxW: number
-): string[] {
-  const out: string[] = [];
-  for (const para of text.split("\n")) {
-    let line = "";
-    for (const word of para.split(" ")) {
-      const test = line ? line + " " + word : word;
-      if (line && ctx.measureText(test).width > maxW) {
-        out.push(line);
-        line = word;
-      } else {
-        line = test;
-      }
-    }
-    out.push(line);
-  }
-  return out;
-}
-
-function drawText(
-  ctx: CanvasRenderingContext2D,
-  tx: TextOverlay,
-  W: number,
-  H: number
-) {
-  const px = (H * tx.size) / 100;
-  ctx.font = `${tx.bold ? 700 : 400} ${px}px ${tx.font}`;
-  ctx.fillStyle = tx.color;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.shadowColor = "rgba(0,0,0,0.8)";
-  ctx.shadowBlur = Math.max(2, H * 0.008);
-  ctx.shadowOffsetY = Math.max(1, H * 0.003);
-  const lines = wrapLines(ctx, tx.text, W * 0.95);
-  const lh = px * 1.25;
-  const top = (tx.y / 100) * H - ((lines.length - 1) * lh) / 2;
-  lines.forEach((ln, i) => {
-    ctx.fillText(ln, (tx.x / 100) * W, top + i * lh);
-  });
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetY = 0;
-}
-
 async function drawOverlayLayers(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -223,7 +178,8 @@ async function drawOverlayLayers(
     .sort((a, b) => b.row - a.row);
 
   for (const o of visible) {
-    const w = o.scale * W;
+    const r = resolveOverlay(o, t - o.start);
+    const w = r.scale * W;
     let source: CanvasImageSource | null = null;
     let ar = 1;
 
@@ -259,9 +215,9 @@ async function drawOverlayLayers(
 
     const h = w * ar;
     ctx.save();
-    ctx.globalAlpha = o.opacity;
-    ctx.translate((o.x / 100) * W, (o.y / 100) * H);
-    ctx.rotate((o.rotation * Math.PI) / 180);
+    ctx.globalAlpha = r.opacity;
+    ctx.translate((r.x / 100) * W, (r.y / 100) * H);
+    ctx.rotate((r.rotation * Math.PI) / 180);
     ctx.drawImage(source, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
@@ -394,7 +350,7 @@ async function renderFrame(
 
   await drawOverlayLayers(ctx, W, H, t, rt);
   for (const tx of texts) {
-    if (t >= tx.start && t < tx.start + tx.duration) drawText(ctx, tx, W, H);
+    if (t >= tx.start && t < tx.start + tx.duration) drawAnimatedText(ctx, tx, W, H, t);
   }
 }
 

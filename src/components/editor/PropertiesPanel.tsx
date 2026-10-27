@@ -5,6 +5,9 @@ import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
 import TransitionControls from "./TransitionControls";
 import OverlayVideoControls from "./OverlayVideoControls";
+import KeyframeControls from "./KeyframeControls";
+import TextAnimControls from "./TextAnimControls";
+import { resolveOverlay } from "../../lib/animation";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -44,6 +47,7 @@ export default function PropertiesPanel() {
     s.overlayAssets.find((a) => a.id === overlayItem?.assetId)
   );
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
+  const playhead = useEditorStore((s) => s.playhead);
 
   const label = "mb-1 flex justify-between text-neutral-500";
   const field =
@@ -51,6 +55,7 @@ export default function PropertiesPanel() {
 
   if (overlayItem) {
     const o = overlayItem;
+    const r = resolveOverlay(o, playhead - o.start);
     const spanEnd = Math.max(total, o.start + o.duration);
     return (
       <div className="space-y-4 text-sm">
@@ -59,18 +64,19 @@ export default function PropertiesPanel() {
           <p className="text-neutral-500">File</p>
           <p className="truncate">{overlayAsset?.name}</p>
           <OverlayVideoControls overlayId={o.id} />
+          <KeyframeControls overlayId={o.id} />
         </div>
         <div>
           <p className={label}>
             <span>Size</span>
-            <span>{Math.round(o.scale * 100)}%</span>
+            <span>{Math.round(r.scale * 100)}%</span>
           </p>
           <input
             type="range"
             min={5}
             max={300}
             step={1}
-            value={Math.round(o.scale * 100)}
+            value={Math.round(r.scale * 100)}
             onPointerDown={beginEdit}
             onChange={(e) =>
               updateOverlay(o.id, { scale: Number(e.target.value) / 100 })
@@ -81,14 +87,14 @@ export default function PropertiesPanel() {
         <div>
           <p className={label}>
             <span>Rotation</span>
-            <span>{Math.round(o.rotation)} deg</span>
+            <span>{Math.round(r.rotation)} deg</span>
           </p>
           <input
             type="range"
             min={-180}
             max={180}
             step={1}
-            value={o.rotation}
+            value={r.rotation}
             onPointerDown={beginEdit}
             onChange={(e) =>
               updateOverlay(o.id, { rotation: Number(e.target.value) })
@@ -99,14 +105,14 @@ export default function PropertiesPanel() {
         <div>
           <p className={label}>
             <span>Opacity</span>
-            <span>{Math.round(o.opacity * 100)}%</span>
+            <span>{Math.round(r.opacity * 100)}%</span>
           </p>
           <input
             type="range"
             min={0}
             max={100}
             step={1}
-            value={Math.round(o.opacity * 100)}
+            value={Math.round(r.opacity * 100)}
             onPointerDown={beginEdit}
             onChange={(e) =>
               updateOverlay(o.id, { opacity: Number(e.target.value) / 100 })
@@ -216,6 +222,7 @@ export default function PropertiesPanel() {
     return (
       <div className="space-y-4 text-sm">
         <h2 className="font-semibold">Text</h2>
+        <TextAnimControls textId={t.id} />
         <div>
           <p className={label}>Content</p>
           <textarea

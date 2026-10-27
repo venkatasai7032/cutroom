@@ -13,6 +13,7 @@ import { fxToCss } from "../../lib/fx";
 import { locate, totalDuration } from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
+import { textAnimState, textTransform, typedParts } from "../../lib/animation";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -241,7 +242,8 @@ export default function PreviewPlayer() {
               style={{
                 left: `${t.x}%`,
                 top: `${t.y}%`,
-                transform: "translate(-50%, -50%)",
+                transform: textTransform(t, playhead, stageH),
+                opacity: textAnimState(t, playhead).opacity,
                 width: "max-content",
                 maxWidth: "95%",
                 fontSize: (stageH * t.size) / 100,
@@ -251,7 +253,7 @@ export default function PreviewPlayer() {
                 textShadow: "0 1px 4px rgba(0,0,0,0.8)",
               }}
             >
-              {t.text}
+              {typedParts(t, playhead)[0]}<span style={{ visibility: "hidden" }}>{typedParts(t, playhead)[1]}</span>
             </div>
           ))}
       </div>

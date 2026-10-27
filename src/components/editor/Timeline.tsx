@@ -350,6 +350,7 @@ export default function Timeline() {
                       }}
                     >
                       <span className="block truncate pr-2">I {name}</span>
+                      {o.keys?.map((k, i) => (<span key={i} className="pointer-events-none absolute top-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300" style={{ left: k.t * pps }}>{"\u25C6"}</span>))}
                       <div
                         onPointerDown={(e) => startOverlayDrag(e, o, "resize")}
                         className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-fuchsia-300/60 md:w-2"

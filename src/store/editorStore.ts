@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { resolveOverlay, type Pose } from "../lib/animation";
 
 export type Clip = {
   id: string;
@@ -44,6 +45,8 @@ export type Segment = {
   transition?: Transition;
 };
 
+export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
+
 export type TextOverlay = {
   id: string;
   text: string;
@@ -55,6 +58,9 @@ export type TextOverlay = {
   color: string;
   bold: boolean;
   font: string;
+  animIn?: TextAnim;
+  animOut?: TextAnim;
+  animDur?: number;
 };
 
 export type AudioClip = {
@@ -90,6 +96,18 @@ export type Chroma = {
   smoothness: number;
 };
 
+export type Easing = "ease" | "linear";
+
+export type Keyframe = {
+  t: number;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  opacity: number;
+  ease?: Easing;
+};
+
 export type OverlayItem = {
   id: string;
   assetId: string;
@@ -104,6 +122,7 @@ export type OverlayItem = {
   row: number;
   volume?: number;
   chroma?: Chroma;
+  keys?: Keyframe[];
 };
 
 type Snapshot = {
@@ -180,6 +199,14 @@ type EditorState = {
   updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
   addOverlay: (asset: OverlayAsset) => void;
   updateOverlay: (id: string, patch: Partial<Omit<OverlayItem, "id">>) => void;
+  addKeyframe: (id: string) => void;
+  removeKeyframe: (id: string, index: number) => void;
+  clearKeyframes: (id: string) => void;
+  setKeyframes: (id: string, keys: Keyframe[]) => void;
+  setKeyEase: (id: string, index: number, ease: Easing) => void;
+  setAllTextAnim: (
+    patch: Partial<Pick<TextOverlay, "animIn" | "animOut" | "animDur">>
+  ) => void;
   undo: () => void;
   redo: () => void;
 };
@@ -492,6 +519,120 @@ export const useEditorStore = create<EditorState>((set) => ({
       }),
     })),
 
+  updateOverlay: (id, patch) =>
+    set((s) => ({
+      overlays: s.overlays.map((x) => {
+        if (x.id !== id) return x;
+        const animKeys = ["x", "y", "scale", "rotation", "opacity"] as const;
+        const animPatch: Partial<Pose> = {};
+        const rest: Partial<Omit<OverlayItem, "id">> = { ...patch };
+        for (const k of animKeys) {
+          if (patch[k] !== undefined) {
+            animPatch[k] = patch[k];
+            delete rest[k];
+          }
+        }
+        let n: OverlayItem = { ...x, ...rest };
+        const hasAnim = Object.keys(animPatch).length > 0;
+        if (hasAnim && x.keys && x.keys.length > 0) {
+          const local = Math.min(Math.max(0, s.playhead - x.start), x.duration);
+          const merged = { ...resolveOverlay(x, local), ...animPatch };
+          const keys = [...x.keys];
+          const idx = keys.findIndex((k) => Math.abs(k.t - local) < 0.05);
+          if (idx >= 0) {
+            keys[idx] = { ...keys[idx], ...merged };
+          } else {
+            keys.push({ t: local, ...merged, ease: "ease" });
+            keys.sort((a, b) => a.t - b.t);
+          }
+          n.keys = keys;
+        } else if (hasAnim) {
+          n = { ...n, ...animPatch };
+        }
+        n.start = Math.max(0, n.start);
+        n.duration = Math.max(MIN_SEG, n.duration);
+        n.scale = Math.min(3, Math.max(0.05, n.scale));
+        n.opacity = Math.min(1, Math.max(0, n.opacity));
+        if (patch.start !== undefined || patch.duration !== undefined) {
+          n.row = freeRow(s.overlays, n.start, n.duration, id);
+        }
+        return n;
+      }),
+    })),
+
+  addKeyframe: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      overlays: s.overlays.map((x) => {
+        if (x.id !== id) return x;
+        const local = Math.min(Math.max(0, s.playhead - x.start), x.duration);
+        const keys = [...(x.keys ?? [])];
+        if (keys.some((k) => Math.abs(k.t - local) < 0.05)) return x;
+        keys.push({ t: local, ...resolveOverlay(x, local), ease: "ease" });
+        keys.sort((a, b) => a.t - b.t);
+        return { ...x, keys };
+      }),
+    })),
+
+  removeKeyframe: (id, index) =>
+    set((s) => ({
+      ...withHistory(s),
+      overlays: s.overlays.map((x) => {
+        if (x.id !== id || !x.keys) return x;
+        const keys = x.keys.filter((_, i) => i !== index);
+        if (keys.length === 0) {
+          const k = x.keys[index];
+          return {
+            ...x,
+            ...(k
+              ? {
+                  x: k.x,
+                  y: k.y,
+                  scale: k.scale,
+                  rotation: k.rotation,
+                  opacity: k.opacity,
+                }
+              : {}),
+            keys: undefined,
+          };
+        }
+        return { ...x, keys };
+      }),
+    })),
+
+  clearKeyframes: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      overlays: s.overlays.map((x) => {
+        if (x.id !== id || !x.keys) return x;
+        const local = Math.min(Math.max(0, s.playhead - x.start), x.duration);
+        return { ...x, ...resolveOverlay(x, local), keys: undefined };
+      }),
+    })),
+
+  setKeyframes: (id, keys) =>
+    set((s) => ({
+      ...withHistory(s),
+      overlays: s.overlays.map((x) =>
+        x.id === id ? { ...x, keys: keys.length ? keys : undefined } : x
+      ),
+    })),
+
+  setKeyEase: (id, index, ease) =>
+    set((s) => ({
+      overlays: s.overlays.map((x) =>
+        x.id === id && x.keys
+          ? { ...x, keys: x.keys.map((k, i) => (i === index ? { ...k, ease } : k)) }
+          : x
+      ),
+    })),
+
+  setAllTextAnim: (patch) =>
+    set((s) => ({
+      ...withHistory(s),
+      texts: s.texts.map((t) => ({ ...t, ...patch })),
+    })),
+
   addOverlay: (asset) =>
     set((s) => {
       const t = total(s.timeline);
@@ -518,22 +659,6 @@ export const useEditorStore = create<EditorState>((set) => ({
         selectedOverlayId: item.id,
       };
     }),
-
-  updateOverlay: (id, patch) =>
-    set((s) => ({
-      overlays: s.overlays.map((x) => {
-        if (x.id !== id) return x;
-        const n = { ...x, ...patch };
-        n.start = Math.max(0, n.start);
-        n.duration = Math.max(MIN_SEG, n.duration);
-        n.scale = Math.min(3, Math.max(0.05, n.scale));
-        n.opacity = Math.min(1, Math.max(0, n.opacity));
-        if (patch.start !== undefined || patch.duration !== undefined) {
-          n.row = freeRow(s.overlays, n.start, n.duration, id);
-        }
-        return n;
-      }),
-    })),
 
   undo: () =>
     set((s) => {
