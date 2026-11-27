@@ -61,6 +61,52 @@ const PRESETS: { label: string; fx: Fx }[] = [
     label: "Soft glow",
     fx: look(1.08, 0.9, 1.1, { highlights: 10, vignette: 10 }),
   },
+  {
+    label: "Auto enhance",
+    fx: look(1.04, 1.14, 1.2, {
+      highlights: 8,
+      shadows: 12,
+      sharpen: 12,
+    }),
+  },
+  {
+    label: "Teal & Orange",
+    fx: look(1.02, 1.15, 1.3, {
+      temperature: 20,
+      tint: -12,
+      shadows: -12,
+      highlights: 8,
+      vignette: 25,
+    }),
+  },
+  {
+    label: "Noir",
+    fx: look(0.95, 1.35, 0, {
+      shadows: -30,
+      highlights: -15,
+      vignette: 50,
+      sharpen: 20,
+    }),
+  },
+  {
+    label: "Retro 80s",
+    fx: look(1.06, 0.98, 1.45, {
+      temperature: 18,
+      tint: 18,
+      highlights: 12,
+      shadows: 15,
+      vignette: 30,
+    }),
+  },
+  {
+    label: "Arctic",
+    fx: look(1.04, 1.08, 0.75, {
+      temperature: -35,
+      tint: -8,
+      highlights: 15,
+      shadows: -10,
+    }),
+  },
 ];
 
 type NumKey =

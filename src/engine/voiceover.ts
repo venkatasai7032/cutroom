@@ -36,21 +36,51 @@ function audioBufferToWav(buf: AudioBuffer): Blob {
 }
 
 export async function startVoiceover(): Promise<void> {
-  stream = await navigator.mediaDevices.getUserMedia({
+  // Never leave a stale mic session hot: drop any previous capture first.
+  if (stream || recorder) {
+    try {
+      stream?.getTracks().forEach((t) => t.stop());
+    } catch {
+      // best effort
+    }
+    recorder = null;
+    stream = null;
+    chunks = [];
+  }
+  const s = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true },
   });
+  stream = s;
   chunks = [];
-  recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = (e) => {
+  let r: MediaRecorder;
+  try {
+    r = new MediaRecorder(s);
+  } catch (e) {
+    // Recorder could not be created — release the mic before throwing.
+    s.getTracks().forEach((t) => t.stop());
+    stream = null;
+    throw e;
+  }
+  recorder = r;
+  r.ondataavailable = (e) => {
     if (e.data.size > 0) chunks.push(e.data);
   };
-  recorder.start();
+  r.start();
 }
 
 export function stopVoiceover(): Promise<{ url: string; duration: number } | null> {
   return new Promise((resolve) => {
     const r = recorder;
-    if (!r) {
+    if (!r || r.state === "inactive") {
+      // Already stopped — release the mic and report nothing.
+      try {
+        stream?.getTracks().forEach((t) => t.stop());
+      } catch {
+        // best effort
+      }
+      recorder = null;
+      stream = null;
+      chunks = [];
       resolve(null);
       return;
     }

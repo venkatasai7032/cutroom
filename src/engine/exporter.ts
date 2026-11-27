@@ -8,8 +8,21 @@ import {
   type Segment,
   type TextOverlay,
 } from "../store/editorStore";
-import { locate, totalDuration } from "../lib/timeline";
-import { resolveRatio } from "../lib/aspect";
+import { contentDuration, locate, segDur } from "../lib/timeline";
+import { rampFactor, rampSourceTime } from "../lib/speedramp";
+import { resolveRatio, needsBlurFill } from "../lib/aspect";
+import { DUCK_GAIN, fadeMul, isVoiceName } from "../lib/audio";
+import { resolveGainAt } from "../lib/gain";
+import { denoiseBuffer } from "../lib/denoise";
+import { applyCutoutMask } from "../lib/bgRemove";
+import { blendToCanvas } from "../lib/blend";
+import {
+  REFRAME_STEP,
+  detectFaceInVideo,
+  smoothTrack,
+  trackAt,
+} from "../lib/faceTrack";
+import { sliceRange, sliceTotal } from "../lib/slice";
 import { fxToCss } from "../lib/fx";
 import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
 import { applyChroma } from "../lib/chroma";
@@ -24,7 +37,23 @@ export type ExportOptions = {
   fps: number;
   onProgress: (done: number, total: number, phase: string) => void;
   isCancelled: () => boolean;
+  /** Non-fatal problems the user should know about (e.g. undecodable audio). */
+  onWarning?: (message: string) => void;
+  /** Face-tracked crop-fill for portrait exports (replaces blur/bars when viable). */
+  reframe?: boolean;
+  /** Export only this source range (null/undefined = whole timeline). */
+  range?: { inT: number | null; outT: number | null } | null;
+  /** Burn 2.39:1 cinematic bars. */
+  letterbox?: boolean;
+  /** Burn HH:MM:SS:FF timecode (bottom-right). */
+  timecode?: boolean;
 };
+
+class ExportCancelled extends Error {
+  constructor() {
+    super("cancelled");
+  }
+}
 
 type OverlayRuntime = {
   items: OverlayItem[];
@@ -60,16 +89,38 @@ function release(v: HTMLVideoElement) {
 }
 
 function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (Math.abs(v.currentTime - t) < 0.0005 && v.readyState >= 2) {
       resolve();
       return;
     }
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(
+        new Error(
+          "A video file could not be read while exporting. Try re-importing it."
+        )
+      );
+    }, 10000);
     const done = () => {
-      v.removeEventListener("seeked", done);
+      cleanup();
       resolve();
     };
+    const onError = () => {
+      cleanup();
+      reject(
+        new Error(
+          "A video file could not be read while exporting. Try re-importing it."
+        )
+      );
+    };
+    const cleanup = () => {
+      clearTimeout(timer);
+      v.removeEventListener("seeked", done);
+      v.removeEventListener("error", onError);
+    };
     v.addEventListener("seeked", done);
+    v.addEventListener("error", onError);
     v.currentTime = t;
   });
 }
@@ -81,9 +132,15 @@ async function renderAudio(
   audio: AudioItem[],
   audioClips: AudioClip[],
   overlays: OverlayItem[],
-  overlayAssets: OverlayAsset[]
+  overlayAssets: OverlayAsset[],
+  mix: { master: number; duck: boolean },
+  opts: {
+    onWarn: (msg: string) => void;
+    shouldCancel: () => boolean;
+  }
 ): Promise<AudioBuffer | null> {
   const sampleRate = 48000;
+  const failed: string[] = [];
   const ctx = new AudioContext({ sampleRate });
   const decode = async (url: string) => {
     try {
@@ -94,31 +151,130 @@ async function renderAudio(
     }
   };
 
+  const denoiseOn = useEditorStore.getState().denoise;
   const decoded = new Map<string, AudioBuffer>();
   for (const [id, url] of urlByClip) {
+    if (opts.shouldCancel()) {
+      await ctx.close();
+      throw new ExportCancelled();
+    }
+    const clip = useEditorStore
+      .getState()
+      .clips.find((c) => c.id === id);
     const b = await decode(url);
     if (b) decoded.set(id, b);
+    else failed.push(clip?.name ?? "a video");
   }
   const music = new Map<string, AudioBuffer>();
   for (const item of audio) {
+    if (opts.shouldCancel()) {
+      await ctx.close();
+      throw new ExportCancelled();
+    }
     if (music.has(item.audioId)) continue;
     const clip = audioClips.find((c) => c.id === item.audioId);
     if (!clip) continue;
-    const b = await decode(clip.url);
+    let b = await decode(clip.url);
+    if (b && denoiseOn && isVoiceName(clip.name)) {
+      try {
+        b = denoiseBuffer(b);
+      } catch {
+        // Keep the raw buffer if denoising fails — export must never crash here.
+      }
+    }
     if (b) music.set(item.audioId, b);
+    else failed.push(clip.name);
   }
   const ovAudio = new Map<string, AudioBuffer>();
   for (const o of overlays) {
+    if (opts.shouldCancel()) {
+      await ctx.close();
+      throw new ExportCancelled();
+    }
     if (ovAudio.has(o.assetId) || (o.volume ?? 1) <= 0) continue;
     const a = overlayAssets.find((x) => x.id === o.assetId);
     if (!a || a.kind !== "video") continue;
     const b = await decode(a.url);
     if (b) ovAudio.set(o.assetId, b);
+    else failed.push(a.name);
   }
   await ctx.close();
+  if (failed.length > 0) {
+    opts.onWarn(
+      `Could not decode audio for: ${failed.join(", ")}. That audio will be silent.`
+    );
+  }
   if (decoded.size === 0 && music.size === 0 && ovAudio.size === 0) {
+    if (failed.length > 0) {
+      opts.onWarn("No audio track was exported (all sources failed to decode).");
+    }
     return null;
   }
+
+  // Voiceover ranges (output seconds) for auto-ducking background audio.
+  const voiceClipIds = new Set(
+    audioClips.filter((c) => isVoiceName(c.name)).map((c) => c.id)
+  );
+  const isVoiceItem = (item: AudioItem) => voiceClipIds.has(item.audioId);
+  const ducks = mix.duck
+    ? audio
+        .filter(isVoiceItem)
+        .map((a) => ({ start: a.start, end: Math.min(total, a.start + a.duration) }))
+    : [];
+  const inDuck = (t: number) =>
+    ducks.some((d) => t >= d.start && t < d.end);
+
+  const valueAt = (
+    t: number,
+    base: number,
+    windowStart: number,
+    windowDur: number,
+    fadeIn: number,
+    fadeOut: number,
+    duckable: boolean,
+    gainKeys?: { t: number; gain: number }[]
+  ) =>
+    base *
+    mix.master *
+    fadeMul(t - windowStart, windowDur, fadeIn, fadeOut) *
+    resolveGainAt(gainKeys, t - windowStart) *
+    (duckable && inDuck(t) ? DUCK_GAIN : 1);
+
+  const scheduleEnvelope = (
+    gain: GainNode,
+    base: number,
+    a: number,
+    b: number,
+    fadeIn: number,
+    fadeOut: number,
+    duckable: boolean,
+    gainKeys?: { t: number; gain: number }[]
+  ) => {
+    const dur = Math.max(0.01, b - a);
+    const bp = new Set<number>([b]);
+    if (fadeIn > 0 && a + fadeIn < b) bp.add(a + fadeIn);
+    if (fadeOut > 0 && b - fadeOut > a) bp.add(b - fadeOut);
+    for (const d of ducks) {
+      if (d.start > a && d.start < b) bp.add(d.start);
+      if (d.end > a && d.end < b) bp.add(d.end);
+    }
+    if (gainKeys) {
+      for (const k of gainKeys) {
+        const abs = a + k.t;
+        if (abs > a && abs < b) bp.add(abs);
+      }
+    }
+    gain.gain.setValueAtTime(
+      valueAt(a, base, a, dur, fadeIn, fadeOut, duckable, gainKeys),
+      a
+    );
+    for (const t of [...bp].sort((x, y) => x - y)) {
+      gain.gain.linearRampToValueAtTime(
+        valueAt(t, base, a, dur, fadeIn, fadeOut, duckable, gainKeys),
+        t
+      );
+    }
+  };
 
   const off = new OfflineAudioContext(
     2,
@@ -128,27 +284,62 @@ async function renderAudio(
   let at = 0;
   for (const seg of timeline) {
     const dur = seg.end - seg.start;
+    const speed = seg.speed ?? 1;
+    const outDur = dur / speed;
     const buf = decoded.get(seg.clipId);
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
       const gain = off.createGain();
-      gain.gain.value = seg.volume;
-      src.playbackRate.value = seg.speed ?? 1;
+      scheduleEnvelope(
+        gain,
+        seg.volume,
+        at,
+        at + outDur,
+        seg.fadeIn ?? 0,
+        seg.fadeOut ?? 0,
+        true
+      );
+      if (seg.speedRamp) {
+        const N = 32;
+        src.playbackRate.setValueAtTime(
+          speed * rampFactor(seg.speedRamp, 0),
+          at
+        );
+        for (let i = 1; i <= N; i++) {
+          const p = i / N;
+          src.playbackRate.linearRampToValueAtTime(
+            speed * rampFactor(seg.speedRamp, p),
+            at + p * outDur
+          );
+        }
+      } else {
+        src.playbackRate.value = speed;
+      }
       src.connect(gain);
       gain.connect(off.destination);
       src.start(at, seg.start, dur);
     }
-    at += dur / (seg.speed ?? 1);
+    at += outDur;
   }
   for (const item of audio) {
     const buf = music.get(item.audioId);
     if (!buf || item.start >= total) continue;
     const dur = Math.min(item.duration, total - item.start);
+    const voice = isVoiceItem(item);
     const src = off.createBufferSource();
     src.buffer = buf;
     const gain = off.createGain();
-    gain.gain.value = item.volume;
+    scheduleEnvelope(
+      gain,
+      item.volume,
+      item.start,
+      item.start + dur,
+      item.fadeIn ?? 0,
+      item.fadeOut ?? 0,
+      !voice,
+      item.volumeKeys
+    );
     src.connect(gain);
     gain.connect(off.destination);
     src.start(item.start, item.offset, dur);
@@ -160,7 +351,15 @@ async function renderAudio(
     const src = off.createBufferSource();
     src.buffer = buf;
     const gain = off.createGain();
-    gain.gain.value = o.volume ?? 1;
+    scheduleEnvelope(
+      gain,
+      o.volume ?? 1,
+      o.start,
+      o.start + dur,
+      0,
+      0,
+      true
+    );
     src.connect(gain);
     gain.connect(off.destination);
     src.start(o.start, o.offset, dur);
@@ -173,7 +372,8 @@ async function drawOverlayLayers(
   W: number,
   H: number,
   t: number,
-  rt: OverlayRuntime
+  rt: OverlayRuntime,
+  onWarn?: (msg: string) => void
 ) {
   const visible = rt.items
     .filter((o) => t >= o.start && t < o.start + o.duration)
@@ -198,7 +398,7 @@ async function drawOverlayLayers(
       await seekTo(vid, want);
       ar = vid.videoHeight / vid.videoWidth;
       source = vid;
-      if (o.chroma?.enabled) {
+      if (o.chroma?.enabled || o.bgRemove?.enabled) {
         const sw = Math.max(2, Math.min(vid.videoWidth, Math.round(w)));
         const sh = Math.max(2, Math.round(sw * ar));
         const sc = rt.scratch;
@@ -208,15 +408,51 @@ async function drawOverlayLayers(
         if (sctx) {
           sctx.clearRect(0, 0, sw, sh);
           sctx.drawImage(vid, 0, 0, sw, sh);
-          applyChroma(sctx, sw, sh, o.chroma);
+          if (o.chroma?.enabled) applyChroma(sctx, sw, sh, o.chroma);
+          if (o.bgRemove?.enabled) {
+            const ok = await applyCutoutMask(sc, sctx, sw, sh);
+            if (!ok)
+              onWarn?.(
+                "AI cutout failed for an overlay — kept raw pixels instead."
+              );
+          }
           source = sc;
         }
       }
     }
     if (!source) continue;
 
+    const gco = blendToCanvas(o.blend);
+    const hasBlend = gco !== "source-over";
+    if (hasBlend) {
+      ctx.save();
+      ctx.globalCompositeOperation = gco;
+    }
+    if (o.cover) {
+      // Freeze-frame hold: cover the whole frame.
+      const sw2 =
+        source instanceof HTMLVideoElement
+          ? source.videoWidth
+          : (source as HTMLImageElement).naturalWidth;
+      const sh2 =
+        source instanceof HTMLVideoElement
+          ? source.videoHeight
+          : (source as HTMLImageElement).naturalHeight;
+      if (sw2 > 0 && sh2 > 0) {
+        const s2 = Math.max(W / sw2, H / sh2);
+        const dw = sw2 * s2;
+        const dh = sh2 * s2;
+        ctx.save();
+        ctx.globalAlpha = r.opacity;
+        ctx.drawImage(source, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+      if (hasBlend) ctx.restore();
+      continue;
+    }
+
     const h = w * ar;
-    ctx.save();
+    if (!hasBlend) ctx.save();
     ctx.globalAlpha = r.opacity;
     ctx.translate((r.x / 100) * W, (r.y / 100) * H);
     ctx.rotate((r.rotation * Math.PI) / 180);
@@ -253,13 +489,35 @@ function getGradeScratch(W: number, H: number) {
   return scratchG;
 }
 
+function drawBlurBackdrop(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  source: CanvasImageSource,
+  srcW: number,
+  srcH: number
+) {
+  if (srcW <= 0 || srcH <= 0) return;
+  const s = Math.max(W / srcW, H / srcH) * 1.15;
+  const dw = srcW * s;
+  const dh = srcH * s;
+  ctx.save();
+  ctx.filter = "blur(28px) brightness(0.55)";
+  ctx.drawImage(source, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.restore();
+  ctx.filter = "none";
+}
+
 async function drawSegFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   seg: Segment,
   sourceTime: number,
-  videos: Map<string, HTMLVideoElement>
+  videos: Map<string, HTMLVideoElement>,
+  blurFill = false,
+  outLocal?: number,
+  coverCx?: number
 ) {
   const v = videos.get(seg.clipId);
   if (!v) return;
@@ -268,39 +526,116 @@ async function drawSegFrame(
     Math.max(0, v.duration - 0.001)
   );
   await seekTo(v, target);
-  const s = Math.min(W / v.videoWidth, H / v.videoHeight);
-  const dw = v.videoWidth * s;
-  const dh = v.videoHeight * s;
-  const local = Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1));
+  if (coverCx === undefined && blurFill) {
+    drawBlurBackdrop(ctx, W, H, v, v.videoWidth, v.videoHeight);
+  }
+  let s: number;
+  let dw: number;
+  let dh: number;
+  // Horizontal pan beyond the centered position (crop-fill mode only).
+  let panX = 0;
+  if (coverCx !== undefined) {
+    s = Math.max(W / v.videoWidth, H / v.videoHeight);
+    dw = v.videoWidth * s;
+    dh = v.videoHeight * s;
+    panX = ((dw - W) * (0.5 - Math.min(1, Math.max(0, coverCx))));
+  } else {
+    s = Math.min(W / v.videoWidth, H / v.videoHeight);
+    dw = v.videoWidth * s;
+    dh = v.videoHeight * s;
+  }
+  const baseX = (W - dw) / 2 + panX;
+  const baseY = (H - dh) / 2;
+  const local =
+    outLocal ?? Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1));
   const xf = resolveXf(seg.xf, local);
 
   let source: CanvasImageSource = v;
   let sw = dw;
   let sh = dh;
+  // If the grade path re-renders into a full-frame scratch, the pan is
+  // already baked into that scratch — the final translate must not pan again.
+  let finalPanX = panX;
   if (hasGrade(seg.fx)) {
     const sc = getGradeScratch(W, H);
     const sctx = sc.getContext("2d", { willReadFrequently: true });
     if (sctx) {
       sctx.filter = "none";
       sctx.clearRect(0, 0, W, H);
-      sctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      sctx.drawImage(v, baseX, baseY, dw, dh);
       applyGradePixels(sctx, W, H, seg.fx);
       source = sc;
       sw = W;
       sh = H;
+      finalPanX = 0;
     }
   }
 
   ctx.save();
-  ctx.translate(W / 2 + (xf.x / 100) * W, H / 2 + (xf.y / 100) * H);
+  ctx.translate(W / 2 + (xf.x / 100) * W + finalPanX, H / 2 + (xf.y / 100) * H);
   ctx.rotate((xf.rotation * Math.PI) / 180);
   ctx.scale(xf.scale, xf.scale);
   ctx.filter = fxToCss(seg.fx, H);
-  ctx.drawImage(source, -sw / 2, -sh / 2, sw, sh);
+  const swSafe = Number.isFinite(sw) ? sw : dw;
+  const shSafe = Number.isFinite(sh) ? sh : dh;
+  ctx.drawImage(source, -swSafe / 2, -shSafe / 2, swSafe, shSafe);
   ctx.restore();
   ctx.filter = "none";
   drawVignette(ctx, W, H, seg.fx);
 }
+function drawBurnIn(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  opts: { letterbox?: boolean; timecode?: boolean; fps: number }
+) {
+  const bar = opts.letterbox ? Math.max(0, Math.round((H - W / 2.39) / 2)) : 0;
+  if (bar > 0) {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, W, bar);
+    ctx.fillRect(0, H - bar, W, bar);
+  }
+  if (!opts.timecode) return;
+  const fps = Math.max(1, Math.floor(opts.fps));
+  const totalFrames = Math.floor(t * fps + 1e-6);
+  const f = totalFrames % fps;
+  const totalSec = Math.floor(totalFrames / fps);
+  const s2 = totalSec % 60;
+  const m = Math.floor(totalSec / 60) % 60;
+  const h = Math.floor(totalSec / 3600);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const tc = `${pad(h)}:${pad(m)}:${pad(s2)}:${pad(f)}`;
+  const size = Math.max(12, Math.round(H * 0.032));
+  ctx.font = `600 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  const tw = ctx.measureText(tc).width;
+  const padX = Math.round(size * 0.55);
+  const boxW = Math.round(tw + padX * 2);
+  const boxH = Math.round(size * 1.5);
+  const x = W - boxW - Math.round(W * 0.012);
+  const y =
+    bar > 0
+      ? H - bar + Math.round((bar - boxH) / 2)
+      : H - boxH - Math.round(H * 0.02);
+  if (bar === 0) {
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    if (typeof ctx.roundRect === "function") {
+      ctx.beginPath();
+      ctx.roundRect(x, y, boxW, boxH, Math.round(size * 0.3));
+      ctx.fill();
+    } else {
+      // Older canvas engines without roundRect — plain box, same look.
+      ctx.fillRect(x, y, boxW, boxH);
+    }
+  }
+  ctx.fillStyle = "#ffffff";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillText(tc, x + padX, y + boxH / 2 + 1);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+}
+
 async function renderFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -309,8 +644,13 @@ async function renderFrame(
   timeline: Segment[],
   videos: Map<string, HTMLVideoElement>,
   texts: TextOverlay[],
-  rt: OverlayRuntime
+  rt: OverlayRuntime,
+  blurFill = false,
+  onWarning?: (message: string) => void,
+  reframeTrack: Float32Array | null = null,
+  burnIn: { letterbox?: boolean; timecode?: boolean; fps: number } = { fps: 30 }
 ) {
+  const coverCx = reframeTrack ? trackAt(reframeTrack, t) : undefined;
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
 
@@ -327,7 +667,17 @@ async function renderFrame(
       ] as const) {
         c2.fillStyle = "#000";
         c2.fillRect(0, 0, W, H);
-        await drawSegFrame(c2, W, H, timeline[which.index], which.time, videos);
+        await drawSegFrame(
+          c2,
+          W,
+          H,
+          timeline[which.index],
+          which.time,
+          videos,
+          blurFill,
+          which.local,
+          coverCx
+        );
       }
       const p = tr.progress;
       switch (tr.type) {
@@ -360,6 +710,30 @@ async function renderFrame(
           ctx.globalAlpha = 1;
           break;
         }
+        case "iris": {
+          ctx.drawImage(ca, 0, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(
+            W / 2,
+            H / 2,
+            Math.max(1, p * Math.hypot(W, H) * 0.5),
+            0,
+            Math.PI * 2
+          );
+          ctx.clip();
+          ctx.drawImage(cb, 0, 0);
+          ctx.restore();
+          break;
+        }
+        case "zoom-out": {
+          const k = 1.25 - 0.25 * p;
+          ctx.drawImage(cb, (W - W * k) / 2, (H - H * k) / 2, W * k, H * k);
+          ctx.globalAlpha = 1 - p;
+          ctx.drawImage(ca, 0, 0);
+          ctx.globalAlpha = 1;
+          break;
+        }
         case "wipe-right":
           ctx.drawImage(ca, 0, 0);
           ctx.save();
@@ -375,21 +749,31 @@ async function renderFrame(
     const loc = locate(timeline, t);
     if (loc) {
       const seg = timeline[loc.index];
+      const outDur = Math.max(0.001, segDur(seg));
+      const p = Math.min(1, Math.max(0, loc.offset / outDur));
       await drawSegFrame(
         ctx,
         W,
         H,
         seg,
-        seg.start + loc.offset * (seg.speed ?? 1),
-        videos
+        rampSourceTime(seg.speedRamp, p, seg.start, seg.end),
+        videos,
+        blurFill,
+        loc.offset,
+        coverCx
       );
     }
   }
 
-  await drawOverlayLayers(ctx, W, H, t, rt);
+  await drawOverlayLayers(ctx, W, H, t, rt, onWarning);
   for (const tx of texts) {
     if (t >= tx.start && t < tx.start + tx.duration) drawAnimatedText(ctx, tx, W, H, t);
   }
+  drawBurnIn(ctx, W, H, t, {
+    letterbox: burnIn.letterbox,
+    timecode: burnIn.timecode,
+    fps: burnIn.fps,
+  });
 }
 
 export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
@@ -398,12 +782,33 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       "Export is not supported in this browser. Please use Chrome or Edge."
     );
   }
-  const { timeline, clips, texts, audio, audioClips, overlays, overlayAssets } =
-    useEditorStore.getState();
-  const total = totalDuration(timeline);
-  if (timeline.length === 0 || total <= 0) {
+  const state = useEditorStore.getState();
+  const {
+    clips,
+    audioClips,
+    overlayAssets,
+    duck,
+    master,
+  } = state;
+  const fullTotal = contentDuration(
+    state.timeline,
+    state.audio,
+    state.overlays,
+    state.texts
+  );
+  if (state.timeline.length === 0 || fullTotal <= 0) {
     throw new Error("The timeline is empty. Import a video first.");
   }
+  // In/Out range — slice every track, re-zero to 0 (all downstream code is 0-based).
+  const range = sliceTotal(opts.range?.inT ?? null, opts.range?.outT ?? null, fullTotal);
+  const sliced = range
+    ? sliceRange(state.timeline, state.texts, state.audio, state.overlays, range.inT, range.outT)
+    : null;
+  const timeline = sliced?.timeline ?? state.timeline;
+  const texts = sliced?.texts ?? state.texts;
+  const audio = sliced?.audio ?? state.audio;
+  const overlays = sliced?.overlays ?? state.overlays;
+  const total = contentDuration(timeline, audio, overlays, texts);
 
   const mb = await import("mediabunny");
   const videos = new Map<string, HTMLVideoElement>();
@@ -418,12 +823,14 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   try {
     opts.onProgress(0, 1, "Preparing videos");
     for (const id of new Set(timeline.map((s) => s.clipId))) {
+      if (opts.isCancelled()) return null;
       const clip = clips.find((c) => c.id === id);
       if (!clip) continue;
       urlByClip.set(id, clip.url);
       videos.set(id, await loadVideo(clip.url));
     }
     for (const o of overlays) {
+      if (opts.isCancelled()) return null;
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
       const a = overlayAssets.find((x) => x.id === o.assetId);
       if (!a) continue;
@@ -437,7 +844,8 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     const srcW = first.videoWidth;
     const srcH = first.videoHeight;
     const scale = Math.min(1, opts.shortSide / Math.min(srcW, srcH));
-    const aspect = useProjectStore.getState().aspect;
+    const { aspect, bgFill } = useProjectStore.getState();
+    const blurFill = needsBlurFill(aspect, bgFill, srcW, srcH);
     const ratio = resolveRatio(aspect, { width: srcW, height: srcH });
     let W = Math.max(2, Math.round((srcW * scale) / 2) * 2);
     let H = Math.max(2, Math.round((srcH * scale) / 2) * 2);
@@ -453,6 +861,55 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       H = Math.max(2, Math.round(H / 2) * 2);
     }
 
+    // Warn only when bars eat more than half the frame (roughly 1:1 and
+    // taller). Normal 16:9 → 2.39:1 letterboxing is unaffected.
+    if (opts.letterbox && W < 1.195 * H) {
+      opts.onWarning?.(
+        "Letterbox bars on a square/tall frame are very thick (content would be under half the frame). For the classic look, export in landscape."
+      );
+    }
+
+    // --- Auto reframe analysis (face tracking) ---
+    let reframeTrack: Float32Array | null = null;
+    if (opts.reframe && aspect !== "original" && total > 0) {
+      if (srcW / srcH > ratio) {
+        opts.onProgress(0, 1, "Analyzing faces for auto-reframe");
+        try {
+          const samples: { t: number; cx: number | null }[] = [];
+          let faceCount = 0;
+          for (let t = 0; t < total; t += REFRAME_STEP) {
+            if (opts.isCancelled()) return null;
+            const loc = locate(timeline, t);
+            if (!loc) break;
+            const seg = timeline[loc.index];
+            const outDur = Math.max(0.001, segDur(seg));
+            const p = Math.min(1, Math.max(0, loc.offset / outDur));
+            const st = rampSourceTime(seg.speedRamp, p, seg.start, seg.end);
+            const video = videos.get(seg.clipId);
+            if (!video) continue;
+            const cx = await detectFaceInVideo(video, st, seekTo);
+            if (cx !== null) faceCount++;
+            samples.push({ t, cx });
+          }
+          if (faceCount > 0 && samples.length > 1) {
+            reframeTrack = smoothTrack(samples);
+          } else {
+            opts.onWarning?.(
+              "No faces detected — exported with the usual framing."
+            );
+          }
+        } catch {
+          opts.onWarning?.(
+            "Face tracking failed — exported with the usual framing."
+          );
+        }
+      } else {
+        opts.onWarning?.(
+          "Auto reframe pans horizontally; this source is too narrow for that crop — kept the usual framing."
+        );
+      }
+    }
+
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
@@ -460,6 +917,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     if (!ctx) throw new Error("Could not create the canvas");
 
     opts.onProgress(0, 1, "Mixing audio");
+    const warn = opts.onWarning ?? (() => {});
     const audioBuffer = await renderAudio(
       timeline,
       urlByClip,
@@ -467,7 +925,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       audio,
       audioClips,
       overlays,
-      overlayAssets
+      overlayAssets,
+      { master, duck },
+      { onWarn: warn, shouldCancel: opts.isCancelled }
     );
 
     const output = new mb.Output({
@@ -497,7 +957,11 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         return null;
       }
       const t = Math.min(i / opts.fps, total - 0.001);
-      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt);
+      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt, blurFill, opts.onWarning, reframeTrack, {
+        letterbox: opts.letterbox,
+        timecode: opts.timecode,
+        fps: opts.fps,
+      });
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
         opts.onProgress(i + 1, frames, "Rendering frames");
@@ -511,6 +975,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     const buffer = output.target.buffer;
     if (!buffer) throw new Error("Could not create the export file");
     return new Blob([buffer], { type: "video/mp4" });
+  } catch (e) {
+    if (e instanceof ExportCancelled) return null;
+    throw e;
   } finally {
     videos.forEach(release);
     rt.videos.forEach(release);

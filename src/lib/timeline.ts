@@ -1,4 +1,4 @@
-import type { Segment } from "../store/editorStore";
+import type { AudioItem, OverlayItem, Segment, TextOverlay } from "../store/editorStore";
 
 export const speedOf = (s: Segment) => s.speed ?? 1;
 
@@ -23,6 +23,25 @@ export function locate(tl: Segment[], t: number) {
     offset: segDur(last),
     segStart: acc - segDur(last),
   };
+}
+
+/**
+ * Total length of the *project*: the end of the last video segment, audio
+ * item, overlay or caption text — whichever is longest. Export and the
+ * preview clock use this so music/overlays/captions beyond the video end
+ * are still heard/seen (CapCut behaviour: the last video frame holds).
+ */
+export function contentDuration(
+  tl: Segment[],
+  audio: AudioItem[] = [],
+  overlays: OverlayItem[] = [],
+  texts: TextOverlay[] = []
+): number {
+  let d = totalDuration(tl);
+  for (const a of audio) d = Math.max(d, a.start + a.duration);
+  for (const o of overlays) d = Math.max(d, o.start + o.duration);
+  for (const t of texts) d = Math.max(d, t.start + t.duration);
+  return d;
 }
 
 export function fmtTime(sec: number) {

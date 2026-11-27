@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { generateCaptions } from "../../engine/captions";
 import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
@@ -10,6 +10,9 @@ export default function CaptionsButton() {
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState<"fast" | "better">("fast");
   const [language, setLanguage] = useState("auto");
+  const [captionStyle, setCaptionStyle] = useState<
+    "classic" | "highlight" | "card" | "karaoke"
+  >("karaoke");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
@@ -18,6 +21,35 @@ export default function CaptionsButton() {
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const CAPTION_STYLES: Record<
+    "classic" | "highlight" | "card" | "karaoke",
+    { label: string; patch: Partial<import("../../store/editorStore").TextOverlay> }
+  > = {
+    classic: { label: "Classic (white, no card)", patch: { karaoke: false } },
+    karaoke: {
+      label: "Karaoke (spoken word fills yellow)",
+      patch: { karaoke: true },
+    },
+    highlight: {
+      label: "Highlight (black text on yellow card)",
+      patch: { karaoke: false, bg: "#facc15", color: "#111111", strokeWidth: 0 },
+    },
+    card: {
+      label: "Caption card (white on black card)",
+      patch: { karaoke: false, bg: "#111111", color: "#ffffff", strokeWidth: 0 },
+    },
+  };
 
   function openDialog() {
     if (!PLAN_LIMITS[plan].autoCaptions) {
@@ -45,7 +77,10 @@ export default function CaptionsButton() {
           setProgress(p ?? null);
         },
       });
-      useEditorStore.getState().addCaptions(items);
+      const patch = CAPTION_STYLES[captionStyle].patch;
+      useEditorStore
+        .getState()
+        .addCaptions(items.map((it) => ({ ...it, ...patch })));
       setOpen(false);
       setStatus("");
       setProgress(null);
@@ -79,8 +114,17 @@ export default function CaptionsButton() {
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm space-y-4 rounded-lg border border-neutral-700 bg-neutral-950 p-5 text-sm text-neutral-100">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => !busy && setOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Auto captions"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm space-y-4 rounded-lg border border-neutral-700 bg-neutral-950 p-5 text-sm text-neutral-100"
+          >
             <h2 className="text-base font-semibold">Auto captions</h2>
 
             {!hasTimeline ? (
@@ -115,6 +159,25 @@ export default function CaptionsButton() {
                     <option value="better">
                       Better (larger download, better for Telugu and Hindi)
                     </option>
+                  </select>
+                </div>
+                <div>
+                  <p className="mb-1 text-neutral-500">Caption style</p>
+                  <select
+                    disabled={busy}
+                    value={captionStyle}
+                    onChange={(e) =>
+                      setCaptionStyle(
+                        e.target.value as "classic" | "highlight" | "card" | "karaoke"
+                      )
+                    }
+                    className={field}
+                  >
+                    {Object.entries(CAPTION_STYLES).map(([id, s2]) => (
+                      <option key={id} value={id}>
+                        {s2.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <p className="text-xs text-neutral-500">

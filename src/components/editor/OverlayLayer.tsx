@@ -12,7 +12,9 @@ import {
   type OverlayItem,
 } from "../../store/editorStore";
 import { applyChroma } from "../../lib/chroma";
+import { applyCutoutMask } from "../../lib/bgRemove";
 import { resolveOverlay } from "../../lib/animation";
+import { blendToCss } from "../../lib/blend";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -30,10 +32,13 @@ function VideoOverlay({
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const chroma = o.chroma?.enabled ? o.chroma : null;
-  const enabled = chroma !== null;
-  const key = chroma
-    ? `${chroma.color}|${chroma.similarity}|${chroma.smoothness}`
-    : "";
+  const bgRemove = o.bgRemove?.enabled === true;
+  const enabled = chroma !== null || bgRemove;
+  const key = `${
+    chroma
+      ? `${chroma.color}|${chroma.similarity}|${chroma.smoothness}`
+      : ""
+  }|cutout:${bgRemove ? 1 : 0}`;
 
   useEffect(() => {
     const v = vRef.current;
@@ -65,28 +70,35 @@ function VideoOverlay({
     if (!v || !c) return;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
-    const cfg = useEditorStore
-      .getState()
-      .overlays.find((x) => x.id === o.id)?.chroma;
-    if (!cfg) return;
     let raf = 0;
-    let last = "";
+    let inFlight = false;
+    let chromaNow = useEditorStore.getState().overlays.find(
+      (x) => x.id === o.id
+    )?.chroma;
     const loop = () => {
-      if (v.readyState >= 2 && v.videoWidth > 0) {
+      if (!inFlight && v.readyState >= 2 && v.videoWidth > 0) {
+        inFlight = true;
         const scale = Math.min(1, 640 / v.videoWidth);
         const cw = Math.max(2, Math.round(v.videoWidth * scale));
         const ch = Math.max(2, Math.round(v.videoHeight * scale));
-        const stamp = `${v.currentTime}|${cw}|${key}`;
-        if (stamp !== last) {
-          last = stamp;
-          if (c.width !== cw || c.height !== ch) {
-            c.width = cw;
-            c.height = ch;
+        void (async () => {
+          try {
+            const st = useEditorStore.getState();
+            chromaNow = st.overlays.find((x) => x.id === o.id)?.chroma;
+            const cutoutNow =
+              st.overlays.find((x) => x.id === o.id)?.bgRemove?.enabled === true;
+            if (c.width !== cw || c.height !== ch) {
+              c.width = cw;
+              c.height = ch;
+            }
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.drawImage(v, 0, 0, cw, ch);
+            if (chromaNow?.enabled) applyChroma(ctx, cw, ch, chromaNow);
+            if (cutoutNow) await applyCutoutMask(c, ctx, cw, ch);
+          } finally {
+            inFlight = false;
           }
-          ctx.clearRect(0, 0, cw, ch);
-          ctx.drawImage(v, 0, 0, cw, ch);
-          applyChroma(ctx, cw, ch, cfg);
-        }
+        })();
       }
       raf = requestAnimationFrame(loop);
     };
@@ -192,6 +204,20 @@ export default function OverlayLayer() {
         const a = assets.find((x) => x.id === o.assetId);
         if (!a || a.width <= 0) return null;
         const visible = playhead >= o.start && playhead < o.start + o.duration;
+        if (o.cover) {
+          // Freeze-frame hold: full-frame, non-interactive.
+          return a.kind === "image" && visible ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={o.id}
+              src={a.url}
+              alt=""
+              draggable={false}
+              className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
+              style={{ opacity: o.opacity }}
+            />
+          ) : null;
+        }
         const r = resolveOverlay(o, playhead - o.start);
         const w = r.scale * size.w;
         const h = w * (a.height / a.width);
@@ -214,6 +240,7 @@ export default function OverlayLayer() {
               visibility: visible ? "visible" : "hidden",
               pointerEvents: visible ? "auto" : "none",
               transform: `translate(-50%, -50%) rotate(${r.rotation}deg)`,
+              mixBlendMode: blendToCss(o.blend) as React.CSSProperties["mixBlendMode"],
             }}
           >
             {a.kind === "video" ? (

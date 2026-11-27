@@ -13,8 +13,14 @@ import {
   type Segment,
   type TextOverlay,
 } from "../../store/editorStore";
-import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
+import { contentDuration, fmtTime, segDur, totalDuration } from "../../lib/timeline";
+import { snapPoints, applySnap, type SnapRef } from "../../lib/snap";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
+import { analyzeBeatsFromUrl } from "../../lib/beats";
+import { isVoiceName } from "../../lib/audio";
+import AiVoiceButton from "./AiVoiceButton";
+import Waveform from "./Waveform";
+import { sampleGainCurve } from "../../lib/gain";
 
 const ROW_H = 36;
 
@@ -37,6 +43,27 @@ export default function Timeline() {
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
   const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
+  const magnet = useEditorStore((s) => s.magnet);
+  const duck = useEditorStore((s) => s.duck);
+  const master = useEditorStore((s) => s.master);
+  const beatPoints = useEditorStore((s) => s.beatPoints);
+  const beatSnap = useEditorStore((s) => s.beatSnap);
+  const setBeatPoints = useEditorStore((s) => s.setBeatPoints);
+  const setBeatSnap = useEditorStore((s) => s.setBeatSnap);
+  const setMagnet = useEditorStore((s) => s.setMagnet);
+  const setDuck = useEditorStore((s) => s.setDuck);
+  const denoise = useEditorStore((s) => s.denoise);
+  const setDenoise = useEditorStore((s) => s.setDenoise);
+  const setMaster = useEditorStore((s) => s.setMaster);
+  const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
+  const markers = useEditorStore((s) => s.markers);
+  const addMarker = useEditorStore((s) => s.addMarker);
+  const removeMarker = useEditorStore((s) => s.removeMarker);
+  const inPoint = useEditorStore((s) => s.inPoint);
+  const outPoint = useEditorStore((s) => s.outPoint);
+  const setInPoint = useEditorStore((s) => s.setInPoint);
+  const setOutPoint = useEditorStore((s) => s.setOutPoint);
+  const clearInOut = useEditorStore((s) => s.clearInOut);
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
   const togglePlay = useEditorStore((s) => s.togglePlay);
@@ -47,14 +74,104 @@ export default function Timeline() {
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
 
-  const total = totalDuration(timeline);
-  const span = Math.max(
-    total,
-    ...audio.map((a) => a.start + a.duration),
-    ...overlays.map((o) => o.start + o.duration)
-  );
+  // Project length = longest track (video, audio, overlays, captions).
+  const total = contentDuration(timeline, audio, overlays, texts);
+  const span = Math.max(total, 1);
   const overlayRows =
     overlays.length > 0 ? Math.max(...overlays.map((o) => o.row)) + 1 : 0;
+  const [beatBusy, setBeatBusy] = useState(false);
+  const [toast, setToast] = useState("");
+  const flashToast = (m: string) => {
+    setToast(m);
+    window.setTimeout(() => setToast(""), 3200);
+  };
+  const snapThresh = 10 / pps;
+  const snapNow = (t: number, exclude?: SnapRef) =>
+    magnet
+      ? applySnap(
+          t,
+          snapPoints(
+            { timeline, texts, audio, overlays, playhead, beats: beatSnap ? beatPoints : undefined },
+            exclude
+          ),
+          snapThresh
+        )
+      : t;
+
+  function zoomToFit() {
+    const scroller = contentRef.current?.parentElement;
+    const vw = scroller?.clientWidth ?? 800;
+    const target = Math.floor((vw - 48) / Math.max(0.1, span));
+    setPps(Math.min(200, Math.max(20, target)));
+  }
+
+  async function toggleBeats() {
+    if (beatBusy) return;
+    if (beatSnap) {
+      setBeatSnap(false);
+      return;
+    }
+    setBeatBusy(true);
+    try {
+      const st = useEditorStore.getState();
+      const musicItem =
+        st.audio.find((a) => {
+          const name = st.audioClips.find((c) => c.id === a.audioId)?.name;
+          return !isVoiceName(name);
+        }) ?? st.audio[0];
+      const src = musicItem
+        ? st.audioClips.find((c) => c.id === musicItem.audioId)?.url
+        : st.clips[0]?.url;
+      if (!src) {
+        flashToast("No audio to detect beats from");
+        return;
+      }
+      const offset = musicItem ? musicItem.start : 0;
+      const beats = (await analyzeBeatsFromUrl(src)).map((b) => b + offset);
+      const totalDur = totalDuration(st.timeline);
+      const filtered = beats.filter((b) => b > 0 && b < totalDur);
+      if (filtered.length === 0) {
+        flashToast("No strong beats found (try music with a steady kick)");
+        return;
+      }
+      setBeatPoints(filtered);
+      setBeatSnap(true);
+      flashToast(`${filtered.length} beats detected — beat snap on`);
+    } finally {
+      setBeatBusy(false);
+    }
+  }
+
+  function cutBeats() {
+    const st = useEditorStore.getState();
+    const totalDur = totalDuration(st.timeline);
+    let times = st.beatPoints.filter((b) => b > 0 && b < totalDur);
+    const selId = st.selectedSegmentId;
+    if (selId) {
+      // Smart scope: only beats inside the selected clip.
+      let acc = 0;
+      let scoped: number[] = [];
+      for (const seg of st.timeline) {
+        const d = segDur(seg);
+        if (seg.id === selId) {
+          scoped = times.filter((t) => t > acc + 0.05 && t < acc + d - 0.05);
+          break;
+        }
+        acc += d;
+      }
+      times = scoped;
+      if (times.length === 0) {
+        flashToast("No beats inside the selected clip");
+        return;
+      }
+      st.splitAtTimes(times);
+      flashToast(`Split selected clip at ${times.length} beat(s)`);
+      return;
+    }
+    st.splitAtTimes(times);
+    flashToast(`Split timeline at ${times.length} beat positions`);
+  }
+
   const step = pps >= 50 ? 1 : 5;
   const ticks = Array.from(
     { length: Math.floor(span / step) + 2 },
@@ -63,10 +180,17 @@ export default function Timeline() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Never fire global shortcuts while a dialog is open.
+      if (
+        typeof document !== "undefined" &&
+        document.querySelector('[role="dialog"]')
+      )
+        return;
       const el = e.target as HTMLInputElement | null;
       const tag = el?.tagName;
       if (tag === "TEXTAREA" || tag === "SELECT") return;
-      if (tag === "INPUT" && el?.type !== "range") return;
+      // Let range/slider inputs handle arrow keys natively.
+      if (tag === "INPUT") return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && (e.key === "z" || e.key === "Z")) {
         e.preventDefault();
@@ -75,8 +199,28 @@ export default function Timeline() {
       } else if (mod && (e.key === "y" || e.key === "Y")) {
         e.preventDefault();
         redo();
+      } else if (mod && (e.key === "d" || e.key === "D")) {
+        e.preventDefault();
+        duplicateSelected();
       } else if (mod) {
         return;
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        const stepSize = e.shiftKey ? 1 : 1 / 30;
+        const st = useEditorStore.getState();
+        st.setPlaying(false);
+        st.setPlayhead(
+          Math.max(0, Math.min(total, st.playhead + dir * stepSize))
+        );
+      } else if (e.key === "Home") {
+        const st = useEditorStore.getState();
+        st.setPlaying(false);
+        st.setPlayhead(0);
+      } else if (e.key === "End") {
+        const st = useEditorStore.getState();
+        st.setPlaying(false);
+        st.setPlayhead(total);
       } else if (e.code === "Space") {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur();
@@ -87,11 +231,37 @@ export default function Timeline() {
         addText();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         deleteSelected();
+      } else if (e.key === "m" || e.key === "M") {
+        addMarker();
+      } else if (e.key === "i" || e.key === "I") {
+        setInPoint();
+      } else if (e.key === "o" || e.key === "O") {
+        setOutPoint();
+      } else if (e.key === "j" || e.key === "J") {
+        const st = useEditorStore.getState();
+        const cur = st.isPlaying ? st.playRate : 0;
+        const next = cur >= 0 ? -1 : Math.max(-8, cur * 2);
+        st.setPlayRate(next);
+        st.setPlaying(true);
+      } else if (e.key === "l" || e.key === "L") {
+        const st = useEditorStore.getState();
+        const cur = st.isPlaying ? st.playRate : 0;
+        const next = cur <= 0 ? 1 : Math.min(8, cur * 2);
+        st.setPlayRate(next);
+        st.setPlaying(true);
+      } else if (e.key === "k" || e.key === "K") {
+        useEditorStore.getState().setPlaying(false);
+      } else if (e.key === "f" || e.key === "F") {
+        const el = document.getElementById("preview-stage");
+        if (el) {
+          if (document.fullscreenElement) void document.exitFullscreen();
+          else void el.requestFullscreen?.().catch(() => {});
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, splitAtPlayhead, deleteSelected, addText, undo, redo]);
+  }, [togglePlay, splitAtPlayhead, deleteSelected, addText, undo, redo, duplicateSelected, total, addMarker, setInPoint, setOutPoint]);
 
   async function toggleRecord() {
     const st = useEditorStore.getState();
@@ -151,9 +321,9 @@ export default function Timeline() {
     const orig = edge === "start" ? seg.start : seg.end;
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
-      useEditorStore
-        .getState()
-        .trimSegment(seg.id, edge, orig + dt * (seg.speed ?? 1));
+      const raw = orig + dt * (seg.speed ?? 1);
+      const value = snapNow(raw, { kind: "segment", id: seg.id });
+      useEditorStore.getState().trimSegment(seg.id, edge, value);
     });
   }
 
@@ -169,17 +339,24 @@ export default function Timeline() {
     st.setPlaying(false);
     st.beginEdit();
     const startX = e.clientX;
-    const limit = totalDuration(st.timeline);
+    const stl = useEditorStore.getState();
+    const limit = contentDuration(stl.timeline, stl.audio, stl.overlays, stl.texts);
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateText;
       if (mode === "move") {
-        update(t.id, {
-          start: Math.max(0, Math.min(t.start + dt, limit - t.duration)),
+        const start = snapNow(Math.max(0, t.start + dt), {
+          kind: "text",
+          id: t.id,
         });
+        update(t.id, { start: Math.max(0, Math.min(start, limit - t.duration)) });
       } else {
+        const end = snapNow(t.start + t.duration + dt, {
+          kind: "text",
+          id: t.id,
+        });
         update(t.id, {
-          duration: Math.max(0.2, Math.min(t.duration + dt, limit - t.start)),
+          duration: Math.max(0.2, Math.min(end - t.start, limit - t.start)),
         });
       }
     });
@@ -200,8 +377,19 @@ export default function Timeline() {
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateAudio;
-      if (mode === "move") update(item.id, { start: item.start + dt });
-      else update(item.id, { duration: item.duration + dt });
+      if (mode === "move") {
+        const start = snapNow(Math.max(0, item.start + dt), {
+          kind: "audio",
+          id: item.id,
+        });
+        update(item.id, { start: Math.max(0, start) });
+      } else {
+        const end = snapNow(item.start + item.duration + dt, {
+          kind: "audio",
+          id: item.id,
+        });
+        update(item.id, { duration: Math.max(0.2, end - item.start) });
+      }
     });
   }
 
@@ -220,8 +408,19 @@ export default function Timeline() {
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateOverlay;
-      if (mode === "move") update(item.id, { start: item.start + dt });
-      else update(item.id, { duration: item.duration + dt });
+      if (mode === "move") {
+        const start = snapNow(Math.max(0, item.start + dt), {
+          kind: "overlay",
+          id: item.id,
+        });
+        update(item.id, { start: Math.max(0, start) });
+      } else {
+        const end = snapNow(item.start + item.duration + dt, {
+          kind: "overlay",
+          id: item.id,
+        });
+        update(item.id, { duration: Math.max(0.2, end - item.start) });
+      }
     });
   }
 
@@ -233,7 +432,8 @@ export default function Timeline() {
     useEditorStore.getState().setPlaying(false);
     const apply = (clientX: number) => {
       const rect = el.getBoundingClientRect();
-      const t = (clientX - rect.left) / pps;
+      const raw = (clientX - rect.left) / pps;
+      const t = snapNow(raw, { kind: "playhead", id: "" });
       useEditorStore.getState().setPlayhead(Math.max(0, Math.min(t, total)));
     };
     apply(e.clientX);
@@ -246,7 +446,7 @@ export default function Timeline() {
     "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-1 text-white hover:bg-red-500";
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
       <div className="flex items-center gap-2 overflow-x-auto border-b border-neutral-800 px-3 py-2 text-sm">
         <button onClick={togglePlay} className={btn}>
           {isPlaying ? "Pause" : "Play"}
@@ -260,6 +460,9 @@ export default function Timeline() {
         <button onClick={toggleRecord} className={isRecording ? recBtn : btn}>
           {isRecording ? "Stop rec" : "Voice"}
         </button>
+        <div className="relative">
+          <AiVoiceButton />
+        </div>
         <button
           onClick={deleteSelected}
           disabled={
@@ -278,12 +481,105 @@ export default function Timeline() {
         <button onClick={redo} disabled={!canRedo} className={btn}>
           Redo
         </button>
+        <button
+          onClick={duplicateSelected}
+          className={btn}
+          title="Duplicate selected clip (Ctrl/Cmd+D)"
+        >
+          Duplicate
+        </button>
+        <button
+          onClick={() => setMagnet(!magnet)}
+          className={`${btn} ${magnet ? "bg-emerald-700 text-white" : ""}`}
+          title={magnet ? "Snapping on — click to turn off" : "Snapping off — click to turn on"}
+          aria-pressed={magnet}
+        >
+          Magnet
+        </button>
+        <button
+          onClick={() => setDuck(!duck)}
+          className={`${btn} ${duck ? "bg-emerald-700 text-white" : ""}`}
+          title="Auto-duck: lower background music under voiceover"
+          aria-pressed={duck}
+        >
+          Duck
+        </button>
+        <button
+          onClick={() => setDenoise(!denoise)}
+          className={`${btn} ${denoise ? "bg-emerald-700 text-white" : ""}`}
+          title="Denoise voiceovers at export time (spectral subtraction, on-device)"
+          aria-pressed={denoise}
+        >
+          Denoise
+        </button>
+        <button
+          onClick={toggleBeats}
+          disabled={beatBusy}
+          className={`${btn} ${beatSnap ? "bg-emerald-700 text-white" : ""} disabled:opacity-60`}
+          title="Detect beats in your music — snap cuts to the rhythm"
+          aria-pressed={beatSnap}
+        >
+          {beatBusy ? "Beats…" : "Beats"}
+        </button>
+        {beatPoints.length > 0 && (
+          <button
+            onClick={cutBeats}
+            className={btn}
+            title="Split at the detected beats — if a clip is selected, only it is cut (single undo step)"
+          >
+            Cut on beat
+          </button>
+        )}
+        <button onClick={() => addMarker()} className={btn} title="Add marker at playhead (M)">
+          + Marker{markers.length > 0 ? ` (${markers.length})` : ""}
+        </button>
+        <button
+          onClick={setInPoint}
+          className={`${btn} ${inPoint !== null ? "bg-cyan-700 text-white" : ""}`}
+          title="Set export in-point (I)"
+        >
+          [ In
+        </button>
+        <button
+          onClick={setOutPoint}
+          className={`${btn} ${outPoint !== null ? "bg-cyan-700 text-white" : ""}`}
+          title="Set export out-point (O)"
+        >
+          Out ]
+        </button>
+        {(inPoint !== null || outPoint !== null) && (
+          <button onClick={clearInOut} className={btn} title="Clear export range">
+            Clear IO
+          </button>
+        )}
+        <label
+          className="flex shrink-0 items-center gap-1 text-xs text-neutral-400"
+          title="Master volume"
+        >
+          Vol
+          <input
+            type="range"
+            min={0}
+            max={100}
+            value={Math.round(master * 100)}
+            onChange={(e) => setMaster(Number(e.target.value) / 100)}
+            className="h-1.5 w-16 accent-emerald-500"
+            aria-label="Master volume"
+          />
+        </label>
         <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-neutral-400">
           {fmtTime(playhead)} / {fmtTime(total)}
         </span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button onClick={() => setPps((p) => Math.max(20, p - 20))} className={btn}>
             -
+          </button>
+          <button
+            onClick={zoomToFit}
+            className={btn}
+            title="Zoom to fit the whole timeline"
+          >
+            Fit
           </button>
           <button onClick={() => setPps((p) => Math.min(200, p + 20))} className={btn}>
             +
@@ -303,7 +599,8 @@ export default function Timeline() {
             style={{ width: span * pps + 200, minWidth: "100%" }}
             onClick={(e) => {
               const rect = contentRef.current!.getBoundingClientRect();
-              const t = (e.clientX - rect.left) / pps;
+              const raw = (e.clientX - rect.left) / pps;
+              const t = snapNow(raw, { kind: "playhead", id: "" });
               const st = useEditorStore.getState();
               st.setPlaying(false);
               st.setPlayhead(Math.max(0, Math.min(t, total)));
@@ -313,6 +610,18 @@ export default function Timeline() {
               onPointerDown={startScrub}
               className="relative h-8 cursor-col-resize touch-none border-b border-neutral-800 text-[10px] text-neutral-500 md:h-6"
             >
+              {inPoint !== null && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 left-0 bg-black/60"
+                  style={{ width: inPoint * pps }}
+                />
+              )}
+              {outPoint !== null && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 bg-black/60"
+                  style={{ left: outPoint * pps, right: 0 }}
+                />
+              )}
               {ticks.map((t) => (
                 <span
                   key={t}
@@ -321,6 +630,34 @@ export default function Timeline() {
                 >
                   {t}s
                 </span>
+              ))}
+              {beatPoints.map((b, i) => (
+                <span
+                  key={`beat-${i}`}
+                  className="pointer-events-none absolute bottom-0.5 h-2 w-1.5 -translate-x-1/2 rounded-full bg-emerald-400"
+                  style={{ left: b * pps }}
+                  title={`beat ${b.toFixed(2)}s`}
+                />
+              ))}
+              {markers.map((m) => (
+                <button
+                  key={m.id}
+                  className="absolute bottom-0 z-10 h-3 w-3 -translate-x-1/2 rotate-45 cursor-pointer rounded-[2px] bg-amber-400 ring-1 ring-amber-200 hover:bg-amber-300"
+                  style={{ left: m.t * pps }}
+                  title={`${m.label} @ ${fmtTime(m.t)} — click to jump · Alt+click to delete`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (e.altKey) {
+                      removeMarker(m.id);
+                      return;
+                    }
+                    const st = useEditorStore.getState();
+                    st.setPlaying(false);
+                    st.setPlayhead(Math.max(0, Math.min(m.t, total)));
+                  }}
+                  aria-label={`Marker ${m.label}`}
+                />
               ))}
             </div>
 
@@ -416,26 +753,66 @@ export default function Timeline() {
               ))}
             </div>
 
-            <div className="relative mt-2 mb-2 h-8">
+            <div className="relative mt-2 mb-2 h-10">
               {audio.map((a) => {
-                const name =
-                  audioClips.find((c) => c.id === a.audioId)?.name ?? "Audio";
+                const clip = audioClips.find((c) => c.id === a.audioId);
+                const name = clip?.name ?? "Audio";
+                const clipDur =
+                  clip?.duration && clip.duration > 0
+                    ? clip.duration
+                    : Math.max(a.offset + a.duration, a.duration);
                 return (
                   <div
                     key={a.id}
                     onPointerDown={(e) => startAudioDrag(e, a, "move")}
                     onClick={(e) => e.stopPropagation()}
-                    className={`absolute top-0 h-full cursor-grab touch-none overflow-hidden rounded border px-2 text-xs leading-7 ${
+                    className={`absolute top-0 h-full cursor-grab touch-none overflow-hidden rounded border px-2 text-xs ${
                       selectedAudioId === a.id
                         ? "border-emerald-300 bg-emerald-900/60"
                         : "border-neutral-700 bg-neutral-800"
                     }`}
                     style={{ left: a.start * pps, width: a.duration * pps }}
                   >
-                    <span className="block truncate pr-2">A {name}</span>
+                    {clip && (
+                      <Waveform
+                        url={clip.url}
+                        offset={a.offset}
+                        duration={a.duration}
+                        clipDuration={clipDur}
+                        pps={pps}
+                      />
+                    )}
+                    {a.volumeKeys && a.volumeKeys.length > 0 && (
+                      <svg
+                        className="pointer-events-none absolute inset-0 z-[1] h-full w-full"
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        aria-hidden="true"
+                      >
+                        <polyline
+                          points={sampleGainCurve(a.volumeKeys, a.duration, 48)
+                            .map(
+                              (pt) =>
+                                `${((pt.t / Math.max(0.001, a.duration)) * 100).toFixed(2)},${(
+                                  100 -
+                                  (Math.min(1.5, pt.gain) / 1.5) * 100
+                                ).toFixed(2)}`
+                            )
+                            .join(" ")}
+                          fill="none"
+                          stroke="#34d399"
+                          strokeWidth={1.6}
+                          strokeOpacity={0.95}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                    )}
+                    <span className="pointer-events-none relative z-[1] block truncate pr-2 leading-9 text-emerald-100/80">
+                      A {name}
+                    </span>
                     <div
                       onPointerDown={(e) => startAudioDrag(e, a, "resize")}
-                      className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-emerald-300/60 md:w-2"
+                      className="absolute top-0 right-0 z-[2] h-full w-3 cursor-ew-resize bg-emerald-300/60 md:w-2"
                     />
                   </div>
                 );
@@ -449,6 +826,11 @@ export default function Timeline() {
           </div>
         )}
       </div>
+          {toast && (
+        <div className="pointer-events-none absolute bottom-16 left-1/2 z-30 max-w-[90vw] -translate-x-1/2 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm text-neutral-100 shadow-lg">
+          {toast}
+        </div>
+      )}
     </div>
   );
 }

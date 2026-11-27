@@ -5,10 +5,12 @@ import {
   type OverlayItem,
   type Segment,
   type TextOverlay,
+  type TimelineMarker,
 } from "../store/editorStore";
 import { useProjectStore } from "../store/projectStore";
 import type { AspectId } from "../lib/aspect";
 import { dbClear, dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
+import { stopVoiceover } from "./voiceover";
 
 type SavedProject = {
   version: 1;
@@ -26,6 +28,12 @@ type SavedProject = {
   timeline: Segment[];
   texts: TextOverlay[];
   audio: AudioItem[];
+  master?: number;
+  duck?: boolean;
+  bgFill?: "blur" | "black";
+  markers?: TimelineMarker[];
+  letterbox?: boolean;
+  timecode?: boolean;
 };
 
 const stored = new Set<string>();
@@ -86,12 +94,26 @@ async function saveProject() {
       timeline: s.timeline,
       texts: s.texts,
       audio: s.audio,
+      master: s.master,
+      duck: s.duck,
+      bgFill: p.bgFill,
+      markers: s.markers,
+      letterbox: p.letterbox,
+      timecode: p.timecode,
     };
     await dbSet("project", data);
   }
 
+  // Keep blobs that are still referenced by undo/redo history so an
+  // undone deletion can bring the media back.
+  const histKeep = new Set<string>();
+  for (const p of [...s.past, ...s.future]) {
+    for (const c of p.clips) histKeep.add(`blob:${c.id}`);
+    for (const a of p.audioClips) histKeep.add(`blob:${a.id}`);
+    for (const a of p.overlayAssets) histKeep.add(`blob:${a.id}`);
+  }
   for (const key of [...stored]) {
-    if (!keep.has(key)) {
+    if (!keep.has(key) && !histKeep.has(key)) {
       await dbDelete(key);
       stored.delete(key);
     }
@@ -145,11 +167,26 @@ async function restoreProject(): Promise<boolean> {
     const blob = await dbGet<Blob>(`blob:${a.id}`);
     if (blob) overlayAssets.push({ ...a, url: URL.createObjectURL(blob) });
   }
-  if (clips.length === 0 && audioClips.length === 0) return false;
+  if (clips.length === 0 && audioClips.length === 0) {
+    errorHandler?.(
+      "Saved project could not be restored: its media files are missing from browser storage."
+    );
+    return false;
+  }
 
   const clipIds = new Set(clips.map((c) => c.id));
   const audioIds = new Set(audioClips.map((a) => a.id));
   const assetIds = new Set(overlayAssets.map((a) => a.id));
+  const droppedClips = proj.clips.filter((c) => !clipIds.has(c.id)).length;
+  const droppedAudio = proj.audioClips.filter((a) => !audioIds.has(a.id)).length;
+  const droppedAssets = (proj.overlayAssets ?? []).filter(
+    (a) => !assetIds.has(a.id)
+  ).length;
+  if (droppedClips + droppedAudio + droppedAssets > 0) {
+    errorHandler?.(
+      `Could not restore ${droppedClips + droppedAudio + droppedAssets} missing media file(s); the project was loaded without them.`
+    );
+  }
 
   useEditorStore.setState({
     clips,
@@ -167,8 +204,16 @@ async function restoreProject(): Promise<boolean> {
     isPlaying: false,
     past: [],
     future: [],
+    master: proj.master ?? 1,
+    duck: proj.duck ?? false,
+    markers: proj.markers ?? [],
   });
-  useProjectStore.setState({ aspect: proj.aspect });
+  useProjectStore.setState({
+    aspect: proj.aspect,
+    bgFill: proj.bgFill ?? "blur",
+    letterbox: proj.letterbox ?? false,
+    timecode: proj.timecode ?? false,
+  });
   return true;
 }
 
@@ -190,14 +235,38 @@ export function initPersistence(): Promise<boolean> {
           s.overlays !== prev.overlays ||
           s.timeline !== prev.timeline ||
           s.texts !== prev.texts ||
-          s.audio !== prev.audio
+          s.audio !== prev.audio ||
+          s.markers !== prev.markers ||
+          s.master !== prev.master ||
+          s.duck !== prev.duck
         ) {
           schedule();
         }
       });
       useProjectStore.subscribe((s, prev) => {
-        if (s.aspect !== prev.aspect) schedule();
+        if (
+          s.aspect !== prev.aspect ||
+          s.bgFill !== prev.bgFill ||
+          s.letterbox !== prev.letterbox ||
+          s.timecode !== prev.timecode
+        )
+          schedule();
       });
+      // Flush any pending save when the tab is closed/hidden so the last
+      // edit is not lost to the debounce window.
+      if (typeof window !== "undefined") {
+        const flush = () => {
+          if (timer) {
+            clearTimeout(timer);
+            timer = undefined;
+            void runSave();
+          }
+        };
+        window.addEventListener("pagehide", flush);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "hidden") flush();
+        });
+      }
       return restored;
     })();
   }
@@ -206,6 +275,12 @@ export function initPersistence(): Promise<boolean> {
 
 export async function newProject() {
   clearTimeout(timer);
+  // Stop any in-progress voiceover recording so the mic is never left hot.
+  try {
+    await stopVoiceover();
+  } catch {
+    // no recorder active
+  }
   const s = useEditorStore.getState();
   [...s.clips, ...s.audioClips, ...s.overlayAssets].forEach((m) =>
     URL.revokeObjectURL(m.url)
@@ -225,10 +300,21 @@ export async function newProject() {
     playhead: 0,
     isPlaying: false,
     isRecording: false,
+    duck: false,
+    master: 1,
+    playRate: 1,
+    markers: [],
+    inPoint: null,
+    outPoint: null,
     past: [],
     future: [],
   });
-  useProjectStore.setState({ aspect: "original" });
+  useProjectStore.setState({
+    aspect: "original",
+    bgFill: "blur",
+    letterbox: false,
+    timecode: false,
+  });
   stored.clear();
   try {
     await dbClear();

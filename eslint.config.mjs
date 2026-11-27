@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored MediaPipe runtime (third-party wasm glue, must ship verbatim):
+    "public/mediapipe/**",
   ]),
 ]);
 

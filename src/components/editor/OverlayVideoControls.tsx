@@ -132,6 +132,29 @@ export default function OverlayVideoControls({
           </div>
         </>
       )}
+
+      <p className="font-semibold">AI cutout (person)</p>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={o.bgRemove?.enabled ?? false}
+          onChange={(e) => {
+            beginEdit();
+            updateOverlay(o.id, {
+              bgRemove: { enabled: e.target.checked },
+            });
+          }}
+          className="accent-emerald-400"
+        />
+        <span>Remove background (keeps the person)</span>
+      </label>
+      {o.bgRemove?.enabled && (
+        <p className="text-[10px] text-neutral-500">
+          On-device MediaPipe person segmentation · assets in
+          /mediapipe/selfie_segmentation/ · best on people, not objects ·
+          preview processes at reduced scale
+        </p>
+      )}
     </div>
   );
 }

@@ -133,6 +133,8 @@ export const TEXT_ANIM_IN: { id: TextAnim; label: string }[] = [
   { id: "slide-up", label: "Slide up" },
   { id: "slide-down", label: "Slide down" },
   { id: "pop", label: "Pop" },
+  { id: "slam", label: "Slam" },
+  { id: "flicker", label: "Flicker" },
   { id: "typewriter", label: "Typewriter" },
 ];
 
@@ -178,6 +180,13 @@ export function textAnimState(
       case "pop":
         out.opacity *= e;
         out.scale *= 0.5 + 0.5 * backOut(q);
+        break;
+      case "slam":
+        out.opacity *= smooth(Math.min(1, q * 2.5));
+        out.scale *= Math.max(0.4, 2.1 - 1.1 * backOut(q));
+        break;
+      case "flicker":
+        out.opacity *= Math.sin(q * 34 + 1.3) > -0.4 ? 1 : 0.15;
         break;
       case "typewriter":
         if (isIn) out.chars = Math.min(out.chars, q);

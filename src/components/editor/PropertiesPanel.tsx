@@ -1,14 +1,19 @@
 "use client";
 
+import { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { BLEND_MODES } from "../../lib/blend";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
 import TransitionControls from "./TransitionControls";
 import ClipTransformControls from "./ClipTransformControls";
 import OverlayVideoControls from "./OverlayVideoControls";
+import KenBurnsButton from "./KenBurnsButton";
 import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
 import { resolveOverlay } from "../../lib/animation";
+import { monoFromUrl, findSilences } from "../../lib/silence";
+import { SPEED_RAMPS, type SpeedRamp } from "../../lib/speedramp";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -17,6 +22,40 @@ const FONTS = [
   { label: "Courier New", value: "'Courier New', monospace" },
   { label: "Nirmala UI (Telugu)", value: "'Nirmala UI', sans-serif" },
 ];
+
+function FadeSlider({
+  labelText,
+  value,
+  onChange,
+  onBegin,
+  max = 3,
+}: {
+  labelText: string;
+  value: number;
+  onChange: (v: number) => void;
+  onBegin: () => void;
+  max?: number;
+}) {
+  return (
+    <div>
+      <p className="mb-1 flex justify-between text-neutral-500">
+        <span>{labelText}</span>
+        <span>{value.toFixed(1)}s</span>
+      </p>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        step={0.1}
+        value={value}
+        onPointerDown={onBegin}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="w-full accent-cyan-400"
+        aria-label={labelText}
+      />
+    </div>
+  );
+}
 
 export default function PropertiesPanel() {
   const seg = useEditorStore((s) =>
@@ -41,6 +80,13 @@ export default function PropertiesPanel() {
     s.audioClips.find((c) => c.id === audioItem?.audioId)
   );
   const updateAudio = useEditorStore((s) => s.updateAudio);
+  const [normBusy, setNormBusy] = useState(false);
+  const [normNote, setNormNote] = useState("");
+  const removeSilences = useEditorStore((s) => s.removeSilences);
+  const [silenceBusy, setSilenceBusy] = useState(false);
+  const setSegFade = useEditorStore((s) => s.setSegFade);
+  const setSpeedRamp = useEditorStore((s) => s.setSpeedRamp);
+  const setGainKeys = useEditorStore((s) => s.setGainKeys);
   const overlayItem = useEditorStore((s) =>
     s.overlays.find((x) => x.id === s.selectedOverlayId)
   );
@@ -49,6 +95,53 @@ export default function PropertiesPanel() {
   );
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
   const playhead = useEditorStore((s) => s.playhead);
+
+  async function normalizeAudioPeak() {
+    if (!audioItem || !audioClip || normBusy) return;
+    setNormBusy(true);
+    setNormNote("");
+    try {
+      const res = await fetch(audioClip.url);
+      if (!res.ok) throw new Error("Could not read audio source");
+      const bytes = await res.arrayBuffer();
+      const Ctor =
+        window.AudioContext ??
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      const ctx = new Ctor();
+      const buf = await ctx.decodeAudioData(bytes.slice(0));
+      void ctx.close();
+      let peak = 0;
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const d = buf.getChannelData(ch);
+        const stride = Math.max(1, Math.floor(d.length / 400_000));
+        for (let i = 0; i < d.length; i += stride) {
+          const v = Math.abs(d[i]);
+          if (v > peak) peak = v;
+        }
+      }
+      if (peak < 1e-4) {
+        setNormNote("Source is silent — nothing to normalize.");
+        return;
+      }
+      // Target −1 dBFS peak, volume capped at 100% (the slider range).
+      const target = Math.pow(10, -1 / 20) / peak;
+      const volume = Math.max(0, Math.min(1, target));
+      beginEdit();
+      updateAudio(audioItem.id, { volume });
+      setNormNote(
+        target > 1
+          ? `Peak ${(20 * Math.log10(peak)).toFixed(1)} dBFS → pushed to 100% (max gain).`
+          : `Peak ${(20 * Math.log10(peak)).toFixed(1)} dBFS → normalized to −1 dBFS.`
+      );
+    } catch (err) {
+      setNormNote(
+        err instanceof Error ? err.message : "Could not decode the audio."
+      );
+    } finally {
+      setNormBusy(false);
+    }
+  }
 
   const label = "mb-1 flex justify-between text-neutral-500";
   const field =
@@ -65,7 +158,34 @@ export default function PropertiesPanel() {
           <p className="text-neutral-500">File</p>
           <p className="truncate">{overlayAsset?.name}</p>
           <OverlayVideoControls overlayId={o.id} />
+          <KenBurnsButton overlayId={o.id} />
           <KeyframeControls overlayId={o.id} />
+        </div>
+        <div>
+          <p className={label}>
+            <span>Blend mode</span>
+            <span>V2-layer style</span>
+          </p>
+          <select
+            value={o.blend ?? "normal"}
+            onChange={(e) => {
+              beginEdit();
+              updateOverlay(o.id, {
+                blend: e.target.value === "normal" ? undefined : e.target.value,
+              });
+            }}
+            className="w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-xs"
+            aria-label="Overlay blend mode"
+          >
+            {BLEND_MODES.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[10px] text-neutral-500">
+            Screen/Add = light leaks & glows · Multiply/Darken = grain
+          </p>
         </div>
         <div>
           <p className={label}>
@@ -206,6 +326,190 @@ export default function PropertiesPanel() {
           />
         </div>
         <button
+          onClick={normalizeAudioPeak}
+          disabled={normBusy || !audioClip}
+          className="w-full rounded border border-neutral-700 py-1.5 text-xs text-neutral-300 hover:border-cyan-500 hover:text-cyan-300 disabled:opacity-40"
+          title="Decode the source and set gain so its loudest peak sits at −1 dBFS (capped at 100%)"
+        >
+          {normBusy ? "Analyzing peak…" : "Normalize peak → −1 dBFS"}
+        </button>
+        {normNote && (
+          <p className="text-[11px] leading-snug text-neutral-400">{normNote}</p>
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <FadeSlider
+            labelText="Fade in"
+            value={a.fadeIn ?? 0}
+            onBegin={beginEdit}
+            onChange={(v) => updateAudio(a.id, { fadeIn: v })}
+          />
+          <FadeSlider
+            labelText="Fade out"
+            value={a.fadeOut ?? 0}
+            onBegin={beginEdit}
+            onChange={(v) => updateAudio(a.id, { fadeOut: v })}
+          />
+        </div>
+        <div>
+          <p className={label}>
+            <span>Volume automation</span>
+            <span>
+              {a.volumeKeys?.length
+                ? `${a.volumeKeys.length} key(s)`
+                : "off"}
+            </span>
+          </p>
+          <div className="mb-1 flex flex-wrap gap-1">
+            <button
+              className="rounded bg-neutral-800 px-2 py-1 text-xs hover:bg-neutral-700"
+              onClick={() => {
+                const local = Math.min(
+                  Math.max(0, playhead - a.start),
+                  Math.max(0.01, a.duration - 0.01)
+                );
+                setGainKeys(a.id, [
+                  ...(a.volumeKeys ?? []),
+                  { t: local, gain: 1 },
+                ]);
+              }}
+            >
+              + Key at playhead
+            </button>
+            <button
+              className="rounded bg-neutral-800 px-2 py-1 text-xs hover:bg-neutral-700"
+              onClick={() =>
+                setGainKeys(a.id, [
+                  { t: 0, gain: 0.3 },
+                  { t: a.duration / 2, gain: 1.3 },
+                  { t: a.duration, gain: 0.3 },
+                ])
+              }
+            >
+              Swell
+            </button>
+            <button
+              className="rounded bg-neutral-800 px-2 py-1 text-xs hover:bg-neutral-700"
+              onClick={() =>
+                setGainKeys(a.id, [
+                  { t: 0, gain: 1 },
+                  { t: a.duration / 2, gain: 0.25 },
+                  { t: a.duration, gain: 1 },
+                ])
+              }
+            >
+              Dip mid
+            </button>
+            {a.volumeKeys && a.volumeKeys.length > 0 && (
+              <button
+                className="rounded bg-neutral-800 px-2 py-1 text-xs text-red-300 hover:bg-neutral-700"
+                onClick={() => setGainKeys(a.id, [])}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          {a.volumeKeys && a.volumeKeys.length > 0 && (
+            <ul className="max-h-40 space-y-1 overflow-y-auto">
+              {a.volumeKeys.map((k, i) => (
+                <li
+                  key={i}
+                  className="flex items-center gap-2 text-xs text-neutral-400"
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    max={a.duration}
+                    step={0.1}
+                    value={Number(k.t.toFixed(1))}
+                    onChange={(e) => {
+                      const t = Math.min(
+                        a.duration,
+                        Math.max(0, Number(e.target.value))
+                      );
+                      const keys = [...a.volumeKeys!];
+                      keys[i] = { ...keys[i], t };
+                      setGainKeys(a.id, keys);
+                    }}
+                    className="w-16 rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5"
+                    aria-label="Key time (seconds)"
+                  />
+                  <input
+                    type="range"
+                    min={0}
+                    max={150}
+                    step={5}
+                    value={Math.round(k.gain * 100)}
+                    onChange={(e) => {
+                      const keys = [...a.volumeKeys!];
+                      keys[i] = { ...keys[i], gain: Number(e.target.value) / 100 };
+                      setGainKeys(a.id, keys);
+                    }}
+                    className="h-1.5 flex-1 accent-emerald-400"
+                    aria-label="Key gain"
+                  />
+                  <span className="w-9 text-right">{Math.round(k.gain * 100)}%</span>
+                  <button
+                    onClick={() =>
+                      setGainKeys(
+                        a.id,
+                        a.volumeKeys!.filter((_, j) => j !== i)
+                      )
+                    }
+                    className="hover:text-red-400"
+                    aria-label="Remove key"
+                  >
+                    ✕
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <button
+          disabled={silenceBusy}
+          onClick={async () => {
+            const clip = audioClip;
+            if (!clip) return;
+            setSilenceBusy(true);
+            try {
+              const mono = await monoFromUrl(clip.url);
+              if (!mono) {
+                alert("Could not decode this audio.");
+                return;
+              }
+              const all = findSilences(mono.samples, mono.sampleRate);
+              const itemStart = a.offset;
+              const itemEnd = a.offset + a.duration;
+              const rel = all.filter(
+                (c) => c.end > itemStart && c.start < itemEnd
+              );
+              if (rel.length === 0) {
+                alert("No silences found in this range.");
+                return;
+              }
+              const removed = rel.reduce(
+                (acc, c) =>
+                  acc +
+                  Math.min(c.end, itemEnd) -
+                  Math.max(c.start, itemStart),
+                0
+              );
+              removeSilences(a.id, rel);
+              alert(
+                `Silence removed: ${rel.length} gap(s), ${removed.toFixed(
+                  1
+                )}s shorter. Undo to bring it back.`
+              );
+            } finally {
+              setSilenceBusy(false);
+            }
+          }}
+          className="w-full rounded border border-emerald-600 px-3 py-1.5 text-emerald-400 hover:bg-emerald-600/10 disabled:opacity-50"
+        >
+          {silenceBusy ? "Analyzing..." : "Remove silences (AI)"}
+        </button>
+        <button
           onClick={deleteSelected}
           className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
         >
@@ -291,6 +595,73 @@ export default function PropertiesPanel() {
             <span>Bold</span>
           </label>
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>Outline</span>
+              <span>{(t.strokeWidth ?? 0).toFixed(1)}px</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={8}
+              step={0.5}
+              value={t.strokeWidth ?? 0}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateText(t.id, { strokeWidth: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+              aria-label="Text outline width"
+            />
+          </div>
+          <div>
+            <p className="mb-1 text-neutral-500">Outline colour</p>
+            <input
+              type="color"
+              value={t.strokeColor ?? "#000000"}
+              onFocus={beginEdit}
+              onChange={(e) => updateText(t.id, { strokeColor: e.target.value })}
+              className="h-7 w-10 cursor-pointer bg-transparent"
+              aria-label="Outline colour"
+            />
+          </div>
+        </div>
+        <div className="flex items-center justify-between">
+          <label className="flex items-center gap-2">
+            <span className="text-neutral-500">Caption card</span>
+            <input
+              type="checkbox"
+              checked={!!t.bg}
+              onChange={(e) =>
+                updateText(t.id, { bg: e.target.checked ? "#111111" : undefined })
+              }
+              className="accent-cyan-400"
+            />
+          </label>
+          {t.bg && (
+            <input
+              type="color"
+              value={typeof t.bg === "string" ? t.bg : "#111111"}
+              onChange={(e) => updateText(t.id, { bg: e.target.value })}
+              className="h-7 w-10 cursor-pointer bg-transparent"
+              aria-label="Caption card colour"
+            />
+          )}
+        </div>
+        {t.words && t.words.length > 0 && (
+          <label className="flex items-center justify-between">
+            <span className="text-neutral-500">Karaoke highlight</span>
+            <input
+              type="checkbox"
+              checked={t.karaoke ?? false}
+              onChange={(e) =>
+                updateText(t.id, { karaoke: e.target.checked })
+              }
+              className="accent-cyan-400"
+            />
+          </label>
+        )}
         <div>
           <p className={label}>
             <span>Start</span>
@@ -413,6 +784,46 @@ export default function PropertiesPanel() {
               onPointerDown={beginEdit}
               onChange={(e) => setSpeed(seg.id, Number(e.target.value))}
               className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Speed ramp</span>
+              <span className="text-neutral-500">{seg.speedRamp ?? "none"}</span>
+            </p>
+            <select
+              value={seg.speedRamp ?? "none"}
+              onChange={(e) => {
+                beginEdit();
+                const v = e.target.value;
+                setSpeedRamp(
+                  seg.id,
+                  v === "none" ? undefined : (v as SpeedRamp)
+                );
+              }}
+              className={field}
+              aria-label="Speed ramp curve"
+            >
+              <option value="none">None</option>
+              {SPEED_RAMPS.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <FadeSlider
+              labelText="Fade in"
+              value={seg.fadeIn ?? 0}
+              onBegin={beginEdit}
+              onChange={(v) => setSegFade(seg.id, { fadeIn: v })}
+            />
+            <FadeSlider
+              labelText="Fade out"
+              value={seg.fadeOut ?? 0}
+              onBegin={beginEdit}
+              onChange={(v) => setSegFade(seg.id, { fadeOut: v })}
             />
           </div>
           <ClipTransformControls segId={seg.id} />

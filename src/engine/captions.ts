@@ -69,40 +69,51 @@ function toCaptionItems(
       ? "'Nirmala UI', sans-serif"
       : "Arial, sans-serif";
   const MAX_WORDS = 5;
+
+  // Normalize raw chunks into word objects with sane, monotonic times.
+  const words = chunks
+    .map((c) => ({
+      text: c.text.trim(),
+      start: Math.max(0, c.timestamp[0] ?? 0),
+      end: c.timestamp[1] ?? null as number | null,
+    }))
+    .filter((w) => w.text.length > 0);
+  for (let i = 0; i < words.length; i++) {
+    if (words[i].end == null || words[i].end! < words[i].start) {
+      words[i].end =
+        i + 1 < words.length
+          ? Math.max(words[i].start + 0.05, words[i + 1].start)
+          : words[i].start + 0.5;
+    }
+  }
+
   const items: Omit<TextOverlay, "id">[] = [];
-
-  chunks.forEach((c, i) => {
-    const text = c.text.trim();
-    if (!text) return;
-    const start = Math.max(0, c.timestamp[0] ?? 0);
-    if (start >= total) return;
-    const nextStart = chunks[i + 1]?.timestamp[0];
-    let end = c.timestamp[1] ?? nextStart ?? start + 2;
-    end = Math.min(Math.max(end, start + 0.3), total);
-
-    const words = text.split(/\s+/);
-    const groups: string[] = [];
-    for (let k = 0; k < words.length; k += MAX_WORDS) {
-      groups.push(words.slice(k, k + MAX_WORDS).join(" "));
-    }
-    const chars = groups.reduce((a, g) => a + g.length, 0) || 1;
-    let t = start;
-    for (const g of groups) {
-      const d = ((end - start) * g.length) / chars;
-      items.push({
-        text: g,
-        start: t,
-        duration: Math.max(0.3, d),
-        x: 50,
-        y: 82,
-        size: 6,
-        color: "#ffffff",
-        bold: true,
-        font,
-      });
-      t += d;
-    }
-  });
+  for (let k = 0; k < words.length; k += MAX_WORDS) {
+    const group = words.slice(k, k + MAX_WORDS);
+    const start = Math.max(0, group[0].start);
+    if (start >= total) break;
+    const end = Math.min(
+      Math.max(group[group.length - 1].end!, start + 0.3),
+      total
+    );
+    items.push({
+      text: group.map((g) => g.text).join(" "),
+      words: group.map((g) => ({
+        text: g.text,
+        offset: Math.max(0, g.start - start),
+        duration: Math.max(0.05, g.end! - g.start),
+      })),
+      karaoke: true,
+      start,
+      duration: Math.max(0.3, end - start),
+      x: 50,
+      y: 82,
+      size: 6,
+      color: "#ffffff",
+      bold: true,
+      font,
+    });
+  }
   return items;
 }
 

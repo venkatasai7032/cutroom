@@ -4,6 +4,10 @@ import { useRef, type ChangeEvent } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { fmtTime } from "../../lib/timeline";
 import CaptionsButton from "./CaptionsButton";
+import TemplatesButton from "./TemplatesButton";
+import TranslateButton from "./TranslateButton";
+import SrtButton from "./SrtButton";
+import ShareProjectButton from "./ShareProjectButton";
 import NewProjectButton from "./NewProjectButton";
 import AddImageButton from "./AddImageButton";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
@@ -50,6 +54,16 @@ export default function MediaPanel() {
     for (const file of files) {
       const url = URL.createObjectURL(file);
       const meta = await readMeta(url);
+      if (
+        !Number.isFinite(meta.duration) ||
+        meta.duration <= 0 ||
+        meta.width <= 0 ||
+        meta.height <= 0
+      ) {
+        URL.revokeObjectURL(url);
+        alert(`Could not read "${file.name}". Try a common video format like MP4.`);
+        continue;
+      }
       addClip({ id: crypto.randomUUID(), name: file.name, url, ...meta });
     }
     e.target.value = "";
@@ -101,6 +115,14 @@ export default function MediaPanel() {
       <AddImageButton />
       <AddVideoOverlayButton />
       <CaptionsButton />
+      <div className="relative">
+        <TranslateButton />
+      </div>
+      <div className="relative">
+        <SrtButton />
+      </div>
+      <TemplatesButton />
+      <ShareProjectButton />
       <NewProjectButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (

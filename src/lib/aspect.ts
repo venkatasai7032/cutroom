@@ -20,3 +20,19 @@ export function resolveRatio(
   }
   return 9 / 16;
 }
+
+/**
+ * True when the target aspect differs from the source and the backdrop
+ * should be a blurred cover-fill (CapCut reel style) instead of black bars.
+ */
+export function needsBlurFill(
+  aspect: AspectId,
+  bgFill: "blur" | "black",
+  srcW: number,
+  srcH: number
+): boolean {
+  if (aspect === "original" || bgFill !== "blur") return false;
+  if (srcW <= 0 || srcH <= 0) return false;
+  const target = resolveRatio(aspect);
+  return Math.abs(srcW / srcH - target) > 0.02;
+}

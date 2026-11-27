@@ -14,9 +14,11 @@ export default function ProjectPersistence() {
       setTimeout(() => alive && setToast(""), 3500);
     };
     onSaveError(show);
-    initPersistence().then((restored) => {
-      if (restored) show("Restored your last project.");
-    });
+    initPersistence()
+      .then((restored) => {
+        if (restored) show("Restored your last project.");
+      })
+      .catch(() => show("Could not restore the saved project."));
     return () => {
       alive = false;
     };

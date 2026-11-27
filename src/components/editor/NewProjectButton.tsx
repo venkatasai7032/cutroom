@@ -16,7 +16,13 @@ export default function NewProjectButton() {
             "Start a new project? The current project will be removed from this browser."
           )
         ) {
-          void newProject();
+          newProject().catch((err) =>
+            window.alert(
+              `Could not clear the saved project: ${
+                err instanceof Error ? err.message : String(err)
+              }`
+            )
+          );
         }
       }}
       className="rounded border border-neutral-700 px-3 py-2 text-sm text-neutral-300 hover:border-red-400 hover:text-red-400"

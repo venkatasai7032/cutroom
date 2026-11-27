@@ -93,7 +93,7 @@ self.onmessage = async (e: MessageEvent) => {
 
     send({ type: "status", message: "Transcribing speech" });
     const opts: Record<string, unknown> = {
-      return_timestamps: true,
+      return_timestamps: "word",
       chunk_length_s: 30,
       stride_length_s: 5,
       task: "transcribe",
