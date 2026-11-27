@@ -5,6 +5,9 @@ import { useEditorStore } from "../../store/editorStore";
 import { BLEND_MODES } from "../../lib/blend";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
+import AdjustmentControls from "./AdjustmentControls";
+import MaskControls from "./MaskControls";
+import AudioFxControls from "./AudioFxControls";
 import TransitionControls from "./TransitionControls";
 import ClipTransformControls from "./ClipTransformControls";
 import OverlayVideoControls from "./OverlayVideoControls";
@@ -15,12 +18,34 @@ import { resolveOverlay } from "../../lib/animation";
 import { monoFromUrl, findSilences } from "../../lib/silence";
 import { SPEED_RAMPS, type SpeedRamp } from "../../lib/speedramp";
 
+// Curated offline font library — all stacks resolve from system fonts, no
+// downloads, no licensing issues. "Display / Meme" faces suit captions;
+// language groups cover Telugu, Hindi/Devanagari and Latin scripts.
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
+  { label: "Helvetica / System", value: "Helvetica, Arial, sans-serif" },
+  { label: "Verdana", value: "Verdana, sans-serif" },
+  { label: "Tahoma", value: "Tahoma, sans-serif" },
+  { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
   { label: "Georgia", value: "Georgia, serif" },
-  { label: "Impact", value: "Impact, sans-serif" },
+  { label: "Times New Roman", value: "'Times New Roman', serif" },
+  { label: "Palatino", value: "'Palatino Linotype', 'Book Antiqua', serif" },
+  { label: "Garamond", value: "Garamond, 'Times New Roman', serif" },
+  { label: "Impact", value: "Impact, 'Arial Black', sans-serif" },
+  { label: "Arial Black", value: "'Arial Black', Arial, sans-serif" },
+  { label: "Franklin Gothic", value: "'Franklin Gothic Medium', 'Arial Narrow', sans-serif" },
+  { label: "Comic Sans MS", value: "'Comic Sans MS', 'Comic Neue', cursive" },
+  { label: "Copperplate", value: "Copperplate, 'Copperplate Gothic Light', serif" },
   { label: "Courier New", value: "'Courier New', monospace" },
+  { label: "Consolas", value: "Consolas, 'Courier New', monospace" },
+  { label: "Lucida Console", value: "'Lucida Console', Monaco, monospace" },
+  { label: "Brush Script MT", value: "'Brush Script MT', cursive" },
+  { label: "Segoe Script", value: "'Segoe Script', 'Brush Script MT', cursive" },
+  { label: "Lucida Handwriting", value: "'Lucida Handwriting', 'Comic Sans MS', cursive" },
   { label: "Nirmala UI (Telugu)", value: "'Nirmala UI', sans-serif" },
+  { label: "Gautami (Telugu)", value: "Gautami, 'Nirmala UI', sans-serif" },
+  { label: "Noto Sans Devanagari (Hindi)", value: "'Noto Sans Devanagari', 'Nirmala UI', sans-serif" },
+  { label: "Kohinoor Devanagari (Hindi)", value: "'Kohinoor Devanagari', 'Nirmala UI', sans-serif" },
 ];
 
 function FadeSlider({
@@ -85,6 +110,9 @@ export default function PropertiesPanel() {
   const removeSilences = useEditorStore((s) => s.removeSilences);
   const [silenceBusy, setSilenceBusy] = useState(false);
   const setSegFade = useEditorStore((s) => s.setSegFade);
+  const setMask = useEditorStore((s) => s.setMask);
+  const setAudioFx = useEditorStore((s) => s.setAudioFx);
+  const setSlomo = useEditorStore((s) => s.setSlomo);
   const setSpeedRamp = useEditorStore((s) => s.setSpeedRamp);
   const setGainKeys = useEditorStore((s) => s.setGainKeys);
   const overlayItem = useEditorStore((s) =>
@@ -151,6 +179,57 @@ export default function PropertiesPanel() {
     const o = overlayItem;
     const r = resolveOverlay(o, playhead - o.start);
     const spanEnd = Math.max(total, o.start + o.duration);
+    if (o.fx) {
+      // Adjustment layer — grades the base video, renders nothing itself.
+      return (
+        <div className="space-y-4 text-sm">
+          <h2 className="font-semibold">Adjustment layer</h2>
+          <AdjustmentControls overlayId={o.id} />
+          <div>
+            <p className={label}>
+              <span>Start</span>
+              <span>{fmtTime(o.start)}</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.2, spanEnd)}
+              step={0.1}
+              value={Math.min(o.start, Math.max(0.2, spanEnd))}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateOverlay(o.id, { start: Number(e.target.value) })
+              }
+              className="w-full accent-violet-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Duration</span>
+              <span>{fmtTime(o.duration)}</span>
+            </p>
+            <input
+              type="range"
+              min={0.2}
+              max={Math.max(0.2, total)}
+              step={0.1}
+              value={Math.min(o.duration, Math.max(0.2, total))}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateOverlay(o.id, { duration: Number(e.target.value) })
+              }
+              className="w-full accent-violet-400"
+            />
+          </div>
+          <button
+            onClick={deleteSelected}
+            className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
+          >
+            Delete adjustment layer
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4 text-sm">
         <h2 className="font-semibold">Overlay</h2>
@@ -187,6 +266,15 @@ export default function PropertiesPanel() {
             Screen/Add = light leaks & glows · Multiply/Darken = grain
           </p>
         </div>
+        <MaskControls
+          mask={o.mask}
+          onBegin={beginEdit}
+          onChange={(m) => updateOverlay(o.id, { mask: m })}
+          onClear={() => {
+            beginEdit();
+            updateOverlay(o.id, { mask: undefined });
+          }}
+        />
         <div>
           <p className={label}>
             <span>Size</span>
@@ -295,6 +383,15 @@ export default function PropertiesPanel() {
     return (
       <div className="space-y-4 text-sm">
         <h2 className="font-semibold">Audio</h2>
+        <AudioFxControls
+          fx={a.fx}
+          onBegin={beginEdit}
+          onChange={(fx) => updateAudio(a.id, { fx })}
+          onReset={() => {
+            beginEdit();
+            updateAudio(a.id, { fx: undefined });
+          }}
+        />
         <div>
           <p className="text-neutral-500">Track</p>
           <p className="truncate">{audioClip?.name}</p>
@@ -788,6 +885,42 @@ export default function PropertiesPanel() {
           </div>
           <div>
             <p className={label}>
+              <span>Interpolation</span>
+              <span className="text-neutral-500">
+                {seg.slomo === "blend"
+                  ? "frame blend"
+                  : seg.slomo === "flow"
+                    ? "optical flow"
+                    : "frame"}
+              </span>
+            </p>
+            <select
+              value={seg.slomo ?? "frame"}
+              onChange={(e) => {
+                beginEdit();
+                const v = e.target.value;
+                setSlomo(
+                  seg.id,
+                  v === "blend" ? "blend" : v === "flow" ? "flow" : undefined
+                );
+              }}
+              className={field}
+              aria-label="Slow motion interpolation"
+            >
+              <option value="frame">Frame (nearest)</option>
+              <option value="blend">Frame blend (crossfade, export)</option>
+              <option value="flow">Optical flow (motion-compensated, export)</option>
+            </select>
+            <p className="mt-1 text-[10px] text-neutral-500">
+              Optical flow estimates block motion between bracketing frames and
+              warps them toward the midpoint — real motion compensation, not a
+              crossfade. Not neural (RIFE-class) quality: disocclusions can
+              artifact, assumes 30 fps source, CPU-heavy on long clips.
+              Applied on export; preview plays the base clip normally.
+            </p>
+          </div>
+          <div>
+            <p className={label}>
               <span>Speed ramp</span>
               <span className="text-neutral-500">{seg.speedRamp ?? "none"}</span>
             </p>
@@ -829,6 +962,24 @@ export default function PropertiesPanel() {
           <ClipTransformControls segId={seg.id} />
           <TransitionControls segId={seg.id} />
           <FxControls segId={seg.id} />
+          <AudioFxControls
+            fx={seg.audioFx}
+            onBegin={beginEdit}
+            onChange={(fx) => setAudioFx(seg.id, fx)}
+            onReset={() => {
+              beginEdit();
+              setAudioFx(seg.id, undefined);
+            }}
+          />
+          <MaskControls
+            mask={seg.mask}
+            onBegin={beginEdit}
+            onChange={(m) => setMask(seg.id, m)}
+            onClear={() => {
+              beginEdit();
+              setMask(seg.id, undefined);
+            }}
+          />
         </>
       )}
     </div>

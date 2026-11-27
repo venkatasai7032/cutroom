@@ -4,8 +4,67 @@ import { useEffect, useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { DUCK_GAIN, duckActiveAt, fadeMul, isVoiceName } from "../../lib/audio";
 import { resolveGainAt } from "../../lib/gain";
+import {
+  applyRack,
+  fxSignature,
+  getPreviewAudioContext,
+  pitchRate,
+} from "../../lib/audioFx";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+// FX-rack chain per audio item (MediaElementSource can only be created once
+// per element, so elements and chains live and die together per session).
+type Chain = {
+  src: MediaElementAudioSourceNode;
+  terminal: AudioNode;
+  sig: string;
+};
+const chains = new Map<string, Chain>();
+
+function dropChain(id: string) {
+  const c = chains.get(id);
+  if (c) {
+    try {
+      c.src.disconnect();
+      c.terminal.disconnect();
+    } catch {
+      // already disconnected
+    }
+    chains.delete(id);
+  }
+}
+
+function chainFor(
+  item: { id: string; fx?: import("../../lib/audioFx").AudioFx },
+  el: HTMLAudioElement
+) {
+  const ctx = getPreviewAudioContext();
+  const sig = fxSignature(item.fx);
+  const existing = chains.get(item.id);
+  if (existing && existing.sig === sig) return;
+  if (existing) {
+    try {
+      existing.src.disconnect();
+      existing.terminal.disconnect();
+    } catch {
+      // stale chain
+    }
+    const rack = applyRack(ctx, ctx.destination, item.fx);
+    existing.src.connect(rack.input);
+    existing.terminal = rack.terminal;
+    existing.sig = sig;
+    return;
+  }
+  const src = ctx.createMediaElementSource(el);
+  const rack = applyRack(ctx, ctx.destination, item.fx);
+  src.connect(rack.input);
+  chains.set(item.id, { src, terminal: rack.terminal, sig });
+}
+
+function dropAllChains() {
+  for (const id of [...chains.keys()]) dropChain(id);
+}
 
 export default function AudioPlayback() {
   const els = useRef(new Map<string, HTMLAudioElement>());
@@ -16,6 +75,7 @@ export default function AudioPlayback() {
     const stopAll = () => {
       map.forEach((a) => a.pause());
       map.clear();
+      dropAllChains();
     };
     if (!isPlaying) {
       stopAll();
@@ -42,6 +102,7 @@ export default function AudioPlayback() {
         if (!st.audio.some((a) => a.id === id)) {
           map.get(id)?.pause();
           map.delete(id);
+          dropChain(id);
         }
       }
 
@@ -73,7 +134,9 @@ export default function AudioPlayback() {
             0,
             1
           );
-          const shuttle = Math.min(4, Math.max(0.5, Math.abs(st.playRate ?? 1)));
+          const shuttle =
+            Math.min(4, Math.max(0.5, Math.abs(st.playRate ?? 1))) *
+            pitchRate(item.fx);
           if (a.playbackRate !== shuttle) a.playbackRate = shuttle;
           if (a.paused) {
             a.currentTime = want;
@@ -84,6 +147,7 @@ export default function AudioPlayback() {
         } else if (!a.paused) {
           a.pause();
         }
+        chainFor(item, a);
       }
       raf = requestAnimationFrame(tick);
     };

@@ -62,6 +62,19 @@ export default function OverlayVideoControls({
         />
       </div>
 
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={o.muted ?? false}
+          onChange={(e) => {
+            beginEdit();
+            updateOverlay(o.id, { muted: e.target.checked });
+          }}
+          className="accent-cyan-400"
+        />
+        <span>Mute overlay audio</span>
+      </label>
+
       <p className="font-semibold">Green screen</p>
       <div className="flex items-center gap-2">
         <input

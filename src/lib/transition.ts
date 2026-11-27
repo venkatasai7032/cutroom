@@ -11,7 +11,10 @@ export const TRANSITIONS: { id: TransitionType; label: string }[] = [
   { id: "zoom-in", label: "Zoom" },
   { id: "zoom-out", label: "Zoom out" },
   { id: "wipe-right", label: "Wipe" },
+  { id: "wipe-left", label: "Wipe left" },
+  { id: "wipe-up", label: "Wipe up" },
   { id: "iris", label: "Iris" },
+  { id: "flash", label: "Flash" },
 ];
 
 export type TransitionState = {
@@ -71,7 +74,7 @@ export function transitionAt(tl: Segment[], t: number): TransitionState | null {
 export function transitionStyles(
   type: TransitionType,
   p: number
-): { a: CSSProperties; b: CSSProperties; aOnTop: boolean } {
+): { a: CSSProperties; b: CSSProperties; aOnTop: boolean; flash?: number } {
   switch (type) {
     case "fade":
       return { a: {}, b: { opacity: p }, aOnTop: false };
@@ -117,5 +120,25 @@ export function transitionStyles(
         b: { clipPath: `inset(0 ${(1 - p) * 100}% 0 0)` },
         aOnTop: false,
       };
+    case "wipe-left":
+      return {
+        a: {},
+        b: { clipPath: `inset(0 0 0 ${(1 - p) * 100}%)` },
+        aOnTop: false,
+      };
+    case "wipe-up":
+      return {
+        a: {},
+        b: { clipPath: `inset(${(1 - p) * 100}% 0 0 0)` },
+        aOnTop: false,
+      };
+    case "flash":
+      // White flash through the cut: dip to white.
+      return {
+        a: { opacity: Math.max(0, 1 - 2 * p) },
+        b: { opacity: Math.max(0, 2 * p - 1) },
+        aOnTop: false,
+        flash: Math.max(0, 1 - Math.abs(2 * p - 1)),
+      } as const;
   }
 }

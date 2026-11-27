@@ -7,6 +7,8 @@ import CaptionsButton from "./CaptionsButton";
 import TemplatesButton from "./TemplatesButton";
 import TranslateButton from "./TranslateButton";
 import SrtButton from "./SrtButton";
+import StickersButton from "./StickersButton";
+import AddAdjustmentButton from "./AddAdjustmentButton";
 import ShareProjectButton from "./ShareProjectButton";
 import NewProjectButton from "./NewProjectButton";
 import AddImageButton from "./AddImageButton";
@@ -14,17 +16,32 @@ import AddVideoOverlayButton from "./AddVideoOverlayButton";
 
 type Meta = { duration: number; width: number; height: number };
 
+// Corrupt/unreadable media must not stall the import pipeline forever —
+// give up after 10 s and report duration 0.
+const MEDIA_TIMEOUT_MS = 10_000;
+
 function readMeta(url: string): Promise<Meta> {
   return new Promise((resolve) => {
     const v = document.createElement("video");
+    const timer = window.setTimeout(() => {
+      v.onloadedmetadata = null;
+      v.onerror = null;
+      v.src = "";
+      resolve({ duration: 0, width: 0, height: 0 });
+    }, MEDIA_TIMEOUT_MS);
     v.preload = "metadata";
-    v.onloadedmetadata = () =>
+    v.onloadedmetadata = () => {
+      window.clearTimeout(timer);
       resolve({
         duration: v.duration || 0,
         width: v.videoWidth,
         height: v.videoHeight,
       });
-    v.onerror = () => resolve({ duration: 0, width: 0, height: 0 });
+    };
+    v.onerror = () => {
+      window.clearTimeout(timer);
+      resolve({ duration: 0, width: 0, height: 0 });
+    };
     v.src = url;
   });
 }
@@ -32,10 +49,21 @@ function readMeta(url: string): Promise<Meta> {
 function readAudioDuration(url: string): Promise<number> {
   return new Promise((resolve) => {
     const a = document.createElement("audio");
+    const timer = window.setTimeout(() => {
+      a.onloadedmetadata = null;
+      a.onerror = null;
+      a.src = "";
+      resolve(0);
+    }, MEDIA_TIMEOUT_MS);
     a.preload = "metadata";
-    a.onloadedmetadata = () =>
+    a.onloadedmetadata = () => {
+      window.clearTimeout(timer);
       resolve(Number.isFinite(a.duration) ? a.duration : 0);
-    a.onerror = () => resolve(0);
+    };
+    a.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(0);
+    };
     a.src = url;
   });
 }
@@ -114,6 +142,10 @@ export default function MediaPanel() {
       </button>
       <AddImageButton />
       <AddVideoOverlayButton />
+      <div className="relative">
+        <StickersButton />
+      </div>
+      <AddAdjustmentButton />
       <CaptionsButton />
       <div className="relative">
         <TranslateButton />

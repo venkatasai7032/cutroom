@@ -610,6 +610,9 @@ export default function Timeline() {
               onPointerDown={startScrub}
               className="relative h-8 cursor-col-resize touch-none border-b border-neutral-800 text-[10px] text-neutral-500 md:h-6"
             >
+              <div className="pointer-events-none sticky left-0 z-20 flex h-full w-12 items-center border-r border-neutral-800 bg-neutral-950/95 pl-2 font-mono text-[9px] uppercase text-neutral-500">
+                Trk
+              </div>
               {inPoint !== null && (
                 <div
                   className="pointer-events-none absolute inset-y-0 left-0 bg-black/60"
@@ -666,10 +669,23 @@ export default function Timeline() {
                 className="relative mt-2"
                 style={{ height: overlayRows * ROW_H }}
               >
+                <div className="pointer-events-none sticky left-0 z-20 h-full w-12 border-r border-neutral-800 bg-neutral-950/95">
+                  {Array.from({ length: overlayRows }, (_, r) => (
+                    <span
+                      key={r}
+                      className="absolute left-2 font-mono text-[10px] font-semibold text-violet-300"
+                      style={{ top: r * ROW_H + ROW_H / 2 - 7 }}
+                    >
+                      V{r + 2}
+                    </span>
+                  ))}
+                </div>
                 {overlays.map((o) => {
-                  const name =
-                    overlayAssets.find((a) => a.id === o.assetId)?.name ??
-                    "Overlay";
+                  const isAdj = !!o.fx;
+                  const name = isAdj
+                    ? "Adjustment layer"
+                    : overlayAssets.find((a) => a.id === o.assetId)?.name ??
+                      "Overlay";
                   return (
                     <div
                       key={o.id}
@@ -677,8 +693,12 @@ export default function Timeline() {
                       onClick={(e) => e.stopPropagation()}
                       className={`absolute h-8 cursor-grab touch-none overflow-hidden rounded border px-2 text-xs leading-7 ${
                         selectedOverlayId === o.id
-                          ? "border-fuchsia-300 bg-fuchsia-900/60"
-                          : "border-neutral-700 bg-neutral-800"
+                          ? isAdj
+                            ? "border-violet-300 bg-violet-900/60"
+                            : "border-fuchsia-300 bg-fuchsia-900/60"
+                          : isAdj
+                            ? "border-violet-800 bg-violet-950/60"
+                            : "border-neutral-700 bg-neutral-800"
                       }`}
                       style={{
                         left: o.start * pps,
@@ -686,7 +706,10 @@ export default function Timeline() {
                         top: o.row * ROW_H,
                       }}
                     >
-                      <span className="block truncate pr-2">I {name}</span>
+                      <span className="block truncate pr-2">
+                        {isAdj ? "◈ " : "I "}
+                        {name}
+                      </span>
                       {o.keys?.map((k, i) => (<span key={i} className="pointer-events-none absolute top-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300" style={{ left: k.t * pps }}>{"\u25C6"}</span>))}
                       <div
                         onPointerDown={(e) => startOverlayDrag(e, o, "resize")}
@@ -699,6 +722,9 @@ export default function Timeline() {
             )}
 
             <div className="mt-3 flex h-16">
+              <div className="sticky left-0 z-20 flex h-full w-12 shrink-0 items-center border-r border-neutral-800 bg-neutral-950/95 pl-2 font-mono text-[10px] font-semibold text-cyan-300">
+                V1
+              </div>
               {timeline.map((seg) => {
                 const clip = clips.find((c) => c.id === seg.clipId);
                 const selected = seg.id === selectedId;
@@ -732,6 +758,9 @@ export default function Timeline() {
             </div>
 
             <div className="relative mt-2 h-8">
+              <div className="pointer-events-none sticky left-0 z-20 h-full w-12 border-r border-neutral-800 bg-neutral-950/95 pl-2 font-mono text-[10px] font-semibold leading-8 text-amber-300">
+                TX
+              </div>
               {texts.map((t) => (
                 <div
                   key={t.id}
@@ -754,6 +783,9 @@ export default function Timeline() {
             </div>
 
             <div className="relative mt-2 mb-2 h-10">
+              <div className="pointer-events-none sticky left-0 z-20 h-full w-12 border-r border-neutral-800 bg-neutral-950/95 pl-2 font-mono text-[10px] font-semibold leading-10 text-emerald-300">
+                A1
+              </div>
               {audio.map((a) => {
                 const clip = audioClips.find((c) => c.id === a.audioId);
                 const name = clip?.name ?? "Audio";

@@ -15,6 +15,7 @@ import { applyChroma } from "../../lib/chroma";
 import { applyCutoutMask } from "../../lib/bgRemove";
 import { resolveOverlay } from "../../lib/animation";
 import { blendToCss } from "../../lib/blend";
+import { maskToCss } from "../../lib/mask";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -42,8 +43,11 @@ function VideoOverlay({
 
   useEffect(() => {
     const v = vRef.current;
-    if (v) v.volume = clamp(o.volume ?? 1, 0, 1);
-  }, [o.volume]);
+    if (v) {
+      v.volume = clamp(o.volume ?? 1, 0, 1);
+      v.muted = o.muted ?? false;
+    }
+  }, [o.volume, o.muted]);
 
   useEffect(() => {
     const v = vRef.current;
@@ -193,7 +197,9 @@ export default function OverlayLayer() {
     });
   }
 
-  const ordered = [...overlays].sort((a, b) => b.row - a.row);
+  const ordered = [...overlays]
+    .filter((o) => !o.fx)
+    .sort((a, b) => b.row - a.row);
 
   return (
     <div
@@ -241,6 +247,7 @@ export default function OverlayLayer() {
               pointerEvents: visible ? "auto" : "none",
               transform: `translate(-50%, -50%) rotate(${r.rotation}deg)`,
               mixBlendMode: blendToCss(o.blend) as React.CSSProperties["mixBlendMode"],
+              clipPath: o.mask ? maskToCss(o.mask) : undefined,
             }}
           >
             {a.kind === "video" ? (

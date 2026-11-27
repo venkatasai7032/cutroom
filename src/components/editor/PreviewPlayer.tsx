@@ -22,6 +22,15 @@ import { withXf } from "../../lib/xform";
 import { textAnimState, textTransform, typedParts } from "../../lib/animation";
 import { activeWordIndex } from "../../lib/karaoke";
 import { rampRate, rampSourceTime } from "../../lib/speedramp";
+import { adjustmentFxAt, mergeFx } from "../../lib/adjust";
+import { resolveFxAt } from "../../lib/fxkeys";
+import { maskToCss } from "../../lib/mask";
+import {
+  applyRack,
+  fxSignature,
+  getPreviewAudioContext,
+  pitchRate,
+} from "../../lib/audioFx";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -43,6 +52,12 @@ export default function PreviewPlayer() {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [showGrid, setShowGrid] = useState(false);
   const [scopeMode, setScopeMode] = useState<ScopeMode | null>(null);
+  // FX-rack chain for the main video element (EQ / compressor / reverb).
+  const videoChainRef = useRef<{
+    src: MediaElementAudioSourceNode;
+    terminal: AudioNode | null;
+    key: string;
+  } | null>(null);
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
@@ -55,6 +70,7 @@ export default function PreviewPlayer() {
   const bgFill = useProjectStore((s) => s.bgFill);
   const master = useEditorStore((s) => s.master);
   const duck = useEditorStore((s) => s.duck);
+  const overlays = useEditorStore((s) => s.overlays);
 
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
@@ -71,7 +87,12 @@ export default function PreviewPlayer() {
   const ratio = resolveRatio(aspect, firstClip);
   const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
   const stageH = stageW / ratio;
-  const fxCss = fxToPreviewCss(seg?.fx, stageH, seg?.id);
+  // CapCut-style adjustment layers grade the base video underneath them.
+  const adjust = adjustmentFxAt(overlays, playhead);
+  const mainLocalRaw = seg && loc ? loc.offset : 0;
+  const resolvedFx = seg ? resolveFxAt(seg.fx, seg.fxKeys, mainLocalRaw) : undefined;
+  const baseFx = adjust.length > 0 ? mergeFx(resolvedFx, adjust) : resolvedFx;
+  const fxCss = fxToPreviewCss(baseFx, stageH, seg?.id);
 
   // Transition state (outgoing = a, incoming = b)
   const tr = transitionAt(timeline, playhead);
@@ -83,6 +104,12 @@ export default function PreviewPlayer() {
     : null;
   const otherUrl = otherClip?.url ?? null;
   const otherTime = other?.time ?? 0;
+  const otherLocalRaw = other?.local ?? 0;
+  const otherResolved = otherSeg
+    ? resolveFxAt(otherSeg.fx, otherSeg.fxKeys, otherLocalRaw)
+    : undefined;
+  const otherFx =
+    adjust.length > 0 ? mergeFx(otherResolved, adjust) : otherResolved;
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
   const mainLocal = seg && loc ? loc.offset : 0;
@@ -146,6 +173,34 @@ export default function PreviewPlayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otherUrl, otherTime]);
 
+  // FX rack for the main video's audio (rebuilt on segment / fx change)
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const fx = seg?.audioFx;
+    const key = `${seg?.id ?? "none"}|${fxSignature(fx)}`;
+    let c = videoChainRef.current;
+    if (!c) {
+      const ctx = getPreviewAudioContext();
+      const src = ctx.createMediaElementSource(v);
+      c = { src, terminal: null, key: "" };
+      videoChainRef.current = c;
+    }
+    if (c.key === key) return;
+    const ctx = getPreviewAudioContext();
+    if (c.terminal) {
+      try {
+        c.terminal.disconnect();
+      } catch {
+        // stale rack
+      }
+    }
+    const rack = applyRack(ctx, ctx.destination, fx);
+    c.src.connect(rack.input);
+    c.terminal = rack.terminal;
+    c.key = key;
+  }, [seg?.id, seg?.audioFx]);
+
   // Segment volume + speed (with fade envelope, master gain and ducking)
   useEffect(() => {
     const v = videoRef.current;
@@ -180,15 +235,19 @@ export default function PreviewPlayer() {
       );
       const p = clamp(loc.offset / outDur, 0, 1);
       v.playbackRate = clamp(
-        (seg.speed ?? 1) * rampRate(seg.speedRamp, p) * shuttle,
+        (seg.speed ?? 1) * rampRate(seg.speedRamp, p) * shuttle * pitchRate(seg?.audioFx),
         0.0625,
         16
       );
     } else {
-      v.playbackRate = clamp((seg?.speed ?? 1) * shuttle, 0.0625, 16);
+      v.playbackRate = clamp(
+        (seg?.speed ?? 1) * shuttle * pitchRate(seg?.audioFx),
+        0.0625,
+        16
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playhead, seg?.id, seg?.volume, seg?.speed, seg?.fadeIn, seg?.fadeOut, seg?.speedRamp, master, duck]);
+  }, [playhead, seg?.id, seg?.volume, seg?.speed, seg?.fadeIn, seg?.fadeOut, seg?.speedRamp, seg?.audioFx, master, duck]);
 
   // Blurred backdrop: src + playback sync
   useEffect(() => {
@@ -429,19 +488,38 @@ export default function PreviewPlayer() {
           className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           style={{
             visibility: tr && otherClip ? "visible" : "hidden",
-            filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
+            filter: fxToPreviewCss(otherFx, stageH, otherSeg?.id),
             zIndex: mainTop ? 1 : 2,
+            ...(otherSeg?.mask
+              ? { clipPath: maskToCss(otherSeg.mask) }
+              : {}),
             ...otherStyle,
           }}
         />
+        {ts?.flash && ts.flash > 0 && (
+          <div
+            className="pointer-events-none absolute inset-0 bg-white"
+            style={{ opacity: ts.flash, zIndex: 12 }}
+          />
+        )}
         <video
           ref={videoRef}
           playsInline
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}
-          style={{ filter: fxCss, zIndex: mainTop ? 2 : 1, ...mainStyle }}
+          style={{
+            filter: fxCss,
+            zIndex: mainTop ? 2 : 1,
+            ...(seg?.mask ? { clipPath: maskToCss(seg.mask) } : {}),
+            ...mainStyle,
+          }}
         />
+        {seg?.slomo && (
+          <div className="pointer-events-none absolute bottom-2 right-2 z-[30] rounded bg-black/60 px-2 py-0.5 text-[9px] uppercase tracking-wider text-violet-300">
+            {seg.slomo === "flow" ? "Optical flow" : "Frame blend"} on export
+          </div>
+        )}
         {letterboxBar > 0 && (
           <>
             <div

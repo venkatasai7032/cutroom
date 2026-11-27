@@ -2,10 +2,20 @@
 
 import { useEditorStore } from "../../store/editorStore";
 import { gradeId, gradeParams, hasGrade } from "../../lib/grade";
+import { resolveFxAt } from "../../lib/fxkeys";
+import { segStartOf } from "../../lib/xform";
 
 export default function GradeDefs() {
   const timeline = useEditorStore((s) => s.timeline);
-  const graded = timeline.filter((s) => hasGrade(s.fx));
+  const playhead = useEditorStore((s) => s.playhead);
+  const graded = timeline
+    .map((seg) => {
+      const start = segStartOf(timeline, seg.id);
+      const dur = (seg.end - seg.start) / (seg.speed ?? 1);
+      const local = Math.min(Math.max(0, playhead - start), dur);
+      return { seg, fx: resolveFxAt(seg.fx, seg.fxKeys, local) };
+    })
+    .filter(({ fx }) => hasGrade(fx));
 
   return (
     <svg
@@ -16,8 +26,8 @@ export default function GradeDefs() {
       focusable="false"
     >
       <defs>
-        {graded.map((seg) => {
-          const p = gradeParams(seg.fx!);
+        {graded.map(({ seg, fx }) => {
+          const p = gradeParams(fx!);
           const a = p.sharp;
           const tableValues = p.table.join(" ");
           return (

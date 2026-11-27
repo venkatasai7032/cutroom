@@ -11,11 +11,11 @@
 - **Magnetic snapping** — toggle with the Magnet button; snap while dragging playhead, trims, text/audio/overlay blocks
 - **Zoom to fit** — one click fits the whole timeline to the screen; `±` zoom buttons (20–200 px/s)
 - **Frame-step** — `←`/`→` steps 1/30 s (frame at 30 fps), `Shift+←/→` steps 1 s, `Home`/`End` jump to start/finish; `F` toggles fullscreen preview
-- **Speed control** 0.25×–4× with pitch-preserved audio rate mapping
-- **Transitions** — fade, dip-to-black, slide, zoom-in, **zoom-out**, wipe, **iris**, applied per cut
+- **Speed control** 0.25×–4× with pitch-preserved audio rate mapping, plus **Optical flow slow-mo** per clip — block-matching motion-compensated frame interpolation (export; real motion estimation, not a crossfade; not neural/RIFE-class; assumes 30 fps source; CPU-heavy on long clips) with **Frame blend** as a lighter option
+- **Transitions** — fade, dip-to-black, slide, zoom-in/**out**, wipe **right / left / up**, **iris**, **flash**, applied per cut (preview + export)
 
 ### Looks that pop
-- **16 looks** (Normal, B&W, Warm, Cool, Vivid, Fade, Dark, Cinematic, Golden hour, Moody, Punchy, Soft glow, Teal & Orange, Noir, Retro 80s, Arctic) plus temperature/tint/highlights/shadows/vignette/sharpen
+- **28 looks** (incl. Cinematic, Golden hour, Moody, Teal & Orange, Noir, Bleach bypass, Cross process, Sepia, Vintage film, Day for night, Cyberpunk, Flat log) plus temperature/tint/highlights/shadows/vignette/sharpen — every look is also **keyframeable** (see FX keyframes)
 - **Text stroke & outline** and **caption cards** (solid rounded background) — yellow highlight card or black card
 - **Text animations** — fade, slide, pop, **slam**, **flicker**, typewriter, with adjustable speed; "Apply to all" for captions
 - **Blur-fill background** — portrait clips in a landscape (or square) frame get a blurred cover-fill instead of black bars (CapCut reel style). Toggle in the header.
@@ -61,8 +61,15 @@
 
 ### Pro workflow
 - **AI auto captions** (Whisper, on-device) — English, Hindi, Telugu; fast or better model · **Premium**
-- **Templates** — Reel Hook, Story Time, Podcast Clip: one click applies aspect, look, caption style, texts and transitions
+- **Templates** — Vlog Intro, Before/After, Countdown 5-4-3-2-1, Motivation Quote, Tutorial Steps, Gaming Highlight, Travel Diary, Reel Hook, Story Time, Podcast Clip: one click applies aspect, look, caption style, texts and transitions
 - **Voiceover recording** — record straight into the timeline
+- **Audio FX rack** — per audio clip *and* per base-video segment: 3-band EQ (220 Hz / 1 kHz / 5.5 kHz), compressor, generated-impulse reverb, tape-style pitch shift, plus voice presets (Chipmunk / Deep / Radio / Telephone / Hall / Robot). Baked into the MP4 export and live in preview
+- **Adjustment layers** — CapCut-style grade overlays (purple lane blocks) that correct the base video non-destructively: levels, temperature/tint, highlights/shadows, vignette, sharpen (preview + export)
+- **Shape masks** — rect / ellipse / heart / star masks on the base video (frame-normalized) and on any overlay (box-normalized); preview `clip-path` + canvas export (no feather / invert yet)
+- **FX keyframes** — animate any grade parameter over a clip's time: ◆ add at playhead, per-key Smooth/Linear ease, split-aware (S/Cut on beat preserves animation), preview + export accurate
+- **Stickers** — 12 built-in SVG sticker badges (WOW, FIRE, 100, SUBSCRIBE…) — offline, no downloads, crisp at any size
+- **Multi-track made explicit** — V1 main track + V2…V9 overlay video tracks with a track-label gutter in the timeline; overlay audio gained a **mute** toggle (preview + export)
+- **24 offline font stacks** — system-font stacks (sans / serif / mono / display, Telugu Nirmala & Gunjala, Hindi Noto / Kohinoor Devanagari) — no font downloads, works in export
 - **Overlays** — image/video picture-in-picture with keyframe animation & presets
 - **Export presets** — Reel 9:16 · YouTube 16:9 · Square 1:1 with one tap
 - **Auto-save** — project persists in IndexedDB; restore on reopen, history-aware blob GC

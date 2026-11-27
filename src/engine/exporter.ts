@@ -25,6 +25,11 @@ import {
 import { sliceRange, sliceTotal } from "../lib/slice";
 import { fxToCss } from "../lib/fx";
 import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
+import { adjustmentFxAt, mergeFx } from "../lib/adjust";
+import { maskPathCentered, maskPathFrame } from "../lib/mask";
+import { resolveFxAt } from "../lib/fxkeys";
+import { applyRack, pitchRate, hasAudioFx } from "../lib/audioFx";
+import { toGray, downscaleGray, estimateFlow, interpolateFrame } from "../lib/opticalFlow";
 import { applyChroma } from "../lib/chroma";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
@@ -152,6 +157,14 @@ async function renderAudio(
   };
 
   const denoiseOn = useEditorStore.getState().denoise;
+  const pitched =
+    timeline.some((x) => (x.audioFx?.pitch ?? 0) !== 0) ||
+    audio.some((x) => (x.fx?.pitch ?? 0) !== 0);
+  if (pitched) {
+    opts.onWarn(
+      "Pitch is tape-style: shifting it re-times audio. Formant-preserving pitch is not supported."
+    );
+  }
   const decoded = new Map<string, AudioBuffer>();
   for (const [id, url] of urlByClip) {
     if (opts.shouldCancel()) {
@@ -300,23 +313,29 @@ async function renderAudio(
         seg.fadeOut ?? 0,
         true
       );
+      const rate = pitchRate(seg.audioFx);
       if (seg.speedRamp) {
         const N = 32;
         src.playbackRate.setValueAtTime(
-          speed * rampFactor(seg.speedRamp, 0),
+          speed * rampFactor(seg.speedRamp, 0) * rate,
           at
         );
         for (let i = 1; i <= N; i++) {
           const p = i / N;
           src.playbackRate.linearRampToValueAtTime(
-            speed * rampFactor(seg.speedRamp, p),
+            speed * rampFactor(seg.speedRamp, p) * rate,
             at + p * outDur
           );
         }
       } else {
-        src.playbackRate.value = speed;
+        src.playbackRate.value = speed * rate;
       }
-      src.connect(gain);
+      if (seg.audioFx) {
+        const rack = applyRack(off, gain, seg.audioFx);
+        src.connect(rack.input);
+      } else {
+        src.connect(gain);
+      }
       gain.connect(off.destination);
       src.start(at, seg.start, dur);
     }
@@ -329,6 +348,8 @@ async function renderAudio(
     const voice = isVoiceItem(item);
     const src = off.createBufferSource();
     src.buffer = buf;
+    const rate = pitchRate(item.fx);
+    if (rate !== 1) src.playbackRate.value = rate;
     const gain = off.createGain();
     scheduleEnvelope(
       gain,
@@ -340,11 +361,17 @@ async function renderAudio(
       !voice,
       item.volumeKeys
     );
-    src.connect(gain);
+    if (item.fx && hasAudioFx(item.fx)) {
+      const rack = applyRack(off, gain, item.fx);
+      src.connect(rack.input);
+    } else {
+      src.connect(gain);
+    }
     gain.connect(off.destination);
     src.start(item.start, item.offset, dur);
   }
   for (const o of overlays) {
+    if (o.fx || o.muted) continue;
     const buf = ovAudio.get(o.assetId);
     if (!buf || o.start >= total) continue;
     const dur = Math.min(o.duration, total - o.start);
@@ -376,7 +403,9 @@ async function drawOverlayLayers(
   onWarn?: (msg: string) => void
 ) {
   const visible = rt.items
-    .filter((o) => t >= o.start && t < o.start + o.duration)
+    .filter(
+      (o) => !o.fx && t >= o.start && t < o.start + o.duration
+    )
     .sort((a, b) => b.row - a.row);
 
   for (const o of visible) {
@@ -456,6 +485,10 @@ async function drawOverlayLayers(
     ctx.globalAlpha = r.opacity;
     ctx.translate((r.x / 100) * W, (r.y / 100) * H);
     ctx.rotate((r.rotation * Math.PI) / 180);
+    if (o.mask) {
+      maskPathCentered(ctx, o.mask, w, h);
+      ctx.clip();
+    }
     ctx.drawImage(source, -w / 2, -h / 2, w, h);
     ctx.restore();
   }
@@ -476,6 +509,34 @@ function getScratch(which: "a" | "b", W: number, H: number) {
     c.height = H;
   }
   return c;
+}
+
+let scratchFlowA: HTMLCanvasElement | null = null;
+let scratchFlowB: HTMLCanvasElement | null = null;
+
+function getFlowScratch(which: "a" | "b", W: number, H: number) {
+  let c = which === "a" ? scratchFlowA : scratchFlowB;
+  if (!c) {
+    c = document.createElement("canvas");
+    if (which === "a") scratchFlowA = c;
+    else scratchFlowB = c;
+  }
+  if (c.width !== W || c.height !== H) {
+    c.width = W;
+    c.height = H;
+  }
+  return c;
+}
+
+let scratchBlend: HTMLCanvasElement | null = null;
+
+function getBlendScratch(W: number, H: number) {
+  if (!scratchBlend) scratchBlend = document.createElement("canvas");
+  if (scratchBlend.width !== W || scratchBlend.height !== H) {
+    scratchBlend.width = W;
+    scratchBlend.height = H;
+  }
+  return scratchBlend;
 }
 
 let scratchG: HTMLCanvasElement | null = null;
@@ -517,17 +578,82 @@ async function drawSegFrame(
   videos: Map<string, HTMLVideoElement>,
   blurFill = false,
   outLocal?: number,
-  coverCx?: number
+  coverCx?: number,
+  adjustment: import("../store/editorStore").Fx[] = []
 ) {
   const v = videos.get(seg.clipId);
   if (!v) return;
+  let blendSource: HTMLCanvasElement | null = null;
   const target = Math.min(
     Math.max(0, sourceTime),
     Math.max(0, v.duration - 0.001)
   );
-  await seekTo(v, target);
+  // Slow-mo interpolation: frame blending or block-matching optical flow.
+  // Source assumed 30 fps.
+  if ((seg.slomo === "blend" || seg.slomo === "flow") && v.videoWidth > 0) {
+    const frameDur = 1 / 30;
+    const f0 = Math.floor(target / frameDur) * frameDur;
+    const frac = Math.min(1, Math.max(0, (target - f0) / frameDur));
+    if (frac <= 0.001) {
+      await seekTo(v, target);
+    } else if (seg.slomo === "flow") {
+      const sw = v.videoWidth;
+      const sh = v.videoHeight;
+      const sa = getFlowScratch("a", sw, sh);
+      const sb = getFlowScratch("b", sw, sh);
+      const sctxA = sa.getContext("2d", { willReadFrequently: true });
+      const sctxB = sb.getContext("2d", { willReadFrequently: true });
+      if (sctxA && sctxB) {
+        await seekTo(v, f0);
+        sctxA.clearRect(0, 0, sw, sh);
+        sctxA.drawImage(v, 0, 0);
+        await seekTo(
+          v,
+          Math.min(Math.max(0, v.duration - 0.001), f0 + frameDur)
+        );
+        sctxB.clearRect(0, 0, sw, sh);
+        sctxB.drawImage(v, 0, 0);
+        const imgA = sctxA.getImageData(0, 0, sw, sh);
+        const imgB = sctxB.getImageData(0, 0, sw, sh);
+        // Estimation at ~270px on the short side — 4x downscale at 360p+.
+        const factor = Math.max(1, Math.round(Math.min(sw, sh) / 270));
+        const estA = downscaleGray(toGray(imgA.data, sw, sh), sw, sh, factor);
+        const estB = downscaleGray(toGray(imgB.data, sw, sh), sw, sh, factor);
+        const flow = estimateFlow(estA, estB, {
+          block: 4,
+          radius: 6,
+          scale: estA.width / sw,
+        });
+        const mixed = interpolateFrame(imgA.data, imgB.data, sw, sh, flow, frac);
+        const out = getBlendScratch(sw, sh);
+        const octx = out.getContext("2d");
+        if (octx) {
+          octx.putImageData(new ImageData(mixed, sw, sh), 0, 0);
+          blendSource = out;
+        }
+      } else {
+        await seekTo(v, target);
+      }
+    } else {
+      const bs = getBlendScratch(v.videoWidth, v.videoHeight);
+      const bctx = bs.getContext("2d");
+      if (bctx) {
+        await seekTo(v, f0);
+        bctx.globalAlpha = 1;
+        bctx.clearRect(0, 0, bs.width, bs.height);
+        bctx.drawImage(v, 0, 0);
+        await seekTo(v, Math.min(Math.max(0, v.duration - 0.001), f0 + frameDur));
+        bctx.globalAlpha = frac;
+        bctx.drawImage(v, 0, 0);
+        bctx.globalAlpha = 1;
+        blendSource = bs;
+      }
+    }
+  } else {
+    await seekTo(v, target);
+  }
   if (coverCx === undefined && blurFill) {
-    drawBlurBackdrop(ctx, W, H, v, v.videoWidth, v.videoHeight);
+    drawBlurBackdrop(ctx, W, H, blendSource ?? v, v.videoWidth, v.videoHeight);
   }
   let s: number;
   let dw: number;
@@ -549,21 +675,25 @@ async function drawSegFrame(
   const local =
     outLocal ?? Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1));
   const xf = resolveXf(seg.xf, local);
+  // Clip FX keyframes animate the grade; adjustment layers grade on top.
+  const resolvedFx = resolveFxAt(seg.fx, seg.fxKeys, local);
+  const segFxMerged =
+    adjustment.length > 0 ? mergeFx(resolvedFx, adjustment) : resolvedFx;
 
-  let source: CanvasImageSource = v;
+  let source: CanvasImageSource = blendSource ?? v;
   let sw = dw;
   let sh = dh;
   // If the grade path re-renders into a full-frame scratch, the pan is
   // already baked into that scratch — the final translate must not pan again.
   let finalPanX = panX;
-  if (hasGrade(seg.fx)) {
+  if (hasGrade(segFxMerged)) {
     const sc = getGradeScratch(W, H);
     const sctx = sc.getContext("2d", { willReadFrequently: true });
     if (sctx) {
       sctx.filter = "none";
       sctx.clearRect(0, 0, W, H);
       sctx.drawImage(v, baseX, baseY, dw, dh);
-      applyGradePixels(sctx, W, H, seg.fx);
+      applyGradePixels(sctx, W, H, segFxMerged);
       source = sc;
       sw = W;
       sh = H;
@@ -572,16 +702,20 @@ async function drawSegFrame(
   }
 
   ctx.save();
+  if (seg.mask) {
+    maskPathFrame(ctx, seg.mask, W, H);
+    ctx.clip();
+  }
   ctx.translate(W / 2 + (xf.x / 100) * W + finalPanX, H / 2 + (xf.y / 100) * H);
   ctx.rotate((xf.rotation * Math.PI) / 180);
   ctx.scale(xf.scale, xf.scale);
-  ctx.filter = fxToCss(seg.fx, H);
+  ctx.filter = fxToCss(segFxMerged, H);
   const swSafe = Number.isFinite(sw) ? sw : dw;
   const shSafe = Number.isFinite(sh) ? sh : dh;
   ctx.drawImage(source, -swSafe / 2, -shSafe / 2, swSafe, shSafe);
   ctx.restore();
   ctx.filter = "none";
-  drawVignette(ctx, W, H, seg.fx);
+  drawVignette(ctx, W, H, segFxMerged);
 }
 function drawBurnIn(
   ctx: CanvasRenderingContext2D,
@@ -651,6 +785,8 @@ async function renderFrame(
   burnIn: { letterbox?: boolean; timecode?: boolean; fps: number } = { fps: 30 }
 ) {
   const coverCx = reframeTrack ? trackAt(reframeTrack, t) : undefined;
+  // Adjustment layers grade the base track for this frame.
+  const adjustment = adjustmentFxAt(rt.items, t);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
 
@@ -676,7 +812,8 @@ async function renderFrame(
           videos,
           blurFill,
           which.local,
-          coverCx
+          coverCx,
+          adjustment
         );
       }
       const p = tr.progress;
@@ -743,6 +880,37 @@ async function renderFrame(
           ctx.drawImage(cb, 0, 0);
           ctx.restore();
           break;
+        case "wipe-left":
+          ctx.drawImage(ca, 0, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(W * (1 - p), 0, W * p, H);
+          ctx.clip();
+          ctx.drawImage(cb, 0, 0);
+          ctx.restore();
+          break;
+        case "wipe-up":
+          ctx.drawImage(ca, 0, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, H * (1 - p), W, H * p);
+          ctx.clip();
+          ctx.drawImage(cb, 0, 0);
+          ctx.restore();
+          break;
+        case "flash": {
+          ctx.globalAlpha = Math.max(0, 1 - 2 * p);
+          ctx.drawImage(ca, 0, 0);
+          ctx.globalAlpha = Math.max(0, 2 * p - 1);
+          ctx.drawImage(cb, 0, 0);
+          ctx.globalAlpha = 1;
+          const fl = Math.max(0, 1 - Math.abs(2 * p - 1));
+          if (fl > 0) {
+            ctx.fillStyle = `rgba(255,255,255,${fl})`;
+            ctx.fillRect(0, 0, W, H);
+          }
+          break;
+        }
       }
     }
   } else {
@@ -760,7 +928,8 @@ async function renderFrame(
         videos,
         blurFill,
         loc.offset,
-        coverCx
+        coverCx,
+        adjustment
       );
     }
   }
@@ -831,6 +1000,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     }
     for (const o of overlays) {
       if (opts.isCancelled()) return null;
+      if (o.fx) continue;
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
       const a = overlayAssets.find((x) => x.id === o.assetId);
       if (!a) continue;

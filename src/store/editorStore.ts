@@ -2,6 +2,9 @@ import { create } from "zustand";
 import { resolveOverlay, type Pose } from "../lib/animation";
 import { DEFAULT_XF, resolveXf, segStartOf, splitXf } from "../lib/xform";
 import type { SpeedRamp } from "../lib/speedramp";
+import type { MaskShape } from "../lib/mask";
+import { resolveFxAt, splitFxKeys, type FxKey } from "../lib/fxkeys";
+import type { AudioFx } from "../lib/audioFx";
 
 export type Clip = {
   id: string;
@@ -40,7 +43,10 @@ export type TransitionType =
   | "zoom-in"
   | "zoom-out"
   | "wipe-right"
-  | "iris";
+  | "wipe-left"
+  | "wipe-up"
+  | "iris"
+  | "flash";
 
 export type Transition = { type: TransitionType; duration: number };
 
@@ -76,6 +82,16 @@ export type Segment = {
   fadeOut?: number;
   /** Speed ramp curve over the whole segment (mean-normalized; source range is always fully consumed). */
   speedRamp?: SpeedRamp;
+  /** Shape mask — region normalized to the output frame. */
+  mask?: MaskShape;
+  /** Keyframed grade automation over the segment's local time. */
+  fxKeys?: FxKey[];
+  /** FX rack for this segment's audio: EQ / compressor / reverb / pitch. */
+  audioFx?: AudioFx;
+  /** Slow-mo interpolation: undefined = frame (nearest), "blend" = temporal
+   *  frame blending, "flow" = block-matching motion-compensated interpolation
+   *  (export). */
+  slomo?: "blend" | "flow";
 };
 
 export type TextAnim =
@@ -134,6 +150,8 @@ export type AudioItem = {
   fadeOut?: number;
   /** Volume automation over the item's local seconds (multiplier). */
   volumeKeys?: { t: number; gain: number }[];
+  /** FX rack: EQ / compressor / reverb / tape-style pitch. */
+  fx?: AudioFx;
 };
 
 export type OverlayAsset = {
@@ -186,6 +204,13 @@ export type OverlayItem = {
   bgRemove?: { enabled: boolean };
   /** Blend mode for V2-style layering (CSS mix-blend-mode / canvas composite). */
   blend?: string;
+  /** Mute overlay video audio in preview and export. */
+  muted?: boolean;
+  /** Adjustment-layer payload — present ⇒ overlay renders nothing and grades
+   *  the base video track instead (CapCut-style adjustment layer). */
+  fx?: Fx;
+  /** Shape mask — region normalized to the overlay's bounding box. */
+  mask?: MaskShape;
 };
 
 type Snapshot = {
@@ -275,6 +300,13 @@ type EditorState = {
   setVolume: (id: string, volume: number) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
+  setMask: (id: string, mask: MaskShape | undefined) => void;
+  setAudioFx: (id: string, fx: AudioFx | undefined) => void;
+  setSlomo: (id: string, slomo: "blend" | "flow" | undefined) => void;
+  addFxKey: (id: string) => void;
+  removeFxKey: (id: string, index: number) => void;
+  clearFxKeys: (id: string) => void;
+  setFxKeyEase: (id: string, index: number, ease: Easing) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
   setXf: (
     id: string,
@@ -295,6 +327,8 @@ type EditorState = {
   addOverlay: (asset: OverlayAsset) => void;
   /** Create a full-frame cover overlay (freeze frame) starting at `start` for `duration`. */
   addCoverOverlay: (asset: OverlayAsset, start: number, duration: number) => void;
+  /** Create an empty adjustment layer at the playhead (grades the base video). */
+  addAdjustmentLayer: () => void;
   updateOverlay: (id: string, patch: Partial<Omit<OverlayItem, "id">>) => void;
   addKeyframe: (id: string) => void;
   removeKeyframe: (id: string, index: number) => void;
@@ -507,8 +541,9 @@ export const useEditorStore = create<EditorState>((set) => ({
           const cut = seg.start + (s.playhead - acc) * sp;
           const cutLocal = s.playhead - acc;
           const [xfL, xfR] = splitXf(seg.xf, cutLocal);
-          const left = { ...seg, id: uid(), end: cut, xf: xfL };
-          const right = { ...seg, id: uid(), start: cut, transition: undefined, xf: xfR };
+          const [fxL, fxR] = splitFxKeys(seg.fxKeys, cutLocal, seg.fx);
+          const left = { ...seg, id: uid(), end: cut, xf: xfL, fxKeys: fxL };
+          const right = { ...seg, id: uid(), start: cut, transition: undefined, xf: xfR, fxKeys: fxR };
           return {
             ...withHistory(s),
             timeline: [
@@ -583,6 +618,84 @@ export const useEditorStore = create<EditorState>((set) => ({
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
+    })),
+
+  setMask: (id, mask) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => (x.id === id ? { ...x, mask } : x)),
+    })),
+
+  setAudioFx: (id, fx) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, audioFx: fx } : x
+      ),
+    })),
+
+  setSlomo: (id, slomo) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => (x.id === id ? { ...x, slomo } : x)),
+    })),
+
+  addFxKey: (id) =>
+    set((s) => {
+      const seg = s.timeline.find((x) => x.id === id);
+      if (!seg) return {};
+      const start = segStartOf(s.timeline, id);
+      const dur = (seg.end - seg.start) / (seg.speed ?? 1);
+      const local = Math.min(Math.max(0, s.playhead - start), dur);
+      const keys = [...(seg.fxKeys ?? [])];
+      if (keys.some((k) => Math.abs(k.t - local) < 0.05)) return {};
+      const resolved = resolveFxAt(seg.fx, seg.fxKeys, local);
+      const { brightness, contrast, saturation, blur, temperature, tint, highlights, shadows, vignette, sharpen } = resolved;
+      keys.push({
+        t: local,
+        fx: { brightness, contrast, saturation, blur, temperature, tint, highlights, shadows, vignette, sharpen },
+        ease: "ease",
+      });
+      keys.sort((a, b) => a.t - b.t);
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) =>
+          x.id === id ? { ...x, fxKeys: keys } : x
+        ),
+      };
+    }),
+
+  removeFxKey: (id, index) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => {
+        if (x.id !== id || !x.fxKeys) return x;
+        const keys = x.fxKeys.filter((_, i) => i !== index);
+        if (keys.length === 0) return { ...x, fxKeys: undefined };
+        return { ...x, fxKeys: keys };
+      }),
+    })),
+
+  clearFxKeys: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, fxKeys: undefined } : x
+      ),
+    })),
+
+  setFxKeyEase: (id, index, ease) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) =>
+        x.id === id && x.fxKeys
+          ? {
+              ...x,
+              fxKeys: x.fxKeys.map((k, i) =>
+                i === index ? { ...k, ease } : k
+              ),
+            }
+          : x
+      ),
     })),
 
   setSpeed: (id, speed) =>
@@ -1060,13 +1173,15 @@ export const useEditorStore = create<EditorState>((set) => ({
           if (t > acc + 0.05 && t < acc + dur - 0.05) {
             const cut = seg.start + (t - acc) * sp;
             const [xfL, xfR] = splitXf(seg.xf, t - acc);
-            const left = { ...seg, id: uid(), end: cut, xf: xfL };
+            const [fxL, fxR] = splitFxKeys(seg.fxKeys, t - acc, seg.fx);
+            const left = { ...seg, id: uid(), end: cut, xf: xfL, fxKeys: fxL };
             const right = {
               ...seg,
               id: uid(),
               start: cut,
               transition: undefined,
               xf: xfR,
+              fxKeys: fxR,
             };
             timeline = [
               ...timeline.slice(0, i),
@@ -1302,6 +1417,44 @@ export const useEditorStore = create<EditorState>((set) => ({
         opacity: 1,
         row: freeRow(s.overlays, start, duration, null),
         cover: true,
+      };
+      return {
+        ...withHistory(s),
+        overlayAssets: [...s.overlayAssets, asset],
+        overlays: [...s.overlays, item],
+        ...noSel,
+        selectedOverlayId: item.id,
+      };
+    }),
+
+  addAdjustmentLayer: () =>
+    set((s) => {
+      const t = total(s.timeline);
+      if (t <= 0) return {};
+      const start = Math.min(s.playhead, Math.max(0, t - 0.5));
+      const duration = Math.max(0.5, Math.min(4, t - start));
+      const asset: OverlayAsset = {
+        id: uid(),
+        name: "Adjustment layer",
+        url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+        kind: "image",
+        width: 1,
+        height: 1,
+        duration,
+      };
+      const item: OverlayItem = {
+        id: uid(),
+        assetId: asset.id,
+        start,
+        offset: 0,
+        duration,
+        x: 50,
+        y: 50,
+        scale: 1,
+        rotation: 0,
+        opacity: 1,
+        row: freeRow(s.overlays, start, duration, null),
+        fx: { ...DEFAULT_FX, brightness: 1.08, contrast: 1.1, saturation: 1.15 },
       };
       return {
         ...withHistory(s),

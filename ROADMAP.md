@@ -35,6 +35,22 @@ One feature at a time. ✅ = shipped, 🔜 = next batch, 💭 = later.
 0u. ✅ **Peak normalize** — one click in the audio panel: decodes the source, sets gain so its loudest peak lands at −1 dBFS (capped at 100% volume). `PropertiesPanel.tsx`.
 0v. ✅ **PNG still grab** — `SNAP` downloads the current frame as a PNG still (poster frame); bakes letterbox bars when BARS is on. `SnapButton.tsx`.
 
+## Shipped (CapCut parity batch)
+1. ✅ **28 looks** — 10 new: Bleach bypass, Cross process, Sepia, Vintage film, Teal fade, Sunset punch, Day for night, Cyberpunk, Golden mono, Flat log. `FxControls.tsx`
+2. ✅ **New transitions** — wipe-left, wipe-up and **flash** (white dip), preview + canvas export. `transition.ts`, `PreviewPlayer.tsx`, `exporter.ts`
+3. ✅ **Font library** — 24 offline system-font stacks (sans/serif/mono/display + Telugu/Hindi devanagari stacks). `PropertiesPanel.tsx` FONTS
+4. ✅ **10 templates** — 7 new: Vlog Intro, Before/After, Countdown 5-4-3-2-1, Motivation Quote, Tutorial Steps, Gaming Highlight, Travel Diary. `lib/templates.ts`
+5. ✅ **Sticker pack** — 12 hand-authored SVG badges inlined as data URIs (fully offline). `MediaPanel → Stickers`, `lib/stickers.ts`
+6. ✅ **Adjustment layers** — overlay carrying an Fx payload; renders nothing, grades the base video (multiplicative levels, additive colour axes). Preview (incl. SVG grade path) + export canvas. `lib/adjust.ts`, violet lane blocks, `AdjustmentControls.tsx`
+7. ✅ **Shape masks** — rect/ellipse/heart/star on base video (frame-normalized) and overlays (box-normalized). No feather/invert. Preview `clip-path`, export canvas clip. `lib/mask.ts`, `MaskControls.tsx`
+8. ✅ **Clip FX keyframes** — every grade parameter keyframeable per segment (local time), smoothstep/linear ease, split-aware (splitAtPlayhead / cut-on-beat rebase keys). `lib/fxkeys.ts`
+9. ✅ **Audio FX rack** — EQ 3-band, compressor, convolver reverb (generated 1.9 s noise-decay impulse, seeded deterministic), tape-style pitch (re-times clip — not formant-preserving). Voice presets: Normal/Chipmunk/Deep/Radio/Telephone/Hall/Robot. Preview via MediaElementAudioSource through the same graph; export via OfflineAudioContext. `lib/audioFx.ts`, `AudioFxControls.tsx`
+10. ✅ **Optical flow slow-mo** — per-clip `Interpolation`: `Frame` (nearest) / **`Frame blend`** (crossfade) / **`Optical flow`** — block-matching motion-compensated interpolation: 1/4-res two-pass SAD block search (small-motion tie-break + out-of-bounds guard, ~16 px blocks), bilinear flow upsample, confidence-weighted warp (flat/disoccluded blocks fall back to crossfade), 30 fps assumption. Real motion estimation in pure JS/canvas — not neural (RIFE-class) flow; disocclusions can artifact; CPU-heavy on long clips; preview plays base clip normally (badge shown). Unit-tested (translation recovery, MCFI > crossfade in motion path, uniform-frame fallback). `src/lib/opticalFlow.ts`, `Segment.slomo`
+11. ✅ **Multi-track timeline** — explicit V1 (main) + V2…V9 overlay video tracks with a sticky track-label gutter; overlay audio **mute** toggle (preview + export). Main track stays linear (connected-clip model); overlay tracks carry images/videos/adjustments.
+12. ✅ **Mute overlay audio** — `OverlayItem.muted` honored by preview elements and the export mix (`renderAudio`).
+
+Caveats (all honest): masks are not feathered/invertible; FX keys animate grade only (not transitions); pitch is tape-style; reverb impulse is synthesized; frame blend assumes 30 fps and is not motion-compensated optical flow; adjustment layers grade the base track only (not overlays/captions); per-overlay (non-adjustment) grade is not wired yet; multi-track = V1 + overlay lanes (no separate A1/A2 lanes — audio items live in one lane per row).
+
 ## What a static export can never do (needs a backend)
 - Razorpay subscriptions/auto-renewal and signature-verified Premium entitlements.
 - Real share links (a URL that opens your project on another device) — needs object storage + short links.
