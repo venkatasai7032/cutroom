@@ -85,6 +85,8 @@ export default function KeyframeControls({ overlayId }: { overlayId: string }) {
                   className="rounded border border-neutral-700 bg-neutral-900 px-1 py-1"
                 >
                   <option value="ease">Smooth</option>
+                  <option value="ease-in">Ease in</option>
+                  <option value="ease-out">Ease out</option>
                   <option value="linear">Linear</option>
                 </select>
                 <button

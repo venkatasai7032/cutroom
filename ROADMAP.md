@@ -26,7 +26,8 @@ speed. This is the plan.
       time mapping through a cached LUT, per-frame `playbackRate` in the preview
       and a `setValueCurveAtTime` envelope in the export audio graph.
 - [ ] **Freeze frame** — hold any frame for N seconds, exported as real frames.
-- [ ] **Motion keyframe curve types** — ease in / ease out / custom bezier.
+- [x] **Motion keyframe curve types** — smooth / ease in / ease out / linear
+      per keyframe (custom bezier handles still to come).
 - [ ] **Adjustment layer** — one look that affects every clip below it.
 
 ## Next (v0.4 — layers & AI)

@@ -40,6 +40,7 @@ Open `/editor` and import a video. That's it.
 - Audio-only export: MP3, M4A (AAC) or WAV, mixed from every track
 - Freeze frame: hold the frame under the playhead as a full-frame still
 - Reverse clip: play any clip backwards (audio stays muted to match export)
+- Keyframe easing per key: smooth, ease in, ease out or linear
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

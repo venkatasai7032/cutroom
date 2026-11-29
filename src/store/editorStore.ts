@@ -176,7 +176,7 @@ export type Chroma = {
   smoothness: number;
 };
 
-export type Easing = "ease" | "linear";
+export type Easing = "ease" | "linear" | "ease-in" | "ease-out";
 
 /** A point on a speed ramp: progress through the source clip and the speed. */
 export type SpeedKey = { p: number; v: number };

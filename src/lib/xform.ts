@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { SegXf, SpeedKey, XfKey } from "../store/editorStore";
 import { segDur } from "./timeline";
+import { easeValue } from "./easing";
 
 export type XfPose = {
   scale: number;
@@ -12,7 +13,6 @@ export type XfPose = {
 export const DEFAULT_XF: XfPose = { scale: 1, x: 0, y: 0, rotation: 0 };
 
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
-const smooth = (p: number) => p * p * (3 - 2 * p);
 
 const pickPose = (k: XfPose): XfPose => ({
   scale: k.scale,
@@ -33,7 +33,7 @@ export function resolveXf(xf: SegXf | undefined, localT: number): XfPose {
     const b = ks[i + 1];
     if (localT >= a.t && localT <= b.t) {
       let p = (localT - a.t) / Math.max(1e-6, b.t - a.t);
-      if ((a.ease ?? "ease") === "ease") p = smooth(p);
+      p = easeValue(p, a.ease ?? "ease");
       return {
         scale: Math.max(0.05, lerp(a.scale, b.scale, p)),
         x: lerp(a.x, b.x, p),
