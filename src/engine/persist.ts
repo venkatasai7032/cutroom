@@ -37,6 +37,7 @@ type SavedProject = {
   beats?: number[];
   bpm?: number;
   beatSnap?: boolean;
+  duckMusic?: boolean;
 };
 
 const stored = new Set<string>();
@@ -108,6 +109,7 @@ export async function exportProjectFile(): Promise<Blob> {
     beats: p.beats,
     bpm: p.bpm,
     beatSnap: p.beatSnap,
+    duckMusic: p.duckMusic,
     media,
   };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
@@ -180,6 +182,7 @@ export async function importProjectFile(file: File): Promise<string> {
     beats: data.beats ?? [],
     bpm: data.bpm ?? 0,
     beatSnap: data.beatSnap ?? true,
+    duckMusic: data.duckMusic ?? false,
   });
 
   // Keep the IndexedDB cache in sync with the restored media.
@@ -245,6 +248,7 @@ async function saveProject() {
       beats: p.beats,
       bpm: p.bpm,
       beatSnap: p.beatSnap,
+      duckMusic: p.duckMusic,
     };
     await dbSet("project", data);
   }
@@ -332,6 +336,7 @@ async function restoreProject(): Promise<boolean> {
     beats: proj.beats ?? [],
     bpm: proj.bpm ?? 0,
     beatSnap: proj.beatSnap ?? true,
+    duckMusic: proj.duckMusic ?? false,
   });
   return true;
 }
@@ -364,7 +369,8 @@ export function initPersistence(): Promise<boolean> {
           s.aspect !== prev.aspect ||
           s.beats !== prev.beats ||
           s.bpm !== prev.bpm ||
-          s.beatSnap !== prev.beatSnap
+          s.beatSnap !== prev.beatSnap ||
+          s.duckMusic !== prev.duckMusic
         ) {
           schedule();
         }
@@ -404,6 +410,7 @@ export async function newProject() {
     beats: [],
     bpm: 0,
     beatSnap: true,
+    duckMusic: false,
   });
   stored.clear();
   try {

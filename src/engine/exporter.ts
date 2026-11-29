@@ -27,6 +27,9 @@ import { applyMask, maskFor } from "./cutout";
 import { applyShapeMask } from "../lib/mask";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
+import { getSpeechEnvelope } from "./ducking";
+import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
+import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
@@ -178,6 +181,20 @@ async function renderAudio(
     }
   };
 
+  let duckCurve: Float32Array | null = null;
+  let duckHop = 0.05;
+  if (useProjectStore.getState().duckMusic) {
+    try {
+      const env = await getSpeechEnvelope();
+      if (env) {
+        duckCurve = buildDuckCurve(env);
+        duckHop = env.hop;
+      }
+    } catch {
+      // ducking is optional
+    }
+  }
+
   let at = 0;
   for (const seg of timeline) {
     const dur = seg.end - seg.start;
@@ -221,7 +238,19 @@ async function renderAudio(
     const src = off.createBufferSource();
     src.buffer = buf;
     const gain = off.createGain();
-    ramp(gain, item.start, dur, item.volume, item.fadeIn, item.fadeOut);
+    if (duckCurve) {
+      const pts = 96;
+      const mix = new Float32Array(pts);
+      for (let i = 0; i < pts; i++) {
+        const t = item.start + (dur * i) / (pts - 1);
+        mix[i] = duckAtTime(duckCurve, duckHop, t) *
+          item.volume *
+          fadeGain(t - item.start, dur, item.fadeIn, item.fadeOut);
+      }
+      gain.gain.setValueCurveAtTime(mix, item.start, Math.max(0.02, dur));
+    } else {
+      ramp(gain, item.start, dur, item.volume, item.fadeIn, item.fadeOut);
+    }
     src.connect(gain);
     gain.connect(off.destination);
     src.start(item.start, item.offset, dur);

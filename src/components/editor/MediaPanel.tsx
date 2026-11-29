@@ -15,6 +15,7 @@ import SubtitleTools from "./SubtitleTools";
 import FreezeFrameButton from "./FreezeFrameButton";
 import TextEditButton from "./TextEditButton";
 import BrandTemplatePanel from "./BrandTemplatePanel";
+import AudioMixTools from "./AudioMixTools";
 import ProjectBackup from "./ProjectBackup";
 
 type Meta = { duration: number; width: number; height: number };
@@ -111,6 +112,7 @@ export default function MediaPanel() {
       <AddVideoOverlayButton />
       <AddVideoLayerButton />
       <BrandTemplatePanel />
+      <AudioMixTools />
       <StickerPanel />
       <FreezeFrameButton />
       <SubtitleTools />

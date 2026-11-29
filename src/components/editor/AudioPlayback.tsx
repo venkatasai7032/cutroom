@@ -2,11 +2,36 @@
 
 import { useEffect, useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { useProjectStore } from "../../store/projectStore";
 import { fadeGain } from "../../lib/audio";
+import { buildDuckCurve, duckAt } from "../../lib/duck";
+import { getSpeechEnvelope } from "../../engine/ducking";
 
 export default function AudioPlayback() {
   const els = useRef(new Map<string, HTMLAudioElement>());
   const isPlaying = useEditorStore((s) => s.isPlaying);
+  const duckMusic = useProjectStore((s) => s.duckMusic);
+  const duckRef = useRef<{ curve: Float32Array; hop: number } | null>(null);
+
+  useEffect(() => {
+    if (!duckMusic) {
+      duckRef.current = null;
+      return;
+    }
+    let alive = true;
+    getSpeechEnvelope()
+      .then((env) => {
+        if (alive && env) {
+          duckRef.current = { curve: buildDuckCurve(env), hop: env.hop };
+        }
+      })
+      .catch(() => {
+        // ducking is optional
+      });
+    return () => {
+      alive = false;
+    };
+  }, [duckMusic]);
 
   useEffect(() => {
     const map = els.current;
@@ -41,7 +66,14 @@ export default function AudioPlayback() {
                   item.duration,
                   item.fadeIn,
                   item.fadeOut
-                )
+                ) *
+                (duckRef.current
+                  ? duckAt(
+                      duckRef.current.curve,
+                      duckRef.current.hop,
+                      st.playhead
+                    )
+                  : 1)
             )
           );
           if (a.paused) {

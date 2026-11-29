@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Auto ducking** — on-device speech envelope lowers music under
+      dialogue in both preview and export.
 - [x] **Templates & brand kit** — aspect + look + caption style + transitions
       presets, plus a saved logo / colour / font kit.
 - [x] **Text-based editing** — Whisper transcribes the timeline in the browser;

@@ -8,6 +8,9 @@ type ProjectState = {
   beats: number[];
   bpm: number;
   beatSnap: boolean;
+  /** Lower the music automatically while the main track has speech. */
+  duckMusic: boolean;
+  setDuckMusic: (v: boolean) => void;
   setBeats: (beats: number[], bpm: number) => void;
   clearBeats: () => void;
   setBeatSnap: (v: boolean) => void;
@@ -19,6 +22,8 @@ export const useProjectStore = create<ProjectState>((set) => ({
   beats: [],
   bpm: 0,
   beatSnap: true,
+  duckMusic: false,
+  setDuckMusic: (duckMusic) => set({ duckMusic }),
   setBeats: (beats, bpm) => set({ beats, bpm }),
   clearBeats: () => set({ beats: [], bpm: 0 }),
   setBeatSnap: (beatSnap) => set({ beatSnap }),

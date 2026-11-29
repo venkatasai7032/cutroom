@@ -47,6 +47,8 @@ Open `/editor` and import a video. That's it.
   Minimal Story apply the aspect, look, captions and transitions in one click
 - Brand kit: logo, three colours and two fonts saved in the browser, applied
   to captions or dropped into the video as a layer
+- Auto ducking: music drops under dialogue in the preview and the export,
+  driven by an on-device speech envelope of the main track
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter
