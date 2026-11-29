@@ -43,6 +43,10 @@ Open `/editor` and import a video. That's it.
 - Keyframe easing per key: smooth, ease in, ease out or linear
 - Text-based editing: transcribe the timeline on-device, click words to cut
   them and every track closes the gap ("select fillers" for um / uh / like)
+- Templates: Reels Pop, Podcast Clip, YouTube Cinematic, Product Promo and
+  Minimal Story apply the aspect, look, captions and transitions in one click
+- Brand kit: logo, three colours and two fonts saved in the browser, applied
+  to captions or dropped into the video as a layer
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

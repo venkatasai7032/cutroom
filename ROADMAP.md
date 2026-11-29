@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Templates & brand kit** — aspect + look + caption style + transitions
+      presets, plus a saved logo / colour / font kit.
 - [x] **Text-based editing** — Whisper transcribes the timeline in the browser;
       deleting words removes those ranges from the video, audio, captions and
       layers. Includes a one-click filler-word selector.
