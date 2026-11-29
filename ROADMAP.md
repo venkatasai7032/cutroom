@@ -37,8 +37,8 @@ speed. This is the plan.
       `@huggingface/transformers`, already a dependency). Runs locally, no upload.
 - [ ] **Auto reframe** — track the subject and keep it centred when switching
       from 16:9 to 9:16.
-- [ ] **Beat detection** — markers on the timeline, snap cuts to the beat and
-      “auto cut to music”.
+- [x] **Beat detection** — markers on the timeline, snap cuts to the beat and
+      “cut timeline at beats” (BPM shown, persists with the project).
 - [ ] **Auto ducking** — music automatically dips under the voice.
 
 ## Later (v1.0 — platform)

@@ -103,6 +103,33 @@ export function splitXf(
   ];
 }
 
+/** Keyframes for the part of a segment between two output-local times. */
+export function sliceXf(
+  xf: SegXf | undefined,
+  from: number,
+  to: number
+): SegXf | undefined {
+  if (!xf) return undefined;
+  const base: SegXf = {
+    scale: xf.scale,
+    x: xf.x,
+    y: xf.y,
+    rotation: xf.rotation,
+  };
+  if (!xf.keys || xf.keys.length === 0) return base;
+  const span = Math.max(0.001, to - from);
+  const startPose = resolveXf(xf, from);
+  const endPose = resolveXf(xf, to);
+  const keys: XfKey[] = [
+    { t: 0, ...startPose, ease: "ease" },
+    ...xf.keys
+      .filter((k) => k.t > from + 0.01 && k.t < to - 0.01)
+      .map((k) => ({ ...k, t: k.t - from })),
+    { t: span, ...endPose, ease: "ease" },
+  ];
+  return { ...base, keys };
+}
+
 const key = (t: number, p: Partial<XfPose>): XfKey => ({
   t,
   ...DEFAULT_XF,

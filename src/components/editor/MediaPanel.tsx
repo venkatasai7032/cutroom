@@ -8,6 +8,7 @@ import NewProjectButton from "./NewProjectButton";
 import AddImageButton from "./AddImageButton";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
+import BeatTools from "./BeatTools";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -103,6 +104,7 @@ export default function MediaPanel() {
       <AddVideoOverlayButton />
       <CaptionsButton />
       <AutoTools />
+      <BeatTools />
       <NewProjectButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (

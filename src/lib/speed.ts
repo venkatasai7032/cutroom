@@ -177,6 +177,18 @@ export function averageSpeed(seg: TimeSeg): number {
   return srcDur / Math.max(0.0001, out);
 }
 
+/** Samples a curve between two progress values, keeping its exact shape. */
+function resample(keys: SpeedKey[], from: number, to: number): SpeedKey[] {
+  const span = to - from;
+  const steps = Math.max(4, Math.min(16, Math.ceil(span * 8)));
+  const out: SpeedKey[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const p = from + (span * i) / steps;
+    out.push({ p: i / steps, v: speedAt(keys, p) });
+  }
+  return out;
+}
+
 /** Splits a curve at a source progress, returning curves for both sides. */
 export function splitSpeedKeys(
   keys: SpeedKey[] | null,
@@ -184,24 +196,20 @@ export function splitSpeedKeys(
 ): [SpeedKey[] | undefined, SpeedKey[] | undefined] {
   if (!keys) return [undefined, undefined];
   const p = clamp(atP, 0.001, 0.999);
-  const v = speedAt(keys, p);
-  const left = [
-    ...keys.filter((k) => k.p < p - 1e-4),
-    { p, v },
-  ]
-    .map((k) => ({ p: k.p / p, v: k.v }))
-    .filter((k) => k.p >= 0 && k.p <= 1);
-  const right = [
-    { p, v },
-    ...keys.filter((k) => k.p > p + 1e-4),
-  ]
-    .map((k) => ({ p: (k.p - p) / (1 - p), v: k.v }))
-    .filter((k) => k.p >= 0 && k.p <= 1);
-  left[0] = { ...left[0], p: 0 };
-  left[left.length - 1] = { ...left[left.length - 1], p: 1 };
-  right[0] = { ...right[0], p: 0 };
-  right[right.length - 1] = { ...right[right.length - 1], p: 1 };
-  return [left.length >= 2 ? left : undefined, right.length >= 2 ? right : undefined];
+  return [resample(keys, 0, p), resample(keys, p, 1)];
+}
+
+/** Extracts the part of a curve between two source progress values. */
+export function sliceSpeedKeys(
+  keys: SpeedKey[] | null,
+  p0: number,
+  p1: number
+): SpeedKey[] | undefined {
+  if (!keys) return undefined;
+  const a = clamp(p0, 0, 1);
+  const b = clamp(p1, 0, 1);
+  if (b - a < 0.002) return undefined;
+  return resample(keys, a, b);
 }
 
 export const SPEED_PRESETS: { id: string; label: string; keys: SpeedKey[] }[] = [

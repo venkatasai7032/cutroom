@@ -27,7 +27,11 @@ const FEATURES = [
   },
   {
     title: "Audio that behaves",
-    body: "Real waveforms, fade in / out, per clip volume and voiceover recording.",
+    body: "Real waveforms, fade in / out, per clip volume, voiceover and beat detection.",
+  },
+  {
+    title: "Beat sync",
+    body: "Finds the BPM, puts markers on the timeline, snaps edits and cuts the video on the beat.",
   },
   {
     title: "Export anything",

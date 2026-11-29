@@ -37,6 +37,8 @@ Open `/editor` and import a video. That's it.
 - Fade in / fade out on music clips and video clips
 - Per clip volume, voiceover recording
 - Auto cut silence: removes dead air while keeping looks and transitions
+- Beat sync: local beat detection with BPM, markers on the timeline, snap to
+  beats and “cut timeline at beats” (every 1 / 2 / 4 / 8 beats)
 
 **Export**
 - MP4 (H.264) or WebM (VP9)

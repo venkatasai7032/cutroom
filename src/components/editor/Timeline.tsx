@@ -22,14 +22,19 @@ import {
 } from "../../lib/timeline";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
+import { useProjectStore } from "../../store/projectStore";
 
 const ROW_H = 36;
 
 type TrackState = ReturnType<typeof useEditorStore.getState>;
 
 /** Every edge (and the playhead) that a drag can snap to. */
-function snapPoints(st: TrackState, excludeId?: string): number[] {
-  const pts = new Set<number>([0, st.playhead]);
+function snapPoints(
+  st: TrackState,
+  excludeId: string | undefined,
+  beats: number[]
+): number[] {
+  const pts = new Set<number>([0, st.playhead, ...beats]);
   let acc = 0;
   for (const s of st.timeline) {
     if (s.id !== excludeId) {
@@ -292,6 +297,10 @@ export default function Timeline() {
   }
 
   const snapTolerance = 9 / pps;
+  const beats = useProjectStore((s) => s.beats);
+  const bpm = useProjectStore((s) => s.bpm);
+  const beatSnap = useProjectStore((s) => s.beatSnap);
+  const snapBeatList = beatSnap ? beats : [];
 
   function startTrim(
     e: ReactPointerEvent,
@@ -315,7 +324,7 @@ export default function Timeline() {
         Math.min(16, speedAtSource(seg, edgeTime))
       );
       let value = orig + dt * speed;
-      const points = snapPoints(st2, seg.id);
+      const points = snapPoints(st2, seg.id, snapBeatList);
       const vol = nearestSnap(value / speed, 0, points, snapTolerance);
       if (vol) {
         value = vol.at * speed;
@@ -345,7 +354,7 @@ export default function Timeline() {
       const update = useEditorStore.getState().updateText;
       if (mode === "move") {
         const raw = Math.max(0, Math.min(t.start + dt, limit - t.duration));
-        const points = snapPoints(useEditorStore.getState(), t.id);
+        const points = snapPoints(useEditorStore.getState(), t.id, snapBeatList);
         const sn = nearestSnap(raw, t.duration, points, snapTolerance);
         setSnapAt(sn ? sn.at : null);
         update(t.id, { start: Math.max(0, (sn ? sn.value : raw)) });
@@ -373,7 +382,7 @@ export default function Timeline() {
       const update = useEditorStore.getState().updateAudio;
       if (mode === "move") {
         const raw = Math.max(0, item.start + dt);
-        const points = snapPoints(useEditorStore.getState(), item.id);
+        const points = snapPoints(useEditorStore.getState(), item.id, snapBeatList);
         const sn = nearestSnap(raw, item.duration, points, snapTolerance);
         setSnapAt(sn ? sn.at : null);
         update(item.id, { start: Math.max(0, sn ? sn.value : raw) });
@@ -400,7 +409,7 @@ export default function Timeline() {
       const update = useEditorStore.getState().updateOverlay;
       if (mode === "move") {
         const raw = Math.max(0, item.start + dt);
-        const points = snapPoints(useEditorStore.getState(), item.id);
+        const points = snapPoints(useEditorStore.getState(), item.id, snapBeatList);
         const sn = nearestSnap(raw, item.duration, points, snapTolerance);
         setSnapAt(sn ? sn.at : null);
         update(item.id, { start: Math.max(0, sn ? sn.value : raw) });
@@ -487,6 +496,11 @@ export default function Timeline() {
         <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-neutral-400">
           {fmtTime(playhead)} / {fmtTime(total)}
         </span>
+        {beats.length > 0 && (
+          <span className="shrink-0 rounded bg-amber-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-300">
+            {bpm > 0 ? `${bpm} BPM` : "beats"}
+          </span>
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button onClick={() => setPps((p) => Math.max(5, p / 1.3))} className={btn}>
             −
@@ -530,6 +544,13 @@ export default function Timeline() {
                 >
                   {t}s
                 </span>
+              ))}
+              {beats.map((b) => (
+                <span
+                  key={`b${b}`}
+                  className="pointer-events-none absolute bottom-0 h-2 w-px bg-amber-400/80"
+                  style={{ left: b * pps }}
+                />
               ))}
             </div>
 

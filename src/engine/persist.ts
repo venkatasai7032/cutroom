@@ -26,6 +26,9 @@ type SavedProject = {
   timeline: Segment[];
   texts: TextOverlay[];
   audio: AudioItem[];
+  beats?: number[];
+  bpm?: number;
+  beatSnap?: boolean;
 };
 
 const stored = new Set<string>();
@@ -86,6 +89,9 @@ async function saveProject() {
       timeline: s.timeline,
       texts: s.texts,
       audio: s.audio,
+      beats: p.beats,
+      bpm: p.bpm,
+      beatSnap: p.beatSnap,
     };
     await dbSet("project", data);
   }
@@ -168,7 +174,12 @@ async function restoreProject(): Promise<boolean> {
     past: [],
     future: [],
   });
-  useProjectStore.setState({ aspect: proj.aspect });
+  useProjectStore.setState({
+    aspect: proj.aspect,
+    beats: proj.beats ?? [],
+    bpm: proj.bpm ?? 0,
+    beatSnap: proj.beatSnap ?? true,
+  });
   return true;
 }
 
@@ -196,7 +207,14 @@ export function initPersistence(): Promise<boolean> {
         }
       });
       useProjectStore.subscribe((s, prev) => {
-        if (s.aspect !== prev.aspect) schedule();
+        if (
+          s.aspect !== prev.aspect ||
+          s.beats !== prev.beats ||
+          s.bpm !== prev.bpm ||
+          s.beatSnap !== prev.beatSnap
+        ) {
+          schedule();
+        }
       });
       return restored;
     })();
@@ -228,7 +246,12 @@ export async function newProject() {
     past: [],
     future: [],
   });
-  useProjectStore.setState({ aspect: "original" });
+  useProjectStore.setState({
+    aspect: "original",
+    beats: [],
+    bpm: 0,
+    beatSnap: true,
+  });
   stored.clear();
   try {
     await dbClear();
