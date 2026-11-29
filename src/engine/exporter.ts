@@ -21,6 +21,8 @@ import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
 import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
 import { applyChroma } from "../lib/chroma";
+import { drawFitted, type FitMode } from "../lib/fit";
+import { applyMask, maskFor } from "./cutout";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
 import { transitionAt } from "../lib/transition";
@@ -233,15 +235,21 @@ async function drawOverlayLayers(
 
   for (const o of visible) {
     const r = resolveOverlay(o, t - o.start);
+    const fit: FitMode = o.fit ?? "natural";
     const w = r.scale * W;
     let source: CanvasImageSource | null = null;
     let ar = 1;
+    let srcW = 0;
+    let srcH = 0;
+    let preFitted = false;
 
     const img = rt.images.get(o.assetId);
     const vid = rt.videos.get(o.assetId);
     if (img && img.naturalWidth > 0) {
       source = img;
-      ar = img.naturalHeight / img.naturalWidth;
+      srcW = img.naturalWidth;
+      srcH = img.naturalHeight;
+      ar = srcH / srcW;
     } else if (vid && vid.videoWidth > 0) {
       const want = Math.min(
         Math.max(0, o.offset + (t - o.start)),
@@ -249,25 +257,69 @@ async function drawOverlayLayers(
       );
       await seekTo(vid, want);
       ar = vid.videoHeight / vid.videoWidth;
+      srcW = vid.videoWidth;
+      srcH = vid.videoHeight;
       source = vid;
-      if (o.chroma?.enabled) {
-        const sw = Math.max(2, Math.min(vid.videoWidth, Math.round(w)));
-        const sh = Math.max(2, Math.round(sw * ar));
-        const sc = rt.scratch;
-        sc.width = sw;
-        sc.height = sh;
-        const sctx = sc.getContext("2d", { willReadFrequently: true });
-        if (sctx) {
-          sctx.clearRect(0, 0, sw, sh);
-          sctx.drawImage(vid, 0, 0, sw, sh);
-          applyChroma(sctx, sw, sh, o.chroma);
-          source = sc;
-        }
-      }
     }
     if (!source) continue;
 
-    const h = w * ar;
+    const h = fit === "natural" ? w * ar : r.scale * H;
+
+    if (vid && o.chroma?.enabled && fit !== "natural" && !o.cutout) {
+      // Bake the crop / letterbox into the chroma scratch buffer.
+      const cap = 960;
+      const s = Math.min(1, cap / Math.max(w, h, 1));
+      const cw = Math.max(2, Math.round(w * s));
+      const ch = Math.max(2, Math.round(h * s));
+      const sc = rt.scratch;
+      sc.width = cw;
+      sc.height = ch;
+      const sctx = sc.getContext("2d", { willReadFrequently: true });
+      if (sctx) {
+        sctx.clearRect(0, 0, cw, ch);
+        drawFitted(sctx, vid, srcW, srcH, 0, 0, cw, ch, fit);
+        applyChroma(sctx, cw, ch, o.chroma);
+        source = sc;
+        srcW = cw;
+        srcH = ch;
+        preFitted = true;
+      }
+    } else if (vid && o.chroma?.enabled && !o.cutout) {
+      const sw = Math.max(2, Math.min(vid.videoWidth, Math.round(w)));
+      const sh = Math.max(2, Math.round(sw * ar));
+      const sc = rt.scratch;
+      sc.width = sw;
+      sc.height = sh;
+      const sctx = sc.getContext("2d", { willReadFrequently: true });
+      if (sctx) {
+        sctx.clearRect(0, 0, sw, sh);
+        sctx.drawImage(vid, 0, 0, sw, sh);
+        applyChroma(sctx, sw, sh, o.chroma);
+        source = sc;
+        srcW = sw;
+        srcH = sh;
+        preFitted = true;
+      }
+    }
+
+    if (o.cutout) {
+      const cap = 640;
+      const k = Math.min(1, cap / Math.max(w, h, 1));
+      const cw = Math.max(2, Math.round(w * k));
+      const ch = Math.max(2, Math.round(h * k));
+      const sc = getCutoutScratch(cw, ch);
+      const sctx = sc.getContext("2d", { willReadFrequently: true });
+      if (sctx) {
+        sctx.clearRect(0, 0, cw, ch);
+        drawFitted(sctx, source, srcW, srcH, 0, 0, cw, ch, fit);
+        if (vid && o.chroma?.enabled) applyChroma(sctx, cw, ch, o.chroma);
+        const mask = await maskFor(sc, 512);
+        applyMask(sctx, mask, cw, ch);
+        source = sc;
+        preFitted = true;
+      }
+    }
+
     ctx.save();
     ctx.globalAlpha = r.opacity;
     if (o.blend && o.blend !== "normal") {
@@ -275,7 +327,11 @@ async function drawOverlayLayers(
     }
     ctx.translate((r.x / 100) * W, (r.y / 100) * H);
     ctx.rotate((r.rotation * Math.PI) / 180);
-    ctx.drawImage(source, -w / 2, -h / 2, w, h);
+    if (preFitted) {
+      ctx.drawImage(source, -w / 2, -h / 2, w, h);
+    } else {
+      drawFitted(ctx, source, srcW, srcH, -w / 2, -h / 2, w, h, fit);
+    }
     ctx.restore();
   }
 }
@@ -298,6 +354,16 @@ function getScratch(which: "a" | "b", W: number, H: number) {
 }
 
 let scratchG: HTMLCanvasElement | null = null;
+
+let scratchC: HTMLCanvasElement | null = null;
+function getCutoutScratch(W: number, H: number) {
+  if (!scratchC) scratchC = document.createElement("canvas");
+  if (scratchC.width !== W || scratchC.height !== H) {
+    scratchC.width = W;
+    scratchC.height = H;
+  }
+  return scratchC;
+}
 
 function getGradeScratch(W: number, H: number) {
   if (!scratchG) scratchG = document.createElement("canvas");
@@ -430,14 +496,22 @@ async function renderFrame(
     const loc = locate(timeline, t);
     if (loc) {
       const seg = timeline[loc.index];
-      await drawSegFrame(
-        ctx,
-        W,
-        H,
-        seg,
-        sourceTimeAt(seg, loc.offset),
-        videos
-      );
+      const sourceTime = sourceTimeAt(seg, loc.offset);
+      if (seg.cutout) {
+        const sc = getCutoutScratch(W, H);
+        const sctx = sc.getContext("2d", { willReadFrequently: true });
+        if (sctx) {
+          sctx.clearRect(0, 0, W, H);
+          await drawSegFrame(sctx, W, H, seg, sourceTime, videos);
+          const mask = await maskFor(sc, 512);
+          applyMask(sctx, mask, W, H);
+          ctx.drawImage(sc, 0, 0);
+        } else {
+          await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
+        }
+      } else {
+        await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
+      }
     }
   }
 

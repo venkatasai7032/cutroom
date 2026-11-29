@@ -31,10 +31,11 @@ speed. This is the plan.
 
 ## Next (v0.4 — layers & AI)
 
-- [ ] **Second video track** so two videos can be visible at once (picture in
-      picture, splitscreen, reaction videos).
-- [ ] **Background removal** for people (ONNX person segmentation via
-      `@huggingface/transformers`, already a dependency). Runs locally, no upload.
+- [x] **Second video track** — full-frame video layers with cover / contain /
+      stretch framing, own audio, blend modes and layer ordering.
+- [x] **Background removal** — on-device MODNet segmentation
+      (`@huggingface/transformers`) for clips, images and video layers; the
+      mask is applied in the preview and re-applied for every exported frame.
 - [ ] **Auto reframe** — track the subject and keep it centred when switching
       from 16:9 to 9:16.
 - [x] **Beat detection** — markers on the timeline, snap cuts to the beat and

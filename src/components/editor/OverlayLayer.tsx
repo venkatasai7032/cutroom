@@ -13,6 +13,9 @@ import {
 } from "../../store/editorStore";
 import { applyChroma } from "../../lib/chroma";
 import { resolveOverlay } from "../../lib/animation";
+import { CSS_OBJECT_FIT, drawFitted, type FitMode } from "../../lib/fit";
+import { applyMask, maskFor } from "../../engine/cutout";
+import { useAiStore } from "../../store/aiStore";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -20,17 +23,26 @@ function VideoOverlay({
   o,
   asset,
   visible,
+  boxW,
+  boxH,
+  fit,
 }: {
   o: OverlayItem;
   asset: OverlayAsset;
   visible: boolean;
+  boxW: number;
+  boxH: number;
+  fit: FitMode;
 }) {
   const vRef = useRef<HTMLVideoElement>(null);
   const cRef = useRef<HTMLCanvasElement>(null);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const chroma = o.chroma?.enabled ? o.chroma : null;
-  const enabled = chroma !== null;
+  const cutout = !!o.cutout;
+  const chromaOn = chroma !== null;
+  const enabled = chromaOn || cutout;
+  const aiStatus = useAiStore((st) => st.status);
   const key = chroma
     ? `${chroma.color}|${chroma.similarity}|${chroma.smoothness}`
     : "";
@@ -65,34 +77,73 @@ function VideoOverlay({
     if (!v || !c) return;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
-    const cfg = useEditorStore
-      .getState()
-      .overlays.find((x) => x.id === o.id)?.chroma;
-    if (!cfg) return;
-    let raf = 0;
+    const src = document.createElement("canvas");
+    const sctx = src.getContext("2d", { willReadFrequently: true });
+    if (!sctx) return;
+
+    let mask: HTMLCanvasElement | null = null;
+    let busy = false;
+    let lastMask = 0;
     let last = "";
-    const loop = () => {
-      if (v.readyState >= 2 && v.videoWidth > 0) {
-        const scale = Math.min(1, 640 / v.videoWidth);
-        const cw = Math.max(2, Math.round(v.videoWidth * scale));
-        const ch = Math.max(2, Math.round(v.videoHeight * scale));
-        const stamp = `${v.currentTime}|${cw}|${key}`;
-        if (stamp !== last) {
-          last = stamp;
-          if (c.width !== cw || c.height !== ch) {
-            c.width = cw;
-            c.height = ch;
-          }
-          ctx.clearRect(0, 0, cw, ch);
-          ctx.drawImage(v, 0, 0, cw, ch);
-          applyChroma(ctx, cw, ch, cfg);
+    let raf = 0;
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (v.readyState < 2 || v.videoWidth === 0) return;
+      const scale = Math.min(1, 640 / Math.max(1, boxW));
+      const cw = Math.max(2, Math.round(boxW * scale));
+      const ch = Math.max(2, Math.round(boxH * scale));
+      if (c.width !== cw || c.height !== ch) {
+        c.width = cw;
+        c.height = ch;
+      }
+      if (src.width !== cw || src.height !== ch) {
+        src.width = cw;
+        src.height = ch;
+      }
+      const stamp = `${v.currentTime}|${cw}|${ch}|${key}|${fit}|${cutout}`;
+      const redraw = !chromaOn || stamp !== last;
+      if (redraw) {
+        last = stamp;
+        sctx.clearRect(0, 0, cw, ch);
+        drawFitted(sctx, v, v.videoWidth, v.videoHeight, 0, 0, cw, ch, fit);
+        const cfg = useEditorStore
+          .getState()
+          .overlays.find((x) => x.id === o.id)?.chroma;
+        if (cfg?.enabled) applyChroma(sctx, cw, ch, cfg);
+      }
+      if (cutout && aiStatus !== "error" && !busy && now - lastMask > 300) {
+        lastMask = now;
+        busy = true;
+        const small = document.createElement("canvas");
+        const k = Math.min(1, 320 / Math.max(cw, ch));
+        small.width = Math.max(2, Math.round(cw * k));
+        small.height = Math.max(2, Math.round(ch * k));
+        const smallCtx = small.getContext("2d");
+        if (smallCtx) {
+          smallCtx.drawImage(src, 0, 0, small.width, small.height);
+          maskFor(small, 320)
+            .then((m) => {
+              mask = m;
+            })
+            .catch(() => {
+              // keep the previous mask and retry on the next tick
+            })
+            .finally(() => {
+              busy = false;
+            });
+        } else {
+          busy = false;
         }
       }
-      raf = requestAnimationFrame(loop);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(src, 0, 0);
+      if (mask) applyMask(ctx, mask, cw, ch);
     };
+
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, key, o.id]);
+  }, [enabled, cutout, chromaOn, aiStatus, key, o.id, boxW, boxH, fit]);
 
   return (
     <>
@@ -104,12 +155,59 @@ function VideoOverlay({
         className={
           enabled
             ? "pointer-events-none absolute h-px w-px opacity-0"
-            : "pointer-events-none h-full w-full select-none object-fill"
+            : "pointer-events-none h-full w-full select-none"
         }
+        style={enabled ? undefined : { objectFit: CSS_OBJECT_FIT[fit] }}
       />
       {enabled && <canvas ref={cRef} className="h-full w-full" />}
     </>
   );
+}
+
+function ImageCutout({
+  asset,
+  fit,
+  boxW,
+  boxH,
+}: {
+  asset: OverlayAsset;
+  fit: FitMode;
+  boxW: number;
+  boxH: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const status = useAiStore((s) => s.status);
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const w = Math.max(2, Math.round(boxW));
+    const h = Math.max(2, Math.round(boxH));
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const img = new Image();
+    let cancelled = false;
+    img.onload = () => {
+      ctx.clearRect(0, 0, w, h);
+      drawFitted(ctx, img, img.naturalWidth, img.naturalHeight, 0, 0, w, h, fit);
+      if (status === "error") return;
+      maskFor(c, 384)
+        .then((m) => {
+          if (!cancelled) applyMask(ctx, m, w, h);
+        })
+        .catch(() => {
+          // keep the uncut image; the toggle explains the error
+        });
+    };
+    img.src = asset.url;
+    return () => {
+      cancelled = true;
+    };
+  }, [asset.url, fit, boxW, boxH, status]);
+
+  return <canvas ref={ref} className="h-full w-full" />;
 }
 
 export default function OverlayLayer() {
@@ -193,8 +291,9 @@ export default function OverlayLayer() {
         if (!a || a.width <= 0) return null;
         const visible = playhead >= o.start && playhead < o.start + o.duration;
         const r = resolveOverlay(o, playhead - o.start);
+        const fit: FitMode = o.fit ?? "natural";
         const w = r.scale * size.w;
-        const h = w * (a.height / a.width);
+        const h = fit === "natural" ? w * (a.height / a.width) : r.scale * size.h;
         const selected = o.id === selectedId;
         return (
           <div
@@ -218,7 +317,16 @@ export default function OverlayLayer() {
             }}
           >
             {a.kind === "video" ? (
-              <VideoOverlay o={o} asset={a} visible={visible} />
+              <VideoOverlay
+                o={o}
+                asset={a}
+                visible={visible}
+                boxW={w}
+                boxH={h}
+                fit={fit}
+              />
+            ) : o.cutout ? (
+              <ImageCutout asset={a} fit={fit} boxW={w} boxH={h} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -226,6 +334,7 @@ export default function OverlayLayer() {
                 alt=""
                 draggable={false}
                 className="h-full w-full select-none"
+                style={{ objectFit: CSS_OBJECT_FIT[fit] }}
               />
             )}
             {selected && visible && (

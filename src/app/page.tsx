@@ -30,6 +30,14 @@ const FEATURES = [
     body: "Real waveforms, fade in / out, per clip volume, voiceover and beat detection.",
   },
   {
+    title: "Second video track",
+    body: "Stack full-frame video layers with cover / contain framing, their own audio and blend modes.",
+  },
+  {
+    title: "AI background removal",
+    body: "Cut yourself (or a product) out of any clip on your own machine — no upload, no green screen.",
+  },
+  {
     title: "Beat sync",
     body: "Finds the BPM, puts markers on the timeline, snaps edits and cuts the video on the beat.",
   },

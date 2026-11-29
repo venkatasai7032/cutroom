@@ -17,6 +17,7 @@ import {
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
 import TextLayer from "./TextLayer";
+import CutoutVideoCanvas from "./CutoutVideoCanvas";
 import { withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 
@@ -212,14 +213,47 @@ export default function PreviewPlayer() {
             ...otherStyle,
           }}
         />
+        {otherSeg?.cutout && tr && (
+          <CutoutVideoCanvas
+            videoRef={video2Ref}
+            width={stageW}
+            height={stageH}
+            fit="contain"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
+              zIndex: mainTop ? 1 : 2,
+              ...otherStyle,
+            }}
+          />
+        )}
         <video
           ref={videoRef}
           playsInline
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}
-          style={{ filter: fxCss, zIndex: mainTop ? 2 : 1, ...mainStyle }}
+          style={{
+            filter: fxCss,
+            zIndex: mainTop ? 2 : 1,
+            ...mainStyle,
+            ...(seg?.cutout ? { opacity: 0 } : null),
+          }}
         />
+        {seg?.cutout && (
+          <CutoutVideoCanvas
+            videoRef={videoRef}
+            width={stageW}
+            height={stageH}
+            fit="contain"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              filter: fxCss,
+              zIndex: mainTop ? 2 : 1,
+              ...mainStyle,
+            }}
+          />
+        )}
         {clip && (
           <div className="pointer-events-none absolute inset-0 z-10">
             <div className="absolute inset-0" style={{ background: vignetteCss(seg?.fx, stageW, stageH) }} />

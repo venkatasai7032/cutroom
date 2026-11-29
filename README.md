@@ -24,6 +24,10 @@ Open `/editor` and import a video. That's it.
   with real time remapping in the preview and the export
 - Overlay blend modes (screen, multiply, overlay, soft-light, …),
   chroma key, keyframed transforms and 8 overlay rows
+- Video layers: add a full-frame second video track with cover / contain /
+  stretch framing, its own audio, blend mode and “bring forward / send back”
+- AI background removal on any clip or layer, running on your device
+  (Xenova/modnet via transformers.js, nothing is uploaded)
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

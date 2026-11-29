@@ -560,9 +560,14 @@ export default function Timeline() {
                 style={{ height: overlayRows * ROW_H }}
               >
                 {overlays.map((o) => {
-                  const name =
-                    overlayAssets.find((a) => a.id === o.assetId)?.name ??
-                    "Overlay";
+                  const asset = overlayAssets.find((a) => a.id === o.assetId);
+                  const name = asset?.name ?? "Overlay";
+                  const badge =
+                    asset?.kind === "video"
+                      ? o.fit && o.fit !== "natural"
+                        ? "V2"
+                        : "V"
+                      : "I";
                   return (
                     <div
                       key={o.id}
@@ -580,7 +585,10 @@ export default function Timeline() {
                       }}
                     >
                       <span className="relative block truncate pr-2">
-                        I {name}
+                        <span className="mr-1 rounded bg-black/40 px-1 text-[10px]">
+                          {badge}
+                        </span>
+                        {name}
                       </span>
                       {o.keys?.map((k, i) => (
                         <span

@@ -85,6 +85,8 @@ export type Segment = {
   speedKeys?: SpeedKey[];
   transition?: Transition;
   xf?: SegXf;
+  /** On-device AI background removal for this clip. */
+  cutout?: boolean;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
@@ -160,6 +162,8 @@ export type OverlayAsset = {
   duration: number;
 };
 
+export type OverlayFit = "natural" | "cover" | "contain" | "stretch";
+
 export type Chroma = {
   enabled: boolean;
   color: string;
@@ -194,6 +198,10 @@ export type OverlayItem = {
   rotation: number;
   opacity: number;
   row: number;
+  /** How the asset is fitted inside its box. `natural` = keep its aspect. */
+  fit?: OverlayFit;
+  /** On-device AI background removal. */
+  cutout?: boolean;
   volume?: number;
   chroma?: Chroma;
   /** CSS / canvas blend mode, e.g. screen, multiply, overlay. */
@@ -273,6 +281,7 @@ type EditorState = {
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
   updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
+  toggleCutout: (id: string) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
   setAllFx: (patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
@@ -295,7 +304,8 @@ type EditorState = {
   updateAllText: (patch: Partial<Omit<TextOverlay, "id">>) => void;
   addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
   updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
-  addOverlay: (asset: OverlayAsset) => void;
+  addOverlay: (asset: OverlayAsset, opts?: { fullFrame?: boolean }) => void;
+  moveOverlayOrder: (id: string, dir: -1 | 1) => void;
   updateOverlay: (id: string, patch: Partial<Omit<OverlayItem, "id">>) => void;
   addKeyframe: (id: string) => void;
   removeKeyframe: (id: string, index: number) => void;
@@ -538,6 +548,14 @@ export const useEditorStore = create<EditorState>((set) => ({
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
+    })),
+
+  toggleCutout: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, cutout: !x.cutout } : x
+      ),
     })),
 
   updateSegment: (id, patch) =>
@@ -882,6 +900,27 @@ export const useEditorStore = create<EditorState>((set) => ({
       }),
     })),
 
+  moveOverlayOrder: (id, dir) =>
+    set((s) => {
+      const item = s.overlays.find((o) => o.id === id);
+      if (!item) return {};
+      const target = item.row + dir;
+      if (target < 0 || target > 7) return {};
+      const occupant = s.overlays.find(
+        (o) =>
+          o.id !== id &&
+          o.row === target &&
+          o.start < item.start + item.duration &&
+          item.start < o.start + o.duration
+      );
+      const overlays = s.overlays.map((o) => {
+        if (o.id === id) return { ...o, row: target };
+        if (occupant && o.id === occupant.id) return { ...o, row: item.row };
+        return o;
+      });
+      return { ...withHistory(s), overlays };
+    }),
+
   updateOverlay: (id, patch) =>
     set((s) => ({
       overlays: s.overlays.map((x) => {
@@ -1164,23 +1203,32 @@ export const useEditorStore = create<EditorState>((set) => ({
       playhead: Math.min(s.playhead, total(timeline)),
     })),
 
-  addOverlay: (asset) =>
+  addOverlay: (asset, opts) =>
     set((s) => {
       const t = total(s.timeline);
       const start = Math.min(s.playhead, Math.max(0, t - 0.5));
       const duration = Math.max(0.5, Math.min(3, t - start));
+      const full = opts?.fullFrame ?? false;
       const item: OverlayItem = {
         id: uid(),
         assetId: asset.id,
         start,
         offset: 0,
-        duration,
+        duration: full
+          ? Math.max(0.5, Math.min(asset.duration, t - start))
+          : duration,
         x: 50,
         y: 50,
-        scale: 0.35,
+        scale: full ? 1 : 0.35,
+        fit: full ? "cover" : undefined,
         rotation: 0,
         opacity: 1,
-        row: freeRow(s.overlays, start, duration, null),
+        row: freeRow(
+          s.overlays,
+          start,
+          full ? Math.max(0.5, Math.min(asset.duration, t - start)) : duration,
+          null
+        ),
       };
       return {
         ...withHistory(s),

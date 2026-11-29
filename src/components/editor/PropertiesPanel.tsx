@@ -10,6 +10,7 @@ import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
+import CutoutControl from "./CutoutControl";
 import { resolveOverlay } from "../../lib/animation";
 
 const FONTS = [
@@ -62,6 +63,8 @@ export default function PropertiesPanel() {
     s.overlayAssets.find((a) => a.id === overlayItem?.assetId)
   );
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
+  const toggleCutout = useEditorStore((s) => s.toggleCutout);
+  const moveOverlayOrder = useEditorStore((s) => s.moveOverlayOrder);
   const playhead = useEditorStore((s) => s.playhead);
 
   const label = "mb-1 flex justify-between text-neutral-500";
@@ -80,6 +83,76 @@ export default function PropertiesPanel() {
           <p className="truncate">{overlayAsset?.name}</p>
           <OverlayVideoControls overlayId={o.id} />
           <KeyframeControls overlayId={o.id} />
+        </div>
+        <CutoutControl
+          active={!!o.cutout}
+          onChange={(on) => updateOverlay(o.id, { cutout: on })}
+          note="Cuts the subject out of this layer on your device. Great for product shots, stickers and full-frame video layers."
+        />
+        <div>
+          <p className={label}>Frame</p>
+          <div className="grid grid-cols-4 gap-1">
+            {(["natural", "cover", "contain", "stretch"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => {
+                  beginEdit();
+                  updateOverlay(o.id, { fit: f });
+                }}
+                className={`rounded px-1 py-1 text-[11px] capitalize ${
+                  (o.fit ?? "natural") === f
+                    ? "bg-cyan-400 text-black"
+                    : "bg-neutral-800 hover:bg-neutral-700"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            <button
+              onClick={() => {
+                beginEdit();
+                updateOverlay(o.id, {
+                  fit: "cover",
+                  scale: 1,
+                  x: 50,
+                  y: 50,
+                  rotation: 0,
+                });
+              }}
+              className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700"
+            >
+              Fill frame
+            </button>
+            <button
+              onClick={() => {
+                beginEdit();
+                updateOverlay(o.id, { scale: 0.35, fit: "natural" });
+              }}
+              className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700"
+            >
+              Picture in picture
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+            A full-frame layer works like a second video track. Use the order
+            buttons below to decide what sits on top.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            onClick={() => moveOverlayOrder(o.id, -1)}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Bring forward
+          </button>
+          <button
+            onClick={() => moveOverlayOrder(o.id, 1)}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Send back
+          </button>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
@@ -524,6 +597,11 @@ export default function PropertiesPanel() {
             />
           </div>
         <SpeedControls segId={seg.id} />
+          <CutoutControl
+            active={!!seg.cutout}
+            onChange={() => toggleCutout(seg.id)}
+            note="Removes the background from this clip on your device and keeps the subject over whatever is underneath. Export re-runs the model for every frame, so it is slower."
+          />
           <details className="rounded border border-neutral-800 p-2">
             <summary className="cursor-pointer font-semibold">Audio fades</summary>
             <div className="mt-3 space-y-3">
