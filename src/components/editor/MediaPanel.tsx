@@ -10,6 +10,7 @@ import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
 import AddVideoLayerButton from "./AddVideoLayerButton";
+import StickerPanel from "./StickerPanel";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -104,6 +105,7 @@ export default function MediaPanel() {
       <AddImageButton />
       <AddVideoOverlayButton />
       <AddVideoLayerButton />
+      <StickerPanel />
       <CaptionsButton />
       <AutoTools />
       <BeatTools />

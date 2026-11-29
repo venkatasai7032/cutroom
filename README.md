@@ -32,6 +32,8 @@ Open `/editor` and import a video. That's it.
   keyframes — on clips and layers, identical in preview and export
 - Auto reframe: tracks the subject on your device and keyframes the pan so
   16:9 footage fits a 9:16 project without losing the person
+- Sticker & shape library: emoji stickers and vector shapes (circle, box,
+  triangle, star, arrow, speech bubble) in any colour, added as layers
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

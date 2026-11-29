@@ -30,6 +30,10 @@ const FEATURES = [
     body: "Real waveforms, fade in / out, per clip volume, voiceover and beat detection.",
   },
   {
+    title: "Stickers & shapes",
+    body: "Emoji stickers and vector shapes in any colour, dropped straight onto the timeline.",
+  },
+  {
     title: "Auto reframe",
     body: "Track the subject on-device and reframe 16:9 footage for Reels and Shorts automatically.",
   },
