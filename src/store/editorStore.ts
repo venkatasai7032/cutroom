@@ -422,8 +422,15 @@ export const useEditorStore = create<EditorState>((set) => ({
           const cut = seg.start + (s.playhead - acc) * sp;
           const cutLocal = s.playhead - acc;
           const [xfL, xfR] = splitXf(seg.xf, cutLocal);
-          const left = { ...seg, id: uid(), end: cut, xf: xfL };
-          const right = { ...seg, id: uid(), start: cut, transition: undefined, xf: xfR };
+          const left = { ...seg, id: uid(), end: cut, xf: xfL, fadeOut: 0 };
+          const right = {
+            ...seg,
+            id: uid(),
+            start: cut,
+            transition: undefined,
+            xf: xfR,
+            fadeIn: 0,
+          };
           return {
             ...withHistory(s),
             timeline: [
