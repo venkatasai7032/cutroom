@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { resolveOverlay, type Pose } from "../lib/animation";
 import { DEFAULT_XF, resolveXf, segStartOf, splitXf } from "../lib/xform";
+import { segDur } from "../lib/timeline";
+import { normalizeKeys, splitSpeedKeys, sourceTimeAt } from "../lib/speed";
 
 export type Clip = {
   id: string;
@@ -68,6 +70,8 @@ export type Segment = {
   fadeOut?: number;
   fx?: Fx;
   speed?: number;
+  /** Variable speed ramp; when present it wins over `speed`. */
+  speedKeys?: SpeedKey[];
   transition?: Transition;
   xf?: SegXf;
 };
@@ -154,6 +158,9 @@ export type Chroma = {
 
 export type Easing = "ease" | "linear";
 
+/** A point on a speed ramp: progress through the source clip and the speed. */
+export type SpeedKey = { p: number; v: number };
+
 export type Keyframe = {
   t: number;
   x: number;
@@ -199,8 +206,7 @@ type Snapshot = {
 const MIN_SEG = 0.2;
 const clampNum = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const uid = () => crypto.randomUUID();
-const total = (tl: Segment[]) =>
-  tl.reduce((a, s) => a + (s.end - s.start) / (s.speed ?? 1), 0);
+const total = (tl: Segment[]) => tl.reduce((a, s) => a + segDur(s), 0);
 
 function freeRow(
   items: OverlayItem[],
@@ -259,6 +265,7 @@ type EditorState = {
   setFx: (id: string, patch: Partial<Fx>) => void;
   setAllFx: (patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
+  setSpeedKeys: (id: string, keys: SpeedKey[] | undefined) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
   setXf: (
     id: string,
@@ -416,13 +423,26 @@ export const useEditorStore = create<EditorState>((set) => ({
       let acc = 0;
       for (let i = 0; i < s.timeline.length; i++) {
         const seg = s.timeline[i];
-        const sp = seg.speed ?? 1;
-        const dur = (seg.end - seg.start) / sp;
+        const dur = segDur(seg);
         if (s.playhead > acc + 0.05 && s.playhead < acc + dur - 0.05) {
-          const cut = seg.start + (s.playhead - acc) * sp;
           const cutLocal = s.playhead - acc;
+          const cut = sourceTimeAt(seg, cutLocal);
           const [xfL, xfR] = splitXf(seg.xf, cutLocal);
-          const left = { ...seg, id: uid(), end: cut, xf: xfL, fadeOut: 0 };
+          const keys = normalizeKeys(seg.speedKeys);
+          const [keysL, keysR] = keys
+            ? splitSpeedKeys(
+                keys,
+                (cut - seg.start) / Math.max(0.0001, seg.end - seg.start)
+              )
+            : [undefined, undefined];
+          const left = {
+            ...seg,
+            id: uid(),
+            end: cut,
+            xf: xfL,
+            fadeOut: 0,
+            speedKeys: keysL,
+          };
           const right = {
             ...seg,
             id: uid(),
@@ -430,6 +450,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             transition: undefined,
             xf: xfR,
             fadeIn: 0,
+            speedKeys: keysR,
           };
           return {
             ...withHistory(s),
@@ -536,9 +557,38 @@ export const useEditorStore = create<EditorState>((set) => ({
 
   setSpeed: (id, speed) =>
     set((s) => {
-      const timeline = s.timeline.map((x) =>
-        x.id === id ? { ...x, speed } : x
-      );
+      const timeline = s.timeline.map((x) => {
+        if (x.id !== id) return x;
+        const keys = normalizeKeys(x.speedKeys);
+        if (!keys) return { ...x, speed };
+        // Keep the shape of the ramp but change its overall tempo.
+        const from = x.speed ?? 1;
+        const ratio = speed / (from || 1);
+        return {
+          ...x,
+          speed,
+          speedKeys: keys.map((k) => ({
+            ...k,
+            v: Math.max(0.0625, Math.min(16, k.v * ratio)),
+          })),
+        };
+      });
+      return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
+    }),
+
+  setSpeedKeys: (id, keys) =>
+    set((s) => {
+      const clean = normalizeKeys(keys);
+      const timeline = s.timeline.map((x) => {
+        if (x.id !== id) return x;
+        if (!clean) return { ...x, speedKeys: undefined };
+        const uniform = clean.every((k) => Math.abs(k.v - clean[0].v) < 0.001);
+        return {
+          ...x,
+          speedKeys: uniform ? undefined : clean,
+          speed: uniform ? clean[0].v : x.speed,
+        };
+      });
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
     }),
 
@@ -580,7 +630,7 @@ export const useEditorStore = create<EditorState>((set) => ({
         if (x.id !== id) return x;
         const base: SegXf = { ...DEFAULT_XF, ...x.xf };
         const start = segStartOf(s.timeline, id);
-        const dur = (x.end - x.start) / (x.speed ?? 1);
+        const dur = segDur(x);
         const local = Math.min(Math.max(0, s.playhead - start), dur);
         const keys = [...(base.keys ?? [])];
         if (keys.some((k) => Math.abs(k.t - local) < 0.05)) return x;
@@ -613,7 +663,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       timeline: s.timeline.map((x) => {
         if (x.id !== id || !x.xf?.keys) return x;
         const start = segStartOf(s.timeline, id);
-        const dur = (x.end - x.start) / (x.speed ?? 1);
+        const dur = segDur(x);
         const local = Math.min(Math.max(0, s.playhead - start), dur);
         return { ...x, xf: resolveXf(x.xf, local) };
       }),

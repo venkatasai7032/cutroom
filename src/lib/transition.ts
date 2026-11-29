@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Segment, TransitionType } from "../store/editorStore";
-import { segDur } from "./timeline";
+import { segDur, sourceTimeAt } from "./timeline";
 
 export const TRANSITIONS: { id: TransitionType; label: string }[] = [
   { id: "fade", label: "Fade" },
@@ -19,7 +19,6 @@ export type TransitionState = {
   currentIs: "a" | "b";
 };
 
-const spd = (s: Segment) => s.speed ?? 1;
 
 export function transitionAt(tl: Segment[], t: number): TransitionState | null {
   let acc = 0;
@@ -39,12 +38,12 @@ export function transitionAt(tl: Segment[], t: number): TransitionState | null {
           a: {
             index: i,
             time: before
-              ? sa.start + (t - acc) * spd(sa)
+              ? sourceTimeAt(sa, t - acc)
               : Math.max(sa.start, sa.end - 0.04),
           },
           b: {
             index: i + 1,
-            time: before ? sb.start : sb.start + (t - boundary) * spd(sb),
+            time: before ? sb.start : sourceTimeAt(sb, t - boundary),
           },
           currentIs: before ? "a" : "b",
         };

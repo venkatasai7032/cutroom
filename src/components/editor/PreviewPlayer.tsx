@@ -6,7 +6,14 @@ import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
 import { vignetteCss } from "../../lib/grade";
-import { locate, totalDuration } from "../../lib/timeline";
+import {
+  locate,
+  outputLocalAtSource,
+  segDur,
+  sourceTimeAt,
+  speedAtSource,
+  totalDuration,
+} from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
 import TextLayer from "./TextLayer";
@@ -28,8 +35,7 @@ export default function PreviewPlayer() {
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
   const clip = seg ? clips.find((c) => c.id === seg.clipId) : null;
-  const sourceTime =
-    seg && loc ? seg.start + loc.offset * (seg.speed ?? 1) : 0;
+  const sourceTime = seg && loc ? sourceTimeAt(seg, loc.offset) : 0;
 
   const firstClip = clips.find((c) => c.id === timeline[0]?.clipId) ?? null;
   const ratio = resolveRatio(aspect, firstClip);
@@ -48,9 +54,11 @@ export default function PreviewPlayer() {
   const otherTime = other?.time ?? 0;
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
-  const mainLocal = seg ? Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1)) : 0;
+  const mainLocal = seg && loc ? Math.max(0, Math.min(segDur(seg), loc.offset)) : 0;
   const mainStyle = withXf(ts ? (mainIsA ? ts.a : ts.b) : {}, seg?.xf, mainLocal);
-  const otherLocal = otherSeg ? Math.max(0, (otherTime - otherSeg.start) / (otherSeg.speed ?? 1)) : 0;
+  const otherLocal = otherSeg
+    ? Math.max(0, outputLocalAtSource(otherSeg, otherTime))
+    : 0;
   const otherStyle = withXf(ts ? (mainIsA ? ts.b : ts.a) : {}, otherSeg?.xf, otherLocal);
 
   // Available space track cheyyadam (stage size kosam)
@@ -77,9 +85,12 @@ export default function PreviewPlayer() {
       const l = locate(st.timeline, st.playhead);
       const s = l ? st.timeline[l.index] : null;
       if (!l || !s) return;
-      const target = s.start + l.offset * (s.speed ?? 1);
+      const target = sourceTimeAt(s, l.offset);
       if (Math.abs(v.currentTime - target) > 0.15) v.currentTime = target;
-      v.playbackRate = s.speed ?? 1;
+      v.playbackRate = Math.max(
+        0.0625,
+        Math.min(16, speedAtSource(s, target))
+      );
       if (st.isPlaying) v.play().catch(() => {});
     };
     if (v.getAttribute("data-url") !== clip.url) {
@@ -117,14 +128,24 @@ export default function PreviewPlayer() {
       v.volume = 1;
       return;
     }
-    const dur = (seg.end - seg.start) / (seg.speed ?? 1);
-    const local = Math.max(0, playhead - (loc?.segStart ?? 0));
+    const dur = segDur(seg);
+    const local = Math.max(
+      0,
+      Math.min(dur, playhead - (loc?.segStart ?? 0))
+    );
     v.volume = Math.max(
       0,
       Math.min(1, seg.volume * fadeGain(local, dur, seg.fadeIn, seg.fadeOut))
     );
-    v.playbackRate = seg.speed ?? 1;
-  }, [seg, playhead, loc?.segStart]);
+    v.playbackRate = Math.max(
+      0.0625,
+      Math.min(16, speedAtSource(seg, sourceTime))
+    );
+    // Speed ramps make the media element drift; gently pull it back.
+    if (isPlaying && Math.abs(v.currentTime - sourceTime) > 0.35) {
+      v.currentTime = sourceTime;
+    }
+  }, [seg, playhead, sourceTime, isPlaying, loc?.segStart]);
 
   // Play / pause
   useEffect(() => {

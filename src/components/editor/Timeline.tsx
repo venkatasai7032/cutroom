@@ -14,7 +14,12 @@ import {
   type Segment,
   type TextOverlay,
 } from "../../store/editorStore";
-import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
+import {
+  fmtTime,
+  segDur,
+  speedAtSource,
+  totalDuration,
+} from "../../lib/timeline";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
 
@@ -304,7 +309,11 @@ export default function Timeline() {
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const st2 = useEditorStore.getState();
-      const speed = seg.speed ?? 1;
+      const edgeTime = edge === "start" ? seg.start : seg.end;
+      const speed = Math.max(
+        0.0625,
+        Math.min(16, speedAtSource(seg, edgeTime))
+      );
       let value = orig + dt * speed;
       const points = snapPoints(st2, seg.id);
       const vol = nearestSnap(value / speed, 0, points, snapTolerance);
@@ -602,10 +611,17 @@ export default function Timeline() {
                     />
                     <span className="relative block truncate px-3 py-1">
                       {clip?.name}
-                      {seg.speed && seg.speed !== 1 && (
-                        <span className="ml-1 rounded bg-black/60 px-1 text-[10px] text-cyan-300">
-                          {seg.speed.toFixed(2)}x
+                      {seg.speedKeys ? (
+                        <span className="ml-1 rounded bg-black/60 px-1 text-[10px] text-amber-300">
+                          ramp
                         </span>
+                      ) : (
+                        seg.speed &&
+                        seg.speed !== 1 && (
+                          <span className="ml-1 rounded bg-black/60 px-1 text-[10px] text-cyan-300">
+                            {seg.speed.toFixed(2)}x
+                          </span>
+                        )
                       )}
                     </span>
                     {seg.xf?.keys &&

@@ -8,7 +8,15 @@ import {
   type Segment,
   type TextOverlay,
 } from "../store/editorStore";
-import { locate, totalDuration } from "../lib/timeline";
+import {
+  locate,
+  outputLocalAtSource,
+  segDur,
+  sourceTimeAt,
+  speedAtSource,
+  totalDuration,
+} from "../lib/timeline";
+import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
 import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
@@ -152,17 +160,36 @@ async function renderAudio(
   let at = 0;
   for (const seg of timeline) {
     const dur = seg.end - seg.start;
-    const outDur = dur / (seg.speed ?? 1);
+    const outDur = segDur(seg);
     const buf = decoded.get(seg.clipId);
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
       const gain = off.createGain();
       ramp(gain, at, outDur, seg.volume, seg.fadeIn, seg.fadeOut);
-      src.playbackRate.value = seg.speed ?? 1;
-      src.connect(gain);
-      gain.connect(off.destination);
-      src.start(at, seg.start, dur);
+      const keys = normalizeKeys(seg.speedKeys);
+      if (keys && outDur > 0.01) {
+        // Variable speed audio: Web Audio interpolates the rate curve for us.
+        const steps = 64;
+        const curve = new Float32Array(steps);
+        for (let i = 0; i < steps; i++) {
+          const u = (i / (steps - 1)) * outDur;
+          curve[i] = Math.max(
+            0.0625,
+            Math.min(16, speedAtSource(seg, sourceTimeAt(seg, u)))
+          );
+        }
+        src.playbackRate.setValueCurveAtTime(curve, at, outDur);
+        src.connect(gain);
+        gain.connect(off.destination);
+        src.start(at, seg.start);
+        src.stop(at + outDur);
+      } else {
+        src.playbackRate.value = seg.speed ?? 1;
+        src.connect(gain);
+        gain.connect(off.destination);
+        src.start(at, seg.start, dur);
+      }
     }
     at += outDur;
   }
@@ -299,7 +326,7 @@ async function drawSegFrame(
   const s = Math.min(W / v.videoWidth, H / v.videoHeight);
   const dw = v.videoWidth * s;
   const dh = v.videoHeight * s;
-  const local = Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1));
+  const local = Math.max(0, outputLocalAtSource(seg, sourceTime));
   const xf = resolveXf(seg.xf, local);
 
   let source: CanvasImageSource = v;
@@ -408,7 +435,7 @@ async function renderFrame(
         W,
         H,
         seg,
-        seg.start + loc.offset * (seg.speed ?? 1),
+        sourceTimeAt(seg, loc.offset),
         videos
       );
     }

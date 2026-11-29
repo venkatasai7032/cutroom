@@ -1,6 +1,7 @@
 import { getAudioBuffer } from "../lib/peaks";
 import { dbToGain, peakOf } from "../lib/audio";
 import { useEditorStore, type Segment } from "../store/editorStore";
+import { segDur } from "../lib/timeline";
 
 export type SilenceOptions = {
   /** Level below which a window counts as silence, in dBFS. */
@@ -58,12 +59,12 @@ export async function removeSilences(
   for (const seg of st.timeline) {
     const speed = seg.speed ?? 1;
     const srcDur = seg.end - seg.start;
-    before += srcDur / speed;
+    before += segDur(seg);
 
     const buf = buffers.get(seg.clipId);
     if (!buf) {
       timeline.push(seg);
-      after += srcDur / speed;
+      after += segDur(seg);
       continue;
     }
 
@@ -142,6 +143,8 @@ export async function removeSilences(
         end: k.end,
         transition: isFirst ? seg.transition : undefined,
         xf: baseXf,
+        // The ramp was authored for the full clip; pieces fall back to `speed`.
+        speedKeys: undefined,
         fadeIn: isFirst ? seg.fadeIn : 0,
         fadeOut: isLast ? seg.fadeOut : 0,
       });

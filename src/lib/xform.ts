@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import type { SegXf, XfKey } from "../store/editorStore";
+import type { SegXf, SpeedKey, XfKey } from "../store/editorStore";
+import { segDur } from "./timeline";
 
 export type XfPose = {
   scale: number;
@@ -63,13 +64,19 @@ export function withXf(
 }
 
 export function segStartOf(
-  tl: { id: string; start: number; end: number; speed?: number }[],
+  tl: {
+    id: string;
+    start: number;
+    end: number;
+    speed?: number;
+    speedKeys?: SpeedKey[];
+  }[],
   id: string
 ): number {
   let acc = 0;
   for (const s of tl) {
     if (s.id === id) return acc;
-    acc += (s.end - s.start) / (s.speed ?? 1);
+    acc += segDur(s);
   }
   return 0;
 }

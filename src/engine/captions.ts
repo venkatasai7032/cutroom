@@ -1,5 +1,5 @@
 import { useEditorStore, type TextOverlay } from "../store/editorStore";
-import { totalDuration } from "../lib/timeline";
+import { segDur, totalDuration } from "../lib/timeline";
 
 export type CaptionOptions = {
   model: "fast" | "better";
@@ -47,15 +47,17 @@ async function timelineAudio16k(): Promise<Float32Array | null> {
   let at = 0;
   for (const seg of timeline) {
     const dur = seg.end - seg.start;
+    const outDur = segDur(seg);
     const buf = decoded.get(seg.clipId);
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
-      src.playbackRate.value = seg.speed ?? 1;
+      // Speed ramps are averaged here: captions only need the timing.
+      src.playbackRate.value = Math.max(0.0625, dur / Math.max(0.001, outDur));
       src.connect(off.destination);
       src.start(at, seg.start, dur);
     }
-    at += dur / (seg.speed ?? 1);
+    at += outDur;
   }
   const rendered = await off.startRendering();
   return rendered.getChannelData(0).slice();

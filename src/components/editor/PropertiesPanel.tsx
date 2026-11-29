@@ -9,6 +9,7 @@ import OverlayVideoControls from "./OverlayVideoControls";
 import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
+import SpeedControls from "./SpeedControls";
 import { resolveOverlay } from "../../lib/animation";
 
 const FONTS = [
@@ -41,7 +42,6 @@ export default function PropertiesPanel() {
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const setVolume = useEditorStore((s) => s.setVolume);
-  const setSpeed = useEditorStore((s) => s.setSpeed);
   const updateSegment = useEditorStore((s) => s.updateSegment);
   const updateText = useEditorStore((s) => s.updateText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
@@ -523,40 +523,7 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
-        <div>
-            <p className={label}>
-              <span>Speed</span>
-              <span>{(seg.speed ?? 1).toFixed(2)}x</span>
-            </p>
-            <div className="mb-2 grid grid-cols-5 gap-1">
-              {[0.5, 1, 1.5, 2, 3].map((v) => (
-                <button
-                  key={v}
-                  onClick={() => {
-                    beginEdit();
-                    setSpeed(seg.id, v);
-                  }}
-                  className={`rounded px-1 py-1 text-xs ${
-                    (seg.speed ?? 1) === v
-                      ? "bg-cyan-400 text-black"
-                      : "bg-neutral-800 hover:bg-neutral-700"
-                  }`}
-                >
-                  {v}x
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              min={0.25}
-              max={4}
-              step={0.05}
-              value={seg.speed ?? 1}
-              onPointerDown={beginEdit}
-              onChange={(e) => setSpeed(seg.id, Number(e.target.value))}
-              className="w-full accent-cyan-400"
-            />
-          </div>
+        <SpeedControls segId={seg.id} />
           <details className="rounded border border-neutral-800 p-2">
             <summary className="cursor-pointer font-semibold">Audio fades</summary>
             <div className="mt-3 space-y-3">

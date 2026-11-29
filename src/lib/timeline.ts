@@ -1,8 +1,19 @@
 import type { Segment } from "../store/editorStore";
+import {
+  averageSpeed,
+  durationOf,
+  normalizeKeys,
+  outputLocalAtSource,
+  sourceTimeAt as sourceTimeAtIn,
+  speedAtSource,
+  type TimeSeg,
+} from "./speed";
 
 export const speedOf = (s: Segment) => s.speed ?? 1;
 
-export const segDur = (s: Segment) => (s.end - s.start) / speedOf(s);
+/** Duration of a segment on the timeline, with speed ramps taken into account. */
+export const segDur = (s: TimeSeg) =>
+  durationOf(s.end - s.start, normalizeKeys(s.speedKeys), s.speed ?? 1);
 
 export const totalDuration = (tl: Segment[]) =>
   tl.reduce((a, s) => a + segDur(s), 0);
@@ -24,6 +35,12 @@ export function locate(tl: Segment[], t: number) {
     segStart: acc - segDur(last),
   };
 }
+
+/** Source time inside the clip for a local timeline offset of the segment. */
+export const sourceTimeAt = (s: TimeSeg, localOut: number) =>
+  sourceTimeAtIn(s, localOut);
+
+export { outputLocalAtSource, speedAtSource, averageSpeed };
 
 export function fmtTime(sec: number) {
   const safe = Math.max(0, sec);

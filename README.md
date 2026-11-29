@@ -20,6 +20,8 @@ Open `/editor` and import a video. That's it.
 - Apply one look to every clip with a single click
 - Keyframed scale / position / rotation / opacity on the main clip
 - 6 transitions, 0.25x – 4x speed, 9 motion presets (zoom, pan, shake, pulse…)
+- Speed ramps: draggable speed curve per clip (slow-mo, hold-then-go, punch)
+  with real time remapping in the preview and the export
 - Overlay blend modes (screen, multiply, overlay, soft-light, …),
   chroma key, keyframed transforms and 8 overlay rows
 

@@ -22,11 +22,9 @@ speed. This is the plan.
 
 ## Next (v0.3 — motion)
 
-- [ ] **Speed curves / speed ramps.** Variable speed per segment with a small
-      curve editor (slow-mo on the beat, fast-forward the boring part).
-      Requires time remapping in `lib/timeline` (source ⇄ output time via a LUT),
-      a per-frame `playbackRate` in the preview and a `setValueCurveAtTime`
-      envelope in the export audio graph.
+- [x] **Speed curves / speed ramps.** Draggable curve editor, source ⇄ output
+      time mapping through a cached LUT, per-frame `playbackRate` in the preview
+      and a `setValueCurveAtTime` envelope in the export audio graph.
 - [ ] **Freeze frame** — hold any frame for N seconds, exported as real frames.
 - [ ] **Motion keyframe curve types** — ease in / ease out / custom bezier.
 - [ ] **Adjustment layer** — one look that affects every clip below it.
