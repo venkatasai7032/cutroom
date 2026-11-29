@@ -10,6 +10,7 @@ export default function CaptionsButton() {
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState<"fast" | "better">("fast");
   const [language, setLanguage] = useState("auto");
+  const [karaoke, setKaraoke] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
@@ -21,7 +22,7 @@ export default function CaptionsButton() {
 
   function openDialog() {
     if (!PLAN_LIMITS[plan].autoCaptions) {
-      openUpgrade("AI auto captions is a Premium feature.");
+      openUpgrade("AI auto captions (with karaoke word timing) is a Premium feature.");
       return;
     }
     setError("");
@@ -40,6 +41,7 @@ export default function CaptionsButton() {
       const items = await generateCaptions({
         model,
         language,
+        karaoke,
         onStatus: (m, p) => {
           setStatus(m);
           setProgress(p ?? null);
@@ -117,6 +119,22 @@ export default function CaptionsButton() {
                     </option>
                   </select>
                 </div>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={karaoke}
+                    disabled={busy}
+                    onChange={(e) => setKaraoke(e.target.checked)}
+                    className="mt-0.5 accent-cyan-400"
+                  />
+                  <span>
+                    Karaoke captions (word by word highlight)
+                    <span className="block text-xs text-neutral-500">
+                      Uses word level timestamps from Whisper. Turn off for
+                      plain sentence captions.
+                    </span>
+                  </span>
+                </label>
                 <p className="text-xs text-neutral-500">
                   The AI model downloads once on first use (internet required) and is
                   cached afterwards. Your audio is processed on your device and is

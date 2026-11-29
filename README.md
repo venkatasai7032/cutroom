@@ -1,36 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cutroom
 
-## Getting Started
+A full video editor that runs in the browser. No upload, no account, no
+watermark — every frame is decoded, rendered and encoded on your own machine.
 
-First, run the development server:
+Open `/editor` and import a video. That's it.
+
+## What it can do
+
+**Timeline**
+- Multi-layer timeline: video, text, overlays (image / video) and audio tracks
+- Trim, split, ripple delete, copy / paste / duplicate
+- Frame snapping to clip edges, text, audio and the playhead
+- Ctrl / Cmd + wheel zoom, fit-to-window, auto-follow playhead
+- 50 step undo / redo, keyboard shortcuts for everything
+
+**Video & looks**
+- 20 one tap cinematic looks, plus brightness, contrast, saturation, blur,
+  temperature, tint, highlights, shadows, vignette and sharpen
+- Apply one look to every clip with a single click
+- Keyframed scale / position / rotation / opacity on the main clip
+- 6 transitions, 0.25x – 4x speed, 9 motion presets (zoom, pan, shake, pulse…)
+- Overlay blend modes (screen, multiply, overlay, soft-light, …),
+  chroma key, keyframed transforms and 8 overlay rows
+
+**Text & captions**
+- Pixel accurate text renderer shared by the preview and the exporter
+- Outlines, background plates, alignment, letter spacing, line height, shadow,
+  UPPERCASE, 10 style presets, in / out animations (fade, slide, pop, typewriter)
+- AI auto captions with Whisper — word level timestamps and karaoke highlighting
+- Apply one style to every caption at once
+
+**Audio**
+- Real decoded waveforms on the timeline
+- Fade in / fade out on music clips and video clips
+- Per clip volume, voiceover recording
+- Auto cut silence: removes dead air while keeping looks and transitions
+
+**Export**
+- MP4 (H.264) or WebM (VP9)
+- 480p → 4K, 24 / 30 / 60 fps, four quality levels with a size estimate
+- Audio mixed with fades in an OfflineAudioContext
+- Free tier exports 1080p, no watermark
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `Space` | Play / pause |
+| `S` | Split at playhead |
+| `T` | Add text |
+| `Delete` / `Backspace` | Delete selection |
+| `Ctrl/Cmd + Z` / `Shift + Z` | Undo / redo |
+| `Ctrl/Cmd + C` / `V` / `D` | Copy / paste / duplicate |
+| `←` / `→` | Nudge playhead 0.1s (hold `Shift` for 1s) |
+| `Home` / `End` | Jump to start / end |
+| `Ctrl/Cmd + wheel` | Zoom timeline |
+
+## Getting started
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>. Chrome or Edge is recommended: export uses
+WebCodecs, and the AI captions use WebGPU when it is available.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> `npm install` needs `--ignore-scripts` in some sandboxes because the ONNX
+> runtime postinstall tries to reach NuGet. The browser build does not need it.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## How it works
 
-## Learn More
+```
+src/
+  app/                 Next.js pages (landing + /editor)
+  components/editor/   UI: timeline, preview, panels, dialogs
+  engine/
+    exporter.ts        Offscreen render + WebCodecs encode (mediabunny)
+    textRender.ts      Canvas text / karaoke renderer (preview + export)
+    captions.ts        Whisper pipeline, word timings -> caption overlays
+    silence.ts         Audio analysis -> silence removal
+    persist.ts         IndexedDB auto-save (project + media blobs)
+  lib/                 Pure helpers: timeline, grade, fx, animation, peaks…
+  store/               Zustand stores (editor, plan, project)
+```
 
-To learn more about Next.js, take a look at the following resources:
+The preview and the exporter intentionally share the same maths
+(`lib/timeline`, `lib/xform`, `lib/grade`, `engine/textRender`) so what you see
+is what you get.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Roadmap
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [ROADMAP.md](./ROADMAP.md) for what is next: speed curves, multi-track
+video, background removal, beat sync, auto reframe and templates.

@@ -64,6 +64,8 @@ export type Segment = {
   start: number;
   end: number;
   volume: number;
+  fadeIn?: number;
+  fadeOut?: number;
   fx?: Fx;
   speed?: number;
   transition?: Transition;
@@ -71,6 +73,12 @@ export type Segment = {
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
+
+export type TextAlign = "left" | "center" | "right";
+export type KaraokeStyle = "color" | "box" | "underline" | "pop";
+
+/** Word level timing from Whisper, local to the text overlay start. */
+export type CaptionWord = { text: string; start: number; end: number };
 
 export type TextOverlay = {
   id: string;
@@ -86,6 +94,27 @@ export type TextOverlay = {
   animIn?: TextAnim;
   animOut?: TextAnim;
   animDur?: number;
+  /** Outline drawn behind the glyphs. */
+  strokeColor?: string;
+  /** Outline width as a percentage of the font size (0 - 20). */
+  strokeWidth?: number;
+  /** Solid plate behind each line of text. */
+  bgColor?: string;
+  /** Plate opacity 0 - 100. */
+  bgOpacity?: number;
+  align?: TextAlign;
+  /** Line height multiplier (0.8 - 2). */
+  lineHeight?: number;
+  /** Letter spacing as a percentage of the font size. */
+  letterSpacing?: number;
+  /** Drop shadow strength 0 - 100. */
+  shadow?: number;
+  uppercase?: boolean;
+  /** Word by word highlight (karaoke captions). */
+  karaoke?: boolean;
+  karaokeColor?: string;
+  karaokeStyle?: KaraokeStyle;
+  words?: CaptionWord[];
 };
 
 export type AudioClip = {
@@ -102,6 +131,8 @@ export type AudioItem = {
   offset: number;
   duration: number;
   volume: number;
+  fadeIn?: number;
+  fadeOut?: number;
 };
 
 export type OverlayAsset = {
@@ -147,8 +178,16 @@ export type OverlayItem = {
   row: number;
   volume?: number;
   chroma?: Chroma;
+  /** CSS / canvas blend mode, e.g. screen, multiply, overlay. */
+  blend?: string;
   keys?: Keyframe[];
 };
+
+export type ClipboardData =
+  | { kind: "text"; item: TextOverlay }
+  | { kind: "audio"; item: AudioItem }
+  | { kind: "overlay"; item: OverlayItem }
+  | { kind: "segment"; item: Segment };
 
 type Snapshot = {
   timeline: Segment[];
@@ -158,6 +197,7 @@ type Snapshot = {
 };
 
 const MIN_SEG = 0.2;
+const clampNum = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const uid = () => crypto.randomUUID();
 const total = (tl: Segment[]) =>
   tl.reduce((a, s) => a + (s.end - s.start) / (s.speed ?? 1), 0);
@@ -193,6 +233,7 @@ type EditorState = {
   selectedTextId: string | null;
   selectedAudioId: string | null;
   selectedOverlayId: string | null;
+  clipboard: ClipboardData | null;
   playhead: number;
   isPlaying: boolean;
   isRecording: boolean;
@@ -214,7 +255,9 @@ type EditorState = {
   beginEdit: () => void;
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
+  updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
+  setAllFx: (patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
   setXf: (
@@ -230,6 +273,7 @@ type EditorState = {
   addText: () => void;
   addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
+  updateAllText: (patch: Partial<Omit<TextOverlay, "id">>) => void;
   addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
   updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
   addOverlay: (asset: OverlayAsset) => void;
@@ -242,6 +286,10 @@ type EditorState = {
   setAllTextAnim: (
     patch: Partial<Pick<TextOverlay, "animIn" | "animOut" | "animDur">>
   ) => void;
+  copySelected: () => void;
+  pasteClipboard: () => void;
+  duplicateSelected: () => void;
+  replaceTimeline: (timeline: Segment[]) => void;
   undo: () => void;
   redo: () => void;
 };
@@ -295,6 +343,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   overlayAssets: [],
   overlays: [],
   ...noSel,
+  clipboard: null,
   playhead: 0,
   isPlaying: false,
   isRecording: false,
@@ -449,6 +498,33 @@ export const useEditorStore = create<EditorState>((set) => ({
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
+    })),
+
+  updateSegment: (id, patch) =>
+    set((s) => {
+      const timeline = s.timeline.map((x) => {
+        if (x.id !== id) return x;
+        const n: Segment = { ...x, ...patch };
+        n.volume = Math.max(0, Math.min(1, n.volume));
+        if (n.speed !== undefined) {
+          n.speed = Math.max(0.1, Math.min(8, n.speed));
+        }
+        const dur = (n.end - n.start) / (n.speed ?? 1);
+        const maxFade = Math.max(0, dur / 2);
+        n.fadeIn = Math.max(0, Math.min(maxFade, n.fadeIn ?? 0));
+        n.fadeOut = Math.max(0, Math.min(maxFade, n.fadeOut ?? 0));
+        return n;
+      });
+      return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
+    }),
+
+  setAllFx: (patch) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) => ({
+        ...x,
+        fx: { ...DEFAULT_FX, ...x.fx, ...patch },
+      })),
     })),
 
   setSpeed: (id, speed) =>
@@ -620,6 +696,24 @@ export const useEditorStore = create<EditorState>((set) => ({
         const next = { ...x, ...patch };
         next.start = Math.max(0, next.start);
         next.duration = Math.max(MIN_SEG, next.duration);
+        next.size = clampNum(next.size, 1, 40);
+        next.x = clampNum(next.x, 0, 100);
+        next.y = clampNum(next.y, 0, 100);
+        if (next.strokeWidth !== undefined) {
+          next.strokeWidth = clampNum(next.strokeWidth, 0, 20);
+        }
+        if (next.bgOpacity !== undefined) {
+          next.bgOpacity = clampNum(next.bgOpacity, 0, 100);
+        }
+        if (next.lineHeight !== undefined) {
+          next.lineHeight = clampNum(next.lineHeight, 0.8, 2);
+        }
+        if (next.letterSpacing !== undefined) {
+          next.letterSpacing = clampNum(next.letterSpacing, 0, 30);
+        }
+        if (next.shadow !== undefined) {
+          next.shadow = clampNum(next.shadow, 0, 100);
+        }
         return next;
       }),
     })),
@@ -660,6 +754,9 @@ export const useEditorStore = create<EditorState>((set) => ({
           ? Math.max(MIN_SEG, clip.duration - next.offset)
           : next.duration;
         next.duration = Math.min(Math.max(MIN_SEG, next.duration), maxDur);
+        const half = Math.max(0, next.duration / 2);
+        next.fadeIn = clampNum(next.fadeIn ?? 0, 0, half);
+        next.fadeOut = clampNum(next.fadeOut ?? 0, 0, half);
         return next;
       }),
     })),
@@ -776,6 +873,174 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((s) => ({
       ...withHistory(s),
       texts: s.texts.map((t) => ({ ...t, ...patch })),
+    })),
+
+  updateAllText: (patch) =>
+    set((s) => ({
+      ...withHistory(s),
+      texts: s.texts.map((t) => ({ ...t, ...patch })),
+    })),
+
+  copySelected: () =>
+    set((s) => {
+      const text = s.texts.find((x) => x.id === s.selectedTextId);
+      if (text) return { clipboard: { kind: "text", item: text } };
+      const audio = s.audio.find((x) => x.id === s.selectedAudioId);
+      if (audio) return { clipboard: { kind: "audio", item: audio } };
+      const overlay = s.overlays.find((x) => x.id === s.selectedOverlayId);
+      if (overlay) return { clipboard: { kind: "overlay", item: overlay } };
+      const seg = s.timeline.find((x) => x.id === s.selectedSegmentId);
+      if (seg) return { clipboard: { kind: "segment", item: seg } };
+      return {};
+    }),
+
+  pasteClipboard: () =>
+    set((s) => {
+      const cb = s.clipboard;
+      if (!cb) return {};
+      const totalNow = total(s.timeline);
+      if (cb.kind === "text") {
+        const start = Math.max(0, Math.min(s.playhead, Math.max(0, totalNow - 0.2)));
+        const duration = Math.max(
+          MIN_SEG,
+          Math.min(cb.item.duration, Math.max(MIN_SEG, totalNow - start))
+        );
+        const item: TextOverlay = { ...cb.item, id: uid(), start, duration };
+        return {
+          ...withHistory(s),
+          texts: [...s.texts, item],
+          ...noSel,
+          selectedTextId: item.id,
+        };
+      }
+      if (cb.kind === "audio") {
+        const clip = s.audioClips.find((c) => c.id === cb.item.audioId);
+        if (!clip) return {};
+        const start = Math.max(0, s.playhead);
+        const maxDur = Math.max(MIN_SEG, clip.duration - cb.item.offset);
+        const item: AudioItem = {
+          ...cb.item,
+          id: uid(),
+          start,
+          duration: Math.min(cb.item.duration, maxDur),
+        };
+        return {
+          ...withHistory(s),
+          audio: [...s.audio, item],
+          ...noSel,
+          selectedAudioId: item.id,
+        };
+      }
+      if (cb.kind === "overlay") {
+        const asset = s.overlayAssets.find((a) => a.id === cb.item.assetId);
+        if (!asset) return {};
+        const start = Math.max(0, s.playhead);
+        const duration = Math.max(MIN_SEG, cb.item.duration);
+        const item: OverlayItem = {
+          ...cb.item,
+          id: uid(),
+          start,
+          duration,
+          row: freeRow(s.overlays, start, duration, null),
+        };
+        return {
+          ...withHistory(s),
+          overlays: [...s.overlays, item],
+          ...noSel,
+          selectedOverlayId: item.id,
+        };
+      }
+      const src = cb.item;
+      const copy: Segment = { ...src, id: uid() };
+      const idx = s.timeline.findIndex((x) => x.id === s.selectedSegmentId);
+      const at = idx >= 0 ? idx + 1 : s.timeline.length;
+      const timeline = [
+        ...s.timeline.slice(0, at),
+        copy,
+        ...s.timeline.slice(at),
+      ];
+      return {
+        ...withHistory(s),
+        timeline,
+        ...noSel,
+        selectedSegmentId: copy.id,
+      };
+    }),
+
+  duplicateSelected: () =>
+    set((s) => {
+      const totalNow = total(s.timeline);
+      const text = s.texts.find((x) => x.id === s.selectedTextId);
+      if (text) {
+        const start = Math.min(
+          text.start + text.duration,
+          Math.max(0, totalNow - Math.min(text.duration, totalNow))
+        );
+        const item: TextOverlay = { ...text, id: uid(), start };
+        return {
+          ...withHistory(s),
+          texts: [...s.texts, item],
+          ...noSel,
+          selectedTextId: item.id,
+        };
+      }
+      const audio = s.audio.find((x) => x.id === s.selectedAudioId);
+      if (audio) {
+        const clip = s.audioClips.find((c) => c.id === audio.audioId);
+        const item: AudioItem = {
+          ...audio,
+          id: uid(),
+          start: audio.start + audio.duration,
+          duration: clip
+            ? Math.min(audio.duration, Math.max(MIN_SEG, clip.duration - audio.offset))
+            : audio.duration,
+        };
+        return {
+          ...withHistory(s),
+          audio: [...s.audio, item],
+          ...noSel,
+          selectedAudioId: item.id,
+        };
+      }
+      const overlay = s.overlays.find((x) => x.id === s.selectedOverlayId);
+      if (overlay) {
+        const start = overlay.start + overlay.duration;
+        const item: OverlayItem = {
+          ...overlay,
+          id: uid(),
+          start,
+          row: freeRow(s.overlays, start, overlay.duration, null),
+        };
+        return {
+          ...withHistory(s),
+          overlays: [...s.overlays, item],
+          ...noSel,
+          selectedOverlayId: item.id,
+        };
+      }
+      const seg = s.timeline.find((x) => x.id === s.selectedSegmentId);
+      if (!seg) return {};
+      const idx = s.timeline.findIndex((x) => x.id === seg.id);
+      const copy: Segment = { ...seg, id: uid() };
+      const timeline = [
+        ...s.timeline.slice(0, idx + 1),
+        copy,
+        ...s.timeline.slice(idx + 1),
+      ];
+      return {
+        ...withHistory(s),
+        timeline,
+        ...noSel,
+        selectedSegmentId: copy.id,
+      };
+    }),
+
+  replaceTimeline: (timeline) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline,
+      ...noSel,
+      playhead: Math.min(s.playhead, total(timeline)),
     })),
 
   addOverlay: (asset) =>

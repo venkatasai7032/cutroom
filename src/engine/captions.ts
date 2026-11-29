@@ -4,6 +4,8 @@ import { totalDuration } from "../lib/timeline";
 export type CaptionOptions = {
   model: "fast" | "better";
   language: string;
+  /** Ask Whisper for word level timestamps and build karaoke captions. */
+  karaoke?: boolean;
   onStatus: (message: string, progress?: number) => void;
 };
 
@@ -57,6 +59,78 @@ async function timelineAudio16k(): Promise<Float32Array | null> {
   }
   const rendered = await off.startRendering();
   return rendered.getChannelData(0).slice();
+}
+
+type Word = { text: string; start: number; end: number };
+
+function chunkWords(chunks: Chunk[], total: number): Word[] {
+  const words: Word[] = [];
+  chunks.forEach((c, i) => {
+    const text = c.text.trim();
+    if (!text) return;
+    const start = Math.max(0, c.timestamp[0] ?? 0);
+    if (start >= total) return;
+    const next = chunks[i + 1]?.timestamp[0];
+    const end = Math.min(
+      total,
+      Math.max(
+        c.timestamp[1] ?? next ?? start + 0.4,
+        start + 0.16
+      )
+    );
+    for (const w of text.split(/\s+/)) {
+      if (w) words.push({ text: w, start, end });
+    }
+  });
+  return words;
+}
+
+function karaokeItems(
+  chunks: Chunk[],
+  total: number,
+  language: string
+): Omit<TextOverlay, "id">[] {
+  const font =
+    language === "telugu" || language === "hindi"
+      ? "'Nirmala UI', sans-serif"
+      : "Arial, sans-serif";
+  const words = chunkWords(chunks, total);
+  const PER_LINE = 4;
+  const items: Omit<TextOverlay, "id">[] = [];
+
+  for (let i = 0; i < words.length; i += PER_LINE) {
+    const group = words.slice(i, i + PER_LINE);
+    const start = group[0].start;
+    const end = Math.max(
+      group[group.length - 1].end,
+      start + 0.25
+    );
+    const duration = Math.min(total, end + 0.12) - start;
+    if (duration <= 0) continue;
+    items.push({
+      text: group.map((w) => w.text).join(" "),
+      start,
+      duration,
+      x: 50,
+      y: 84,
+      size: 6.5,
+      color: "#ffffff",
+      bold: true,
+      font,
+      strokeColor: "#000000",
+      strokeWidth: 6,
+      shadow: 55,
+      karaoke: true,
+      karaokeStyle: "color",
+      karaokeColor: "#ffd400",
+      words: group.map((w) => ({
+        text: w.text,
+        start: Math.max(0, w.start - start),
+        end: Math.max(0.05, Math.min(duration, w.end - start)),
+      })),
+    });
+  }
+  return items;
 }
 
 function toCaptionItems(
@@ -138,12 +212,16 @@ export async function generateCaptions(
         audio,
         model: opts.model,
         language: opts.language,
+        wordTimestamps: opts.karaoke ?? true,
       },
       [audio.buffer]
     );
   });
 
-  const items = toCaptionItems(chunks, total, opts.language);
+  const items =
+    opts.karaoke === false
+      ? toCaptionItems(chunks, total, opts.language)
+      : karaokeItems(chunks, total, opts.language);
   if (items.length === 0) {
     throw new Error("No speech detected. Try a video with clear spoken audio.");
   }

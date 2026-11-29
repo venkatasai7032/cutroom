@@ -211,6 +211,7 @@ export default function OverlayLayer() {
               width: w,
               height: h,
               opacity: r.opacity,
+              mixBlendMode: (o.blend ?? "normal") as React.CSSProperties["mixBlendMode"],
               visibility: visible ? "visible" : "hidden",
               pointerEvents: visible ? "auto" : "none",
               transform: `translate(-50%, -50%) rotate(${r.rotation}deg)`,

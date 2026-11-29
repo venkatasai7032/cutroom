@@ -8,14 +8,27 @@ import ClipTransformControls from "./ClipTransformControls";
 import OverlayVideoControls from "./OverlayVideoControls";
 import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
+import TextStyleControls from "./TextStyleControls";
 import { resolveOverlay } from "../../lib/animation";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
+  { label: "Arial Black", value: "'Arial Black', Arial, sans-serif" },
   { label: "Georgia", value: "Georgia, serif" },
   { label: "Impact", value: "Impact, sans-serif" },
+  { label: "Verdana", value: "Verdana, sans-serif" },
+  { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
   { label: "Courier New", value: "'Courier New', monospace" },
-  { label: "Nirmala UI (Telugu)", value: "'Nirmala UI', sans-serif" },
+  { label: "Poppins / system", value: "Poppins, 'Segoe UI', sans-serif" },
+  { label: "Montserrat / system", value: "Montserrat, 'Segoe UI', sans-serif" },
+  {
+    label: "Telugu (Noto / Nirmala)",
+    value: "'Noto Sans Telugu', 'Nirmala UI', sans-serif",
+  },
+  {
+    label: "Hindi (Noto / Nirmala)",
+    value: "'Noto Sans Devanagari', 'Nirmala UI', sans-serif",
+  },
 ];
 
 export default function PropertiesPanel() {
@@ -29,6 +42,7 @@ export default function PropertiesPanel() {
   const clips = useEditorStore((s) => s.clips);
   const setVolume = useEditorStore((s) => s.setVolume);
   const setSpeed = useEditorStore((s) => s.setSpeed);
+  const updateSegment = useEditorStore((s) => s.updateSegment);
   const updateText = useEditorStore((s) => s.updateText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
@@ -66,6 +80,61 @@ export default function PropertiesPanel() {
           <p className="truncate">{overlayAsset?.name}</p>
           <OverlayVideoControls overlayId={o.id} />
           <KeyframeControls overlayId={o.id} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>X</span>
+              <span>{Math.round(r.x)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={r.x}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateOverlay(o.id, { x: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Y</span>
+              <span>{Math.round(r.y)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={r.y}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateOverlay(o.id, { y: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+        </div>
+        <div>
+          <p className={label}>Blend mode</p>
+          <select
+            value={o.blend ?? "normal"}
+            onChange={(e) => {
+              beginEdit();
+              updateOverlay(o.id, { blend: e.target.value });
+            }}
+            className={field}
+          >
+            {["normal", "screen", "multiply", "overlay", "soft-light", "hard-light", "lighten", "darken", "color-dodge", "difference", "exclusion", "hue", "saturation", "color", "luminosity"].map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <p className={label}>
@@ -205,6 +274,44 @@ export default function PropertiesPanel() {
             className="w-full accent-cyan-400"
           />
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>Fade in</span>
+              <span>{(a.fadeIn ?? 0).toFixed(1)}s</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.1, Math.min(5, a.duration))}
+              step={0.1}
+              value={a.fadeIn ?? 0}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateAudio(a.id, { fadeIn: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Fade out</span>
+              <span>{(a.fadeOut ?? 0).toFixed(1)}s</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.1, Math.min(5, a.duration))}
+              step={0.1}
+              value={a.fadeOut ?? 0}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateAudio(a.id, { fadeOut: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+        </div>
         <button
           onClick={deleteSelected}
           className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
@@ -291,6 +398,40 @@ export default function PropertiesPanel() {
             <span>Bold</span>
           </label>
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>X</span>
+              <span>{Math.round(t.x)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={t.x}
+              onPointerDown={beginEdit}
+              onChange={(e) => updateText(t.id, { x: Number(e.target.value) })}
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Y</span>
+              <span>{Math.round(t.y)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={t.y}
+              onPointerDown={beginEdit}
+              onChange={(e) => updateText(t.id, { y: Number(e.target.value) })}
+              className="w-full accent-cyan-400"
+            />
+          </div>
+        </div>
         <div>
           <p className={label}>
             <span>Start</span>
@@ -325,6 +466,7 @@ export default function PropertiesPanel() {
             className="w-full accent-cyan-400"
           />
         </div>
+        <TextStyleControls textId={t.id} />
         <button
           onClick={deleteSelected}
           className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
@@ -415,6 +557,47 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
+          <details className="rounded border border-neutral-800 p-2">
+            <summary className="cursor-pointer font-semibold">Audio fades</summary>
+            <div className="mt-3 space-y-3">
+              <div>
+                <p className={label}>
+                  <span>Fade in</span>
+                  <span>{(seg.fadeIn ?? 0).toFixed(1)}s</span>
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0.1, Math.min(5, segDur(seg) / 2))}
+                  step={0.1}
+                  value={seg.fadeIn ?? 0}
+                  onPointerDown={beginEdit}
+                  onChange={(e) =>
+                    updateSegment(seg.id, { fadeIn: Number(e.target.value) })
+                  }
+                  className="w-full accent-cyan-400"
+                />
+              </div>
+              <div>
+                <p className={label}>
+                  <span>Fade out</span>
+                  <span>{(seg.fadeOut ?? 0).toFixed(1)}s</span>
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0.1, Math.min(5, segDur(seg) / 2))}
+                  step={0.1}
+                  value={seg.fadeOut ?? 0}
+                  onPointerDown={beginEdit}
+                  onChange={(e) =>
+                    updateSegment(seg.id, { fadeOut: Number(e.target.value) })
+                  }
+                  className="w-full accent-cyan-400"
+                />
+              </div>
+            </div>
+          </details>
           <ClipTransformControls segId={seg.id} />
           <TransitionControls segId={seg.id} />
           <FxControls segId={seg.id} />

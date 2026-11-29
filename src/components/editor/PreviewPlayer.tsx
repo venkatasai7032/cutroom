@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import { useEditorStore, type TextOverlay } from "../../store/editorStore";
+import { useEffect, useRef, useState } from "react";
+import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
@@ -14,10 +9,9 @@ import { vignetteCss } from "../../lib/grade";
 import { locate, totalDuration } from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
+import TextLayer from "./TextLayer";
 import { withXf } from "../../lib/xform";
-import { textAnimState, textTransform, typedParts } from "../../lib/animation";
-
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+import { fadeGain } from "../../lib/audio";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -27,8 +21,6 @@ export default function PreviewPlayer() {
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
-  const texts = useEditorStore((s) => s.texts);
-  const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const aspect = useProjectStore((s) => s.aspect);
@@ -114,16 +106,25 @@ export default function PreviewPlayer() {
     } else {
       apply();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otherClip?.url, otherTime]);
 
-  // Segment volume + speed
+  // Segment volume (+ fade in / out) and speed
   useEffect(() => {
     const v = videoRef.current;
-    if (v) {
-      v.volume = seg?.volume ?? 1;
-      v.playbackRate = seg?.speed ?? 1;
+    if (!v) return;
+    if (!seg) {
+      v.volume = 1;
+      return;
     }
-  }, [seg?.id, seg?.volume, seg?.speed]);
+    const dur = (seg.end - seg.start) / (seg.speed ?? 1);
+    const local = Math.max(0, playhead - (loc?.segStart ?? 0));
+    v.volume = Math.max(
+      0,
+      Math.min(1, seg.volume * fadeGain(local, dur, seg.fadeIn, seg.fadeOut))
+    );
+    v.playbackRate = seg.speed ?? 1;
+  }, [seg, playhead, loc?.segStart]);
 
   // Play / pause
   useEffect(() => {
@@ -162,36 +163,6 @@ export default function PreviewPlayer() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [isPlaying]);
-
-  function startDrag(e: ReactPointerEvent, t: TextOverlay) {
-    e.preventDefault();
-    e.stopPropagation();
-    const st = useEditorStore.getState();
-    st.selectText(t.id);
-    st.beginEdit();
-    const sx = e.clientX;
-    const sy = e.clientY;
-    const ox = t.x;
-    const oy = t.y;
-    const w = stageW || 1;
-    const h = stageH || 1;
-    const move = (ev: PointerEvent) => {
-      useEditorStore.getState().updateText(t.id, {
-        x: clamp(ox + ((ev.clientX - sx) / w) * 100, 0, 100),
-        y: clamp(oy + ((ev.clientY - sy) / h) * 100, 0, 100),
-      });
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  }
-
-  const visible = texts.filter(
-    (t) => playhead >= t.start && playhead < t.start + t.duration
-  );
 
   return (
     <div
@@ -234,33 +205,7 @@ export default function PreviewPlayer() {
             <OverlayLayer />
           </div>
         )}
-        {clip &&
-          visible.map((t) => (
-            <div
-              key={t.id}
-              onPointerDown={(e) => startDrag(e, t)}
-              className={`absolute z-20 cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
-                t.id === selectedTextId
-                  ? "outline outline-dashed outline-cyan-400"
-                  : ""
-              }`}
-              style={{
-                left: `${t.x}%`,
-                top: `${t.y}%`,
-                transform: textTransform(t, playhead, stageH),
-                opacity: textAnimState(t, playhead).opacity,
-                width: "max-content",
-                maxWidth: "95%",
-                fontSize: (stageH * t.size) / 100,
-                color: t.color,
-                fontWeight: t.bold ? 700 : 400,
-                fontFamily: t.font,
-                textShadow: "0 1px 4px rgba(0,0,0,0.8)",
-              }}
-            >
-              {typedParts(t, playhead)[0]}<span style={{ visibility: "hidden" }}>{typedParts(t, playhead)[1]}</span>
-            </div>
-          ))}
+        {clip && <TextLayer width={stageW} height={stageH} />}
       </div>
     </div>
   );

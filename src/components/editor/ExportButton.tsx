@@ -1,15 +1,33 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { exportProject } from "../../engine/exporter";
 import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
 import { PLAN_LIMITS } from "../../lib/plans";
+import { totalDuration } from "../../lib/timeline";
+
+const RESOLUTIONS = [
+  { value: 480, label: "480p · draft" },
+  { value: 720, label: "720p · crisp" },
+  { value: 1080, label: "1080p HD · free" },
+  { value: 1440, label: "2K · Pro" },
+  { value: 2160, label: "4K · Pro" },
+];
+
+const QUALITIES = [
+  { id: "small", label: "Small file", bpp: 0.05 },
+  { id: "balanced", label: "Balanced", bpp: 0.09 },
+  { id: "high", label: "High", bpp: 0.14 },
+  { id: "max", label: "Max", bpp: 0.2 },
+] as const;
 
 export default function ExportButton() {
   const [open, setOpen] = useState(false);
-  const [shortSide, setShortSide] = useState(720);
+  const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
+  const [format, setFormat] = useState<"mp4" | "webm">("mp4");
+  const [quality, setQuality] = useState<(typeof QUALITIES)[number]["id"]>("high");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState("");
@@ -18,19 +36,32 @@ export default function ExportButton() {
   const cancelRef = useRef(false);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
+  const timeline = useEditorStore((s) => s.timeline);
+  const hasTimeline = timeline.length > 0;
+
+  const duration = totalDuration(timeline);
+  const q = QUALITIES.find((x) => x.id === quality) ?? QUALITIES[2];
+  const bitrate = Math.round(shortSide * shortSide * fps * q.bpp);
+  const sizeMb = useMemo(
+    () => (bitrate * Math.max(1, duration)) / 8 / 1_000_000,
+    [bitrate, duration]
+  );
 
   function pickResolution(v: number) {
     if (v > PLAN_LIMITS[plan].maxExportShortSide) {
-      openUpgrade("Exporting in 1080p HD is a Premium feature.");
+      openUpgrade(
+        `Exporting in ${v >= 2160 ? "4K" : "2K"} is a Premium feature. 1080p is free.`
+      );
       return;
     }
     setShortSide(v);
   }
-  const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
+
+  const fileName = `cutroom-${shortSide}p.${format}`;
 
   async function start() {
     if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {
-      openUpgrade("Exporting in 1080p HD is a Premium feature.");
+      openUpgrade("That resolution is a Premium feature.");
       return;
     }
     if (resultUrl) URL.revokeObjectURL(resultUrl);
@@ -45,6 +76,8 @@ export default function ExportButton() {
       const blob = await exportProject({
         shortSide,
         fps,
+        format,
+        bitrate,
         onProgress: (done, total, p) => {
           setProgress(total > 0 ? done / total : 0);
           setPhase(p);
@@ -58,7 +91,7 @@ export default function ExportButton() {
         setPhase("Done!");
         const a = document.createElement("a");
         a.href = url;
-        a.download = "cutroom-export.mp4";
+        a.download = fileName;
         a.click();
       } else {
         setPhase("Cancelled");
@@ -72,6 +105,7 @@ export default function ExportButton() {
 
   const field =
     "w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-sm";
+  const label = "mb-1 text-neutral-500";
 
   return (
     <>
@@ -84,7 +118,7 @@ export default function ExportButton() {
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-sm space-y-4 rounded-lg border border-neutral-700 bg-neutral-950 p-5 text-sm text-neutral-100">
+          <div className="max-h-[92dvh] w-full max-w-sm space-y-4 overflow-y-auto rounded-lg border border-neutral-700 bg-neutral-950 p-5 text-sm text-neutral-100">
             <h2 className="text-base font-semibold">Export video</h2>
 
             {!hasTimeline ? (
@@ -94,30 +128,72 @@ export default function ExportButton() {
             ) : (
               <>
                 <div>
-                  <p className="mb-1 text-neutral-500">Resolution</p>
+                  <p className={label}>Resolution</p>
                   <select
                     disabled={busy}
                     value={shortSide}
                     onChange={(e) => pickResolution(Number(e.target.value))}
                     className={field}
                   >
-                    <option value={480}>480p</option>
-                    <option value={720}>720p (Free)</option>
-                    <option value={1080}>1080p HD (Premium)</option>
+                    {RESOLUTIONS.map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className={label}>Frame rate</p>
+                    <select
+                      disabled={busy}
+                      value={fps}
+                      onChange={(e) => setFps(Number(e.target.value))}
+                      className={field}
+                    >
+                      <option value={24}>24 fps</option>
+                      <option value={30}>30 fps</option>
+                      <option value={60}>60 fps</option>
+                    </select>
+                  </div>
+                  <div>
+                    <p className={label}>Format</p>
+                    <select
+                      disabled={busy}
+                      value={format}
+                      onChange={(e) =>
+                        setFormat(e.target.value as "mp4" | "webm")
+                      }
+                      className={field}
+                    >
+                      <option value="mp4">MP4 · H.264</option>
+                      <option value="webm">WebM · VP9</option>
+                    </select>
+                  </div>
+                </div>
                 <div>
-                  <p className="mb-1 text-neutral-500">Frame rate</p>
-                  <select
-                    disabled={busy}
-                    value={fps}
-                    onChange={(e) => setFps(Number(e.target.value))}
-                    className={field}
-                  >
-                    <option value={24}>24 fps</option>
-                    <option value={30}>30 fps</option>
-                    <option value={60}>60 fps</option>
-                  </select>
+                  <p className={label}>Quality</p>
+                  <div className="grid grid-cols-4 gap-1">
+                    {QUALITIES.map((x) => (
+                      <button
+                        key={x.id}
+                        disabled={busy}
+                        onClick={() => setQuality(x.id)}
+                        className={`rounded px-1 py-1.5 text-xs ${
+                          quality === x.id
+                            ? "bg-cyan-400 font-semibold text-black"
+                            : "bg-neutral-800 hover:bg-neutral-700"
+                        }`}
+                      >
+                        {x.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    ~{(bitrate / 1_000_000).toFixed(1)} Mbps · about{" "}
+                    {sizeMb < 1 ? "<1" : Math.round(sizeMb)} MB for{" "}
+                    {duration.toFixed(0)}s. No watermark, no signup.
+                  </p>
                 </div>
 
                 {(busy || progress > 0) && (
@@ -136,14 +212,15 @@ export default function ExportButton() {
 
                 {busy && (
                   <p className="text-xs text-neutral-500">
-                    Keep this tab open until the export finishes.
+                    Keep this tab open until the export finishes. Rendering
+                    happens on your device.
                   </p>
                 )}
                 {error && <p className="text-red-400">Error: {error}</p>}
                 {resultUrl && (
                   <a
                     href={resultUrl}
-                    download="cutroom-export.mp4"
+                    download={fileName}
                     className="block text-cyan-400 underline"
                   >
                     Download again

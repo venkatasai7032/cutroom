@@ -70,7 +70,8 @@ export default function UpgradeModal() {
         )}
 
         <p className="text-xs text-neutral-500">
-          Free plan: full editor, 720p export, no watermark, no signup needed.
+          Free plan: the full editor, 1080p export, no watermark, no signup
+          needed. Everything you edit stays on your device.
         </p>
         <button
           onClick={close}

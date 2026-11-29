@@ -22,6 +22,10 @@ import { useProjectStore } from "../store/projectStore";
 export type ExportOptions = {
   shortSide: number;
   fps: number;
+  /** Container / file type. */
+  format?: "mp4" | "webm";
+  /** Target video bitrate in bits per second. */
+  bitrate?: number;
   onProgress: (done: number, total: number, phase: string) => void;
   isCancelled: () => boolean;
 };
@@ -125,21 +129,42 @@ async function renderAudio(
     Math.ceil(total * sampleRate),
     sampleRate
   );
+  // Gain envelope with fade in / fade out support.
+  const ramp = (
+    gain: GainNode,
+    at: number,
+    dur: number,
+    volume: number,
+    fadeIn = 0,
+    fadeOut = 0
+  ) => {
+    const fi = Math.min(fadeIn, dur / 2);
+    const fo = Math.min(fadeOut, dur / 2);
+    gain.gain.setValueAtTime(fi > 0.001 ? 0 : volume, at);
+    if (fi > 0.001) gain.gain.linearRampToValueAtTime(volume, at + fi);
+    if (fo > 0.001) {
+      const from = Math.max(at, at + dur - fo);
+      gain.gain.setValueAtTime(volume, from);
+      gain.gain.linearRampToValueAtTime(0, at + dur);
+    }
+  };
+
   let at = 0;
   for (const seg of timeline) {
     const dur = seg.end - seg.start;
+    const outDur = dur / (seg.speed ?? 1);
     const buf = decoded.get(seg.clipId);
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
       const gain = off.createGain();
-      gain.gain.value = seg.volume;
+      ramp(gain, at, outDur, seg.volume, seg.fadeIn, seg.fadeOut);
       src.playbackRate.value = seg.speed ?? 1;
       src.connect(gain);
       gain.connect(off.destination);
       src.start(at, seg.start, dur);
     }
-    at += dur / (seg.speed ?? 1);
+    at += outDur;
   }
   for (const item of audio) {
     const buf = music.get(item.audioId);
@@ -148,7 +173,7 @@ async function renderAudio(
     const src = off.createBufferSource();
     src.buffer = buf;
     const gain = off.createGain();
-    gain.gain.value = item.volume;
+    ramp(gain, item.start, dur, item.volume, item.fadeIn, item.fadeOut);
     src.connect(gain);
     gain.connect(off.destination);
     src.start(item.start, item.offset, dur);
@@ -218,6 +243,9 @@ async function drawOverlayLayers(
     const h = w * ar;
     ctx.save();
     ctx.globalAlpha = r.opacity;
+    if (o.blend && o.blend !== "normal") {
+      ctx.globalCompositeOperation = o.blend as GlobalCompositeOperation;
+    }
     ctx.translate((r.x / 100) * W, (r.y / 100) * H);
     ctx.rotate((r.rotation * Math.PI) / 180);
     ctx.drawImage(source, -w / 2, -h / 2, w, h);
@@ -470,20 +498,52 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       overlayAssets
     );
 
+    const webm = opts.format === "webm";
+    opts.onProgress(0, 1, "Checking encoders");
+    let videoCodec: "avc" | "vp9" | "vp8" = webm ? "vp9" : "avc";
+    let codecOk = await mb.canEncodeVideo(videoCodec, {
+      width: W,
+      height: H,
+      frameRate: opts.fps,
+    });
+    if (!codecOk) {
+      const fallback = webm ? "vp8" : "vp9";
+      codecOk = await mb.canEncodeVideo(fallback, {
+        width: W,
+        height: H,
+        frameRate: opts.fps,
+      });
+      if (codecOk) videoCodec = fallback;
+    }
+    if (!codecOk) {
+      throw new Error(
+        "This browser cannot encode that video format. Try MP4 on Chrome or Edge."
+      );
+    }
+
     const output = new mb.Output({
-      format: new mb.Mp4OutputFormat(),
+      format: webm
+        ? new mb.WebMOutputFormat()
+        : new mb.Mp4OutputFormat(),
       target: new mb.BufferTarget(),
     });
     const videoSource = new mb.CanvasSource(canvas, {
-      codec: "avc",
-      bitrate: mb.QUALITY_HIGH,
+      codec: videoCodec,
+      ...(opts.bitrate && opts.bitrate > 100_000
+        ? { bitrate: opts.bitrate }
+        : { quality: mb.QUALITY_HIGH }),
     });
     output.addVideoTrack(videoSource);
 
     let audioSource: AudioBufferSource | null = null;
     if (audioBuffer) {
-      const codec = (await mb.canEncodeAudio("aac")) ? "aac" : "opus";
-      audioSource = new mb.AudioBufferSource({ codec, bitrate: 128e3 });
+      const wantAudio = webm ? "opus" : "aac";
+      const canAudio = await mb.canEncodeAudio(wantAudio);
+      const audioCodec = canAudio ? wantAudio : webm ? "vorbis" : "opus";
+      audioSource = new mb.AudioBufferSource({
+        codec: audioCodec,
+        quality: mb.QUALITY_HIGH,
+      });
       output.addAudioTrack(audioSource);
     }
 
@@ -510,7 +570,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
 
     const buffer = output.target.buffer;
     if (!buffer) throw new Error("Could not create the export file");
-    return new Blob([buffer], { type: "video/mp4" });
+    return new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" });
   } finally {
     videos.forEach(release);
     rt.videos.forEach(release);

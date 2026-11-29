@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { fadeGain } from "../../lib/audio";
 
 export default function AudioPlayback() {
   const els = useRef(new Map<string, HTMLAudioElement>());
@@ -30,7 +31,19 @@ export default function AudioPlayback() {
           st.playhead >= item.start && st.playhead < item.start + item.duration;
         if (within) {
           const want = item.offset + (st.playhead - item.start);
-          a.volume = Math.max(0, Math.min(1, item.volume));
+          a.volume = Math.max(
+            0,
+            Math.min(
+              1,
+              item.volume *
+                fadeGain(
+                  st.playhead - item.start,
+                  item.duration,
+                  item.fadeIn,
+                  item.fadeOut
+                )
+            )
+          );
           if (a.paused) {
             a.currentTime = want;
             a.play().catch(() => {});

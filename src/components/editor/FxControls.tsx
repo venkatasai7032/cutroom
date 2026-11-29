@@ -61,7 +61,96 @@ const PRESETS: { label: string; fx: Fx }[] = [
     label: "Soft glow",
     fx: look(1.08, 0.9, 1.1, { highlights: 10, vignette: 10 }),
   },
+  {
+    label: "Teal & orange",
+    fx: look(1.02, 1.12, 1.25, {
+      temperature: 18,
+      tint: -8,
+      highlights: -12,
+      shadows: 18,
+      vignette: 18,
+      sharpen: 20,
+    }),
+  },
+  {
+    label: "Vintage film",
+    fx: look(1.06, 0.92, 0.82, {
+      temperature: 28,
+      tint: 6,
+      highlights: -18,
+      shadows: 34,
+      vignette: 30,
+    }),
+  },
+  {
+    label: "Cyberpunk",
+    fx: look(0.95, 1.22, 1.5, {
+      temperature: -38,
+      tint: 22,
+      highlights: 10,
+      shadows: -18,
+      vignette: 40,
+      sharpen: 30,
+    }),
+  },
+  {
+    label: "Dreamy",
+    fx: look(1.12, 0.9, 1.05, {
+      highlights: 18,
+      shadows: 24,
+      vignette: 8,
+      blur: 0.5,
+    }),
+  },
+  {
+    label: "Noir",
+    fx: look(0.92, 1.45, 0, { vignette: 55, sharpen: 25 }),
+  },
+  {
+    label: "Vlog bright",
+    fx: look(1.12, 1.05, 1.15, {
+      highlights: -20,
+      shadows: 30,
+      sharpen: 18,
+    }),
+  },
+  {
+    label: "Instagram",
+    fx: look(1.04, 1.08, 1.3, {
+      temperature: 12,
+      tint: -6,
+      shadows: 18,
+      highlights: -8,
+      vignette: 12,
+      sharpen: 22,
+    }),
+  },
+  {
+    label: "Night owl",
+    fx: look(1.16, 1.18, 1.05, {
+      temperature: -30,
+      shadows: 38,
+      highlights: -22,
+      vignette: 32,
+      sharpen: 26,
+    }),
+  },
 ];
+
+const SWATCH_BG =
+  "linear-gradient(135deg,#f97316 0%,#facc15 28%,#34d399 55%,#38bdf8 78%,#a855f7 100%)";
+
+function swatchFilter(fx: Fx): string {
+  const t = (fx.temperature ?? 0) / 100;
+  const ti = (fx.tint ?? 0) / 100;
+  const hue = -t * 28 + ti * 18;
+  const sepia = Math.max(0, t) * 0.5 + Math.max(0, ti) * 0.2;
+  return `brightness(${fx.brightness}) contrast(${fx.contrast}) saturate(${
+    fx.saturation
+  }) hue-rotate(${hue.toFixed(1)}deg) sepia(${sepia.toFixed(2)}) blur(${
+    (fx.blur ?? 0) * 0.15
+  }px)`;
+}
 
 type NumKey =
   | "brightness"
@@ -108,6 +197,7 @@ export default function FxControls({ segId }: { segId: string }) {
     (s) => s.timeline.find((x) => x.id === segId)?.fx
   );
   const setFx = useEditorStore((s) => s.setFx);
+  const setAllFx = useEditorStore((s) => s.setAllFx);
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const fx: Fx = { ...DEFAULT_FX, ...stored };
   const get = (k: NumKey) => fx[k] ?? DEFAULT_FX[k] ?? 0;
@@ -141,7 +231,7 @@ export default function FxControls({ segId }: { segId: string }) {
   return (
     <div className="space-y-3 border-t border-neutral-800 pt-3">
       <p className="font-semibold">Look</p>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
         {PRESETS.map((p) => (
           <button
             key={p.label}
@@ -149,21 +239,42 @@ export default function FxControls({ segId }: { segId: string }) {
               beginEdit();
               setFx(segId, p.fx);
             }}
-            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+            className="group overflow-hidden rounded border border-neutral-800 text-left hover:border-cyan-400"
           >
-            {p.label}
+            <span
+              className="block h-8 w-full"
+              style={{
+                background: SWATCH_BG,
+                filter: swatchFilter(p.fx),
+              }}
+            />
+            <span className="block truncate px-1.5 py-1 text-[10px] text-neutral-300 group-hover:text-cyan-300">
+              {p.label}
+            </span>
           </button>
         ))}
       </div>
-      <button
-        onClick={() => {
-          beginEdit();
-          setFx(segId, PRESETS[0].fx);
-        }}
-        className="w-full rounded border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:border-cyan-400"
-      >
-        Reset look
-      </button>
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          onClick={() => {
+            beginEdit();
+            setFx(segId, PRESETS[0].fx);
+          }}
+          className="rounded border border-neutral-700 px-2 py-1.5 text-xs text-neutral-300 hover:border-cyan-400"
+        >
+          Reset look
+        </button>
+        <button
+          onClick={() => {
+            beginEdit();
+            setAllFx({ ...fx });
+          }}
+          className="rounded border border-neutral-700 px-2 py-1.5 text-xs text-neutral-300 hover:border-cyan-400"
+          title="Apply this exact look to every clip on the timeline"
+        >
+          Apply to all
+        </button>
+      </div>
       {section("Basic", BASIC)}
       {section("Colour", COLOUR)}
       {section("Effects", EFFECTS)}

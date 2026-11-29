@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -15,12 +16,66 @@ import {
 } from "../../store/editorStore";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
+import Waveform from "./Waveform";
 
 const ROW_H = 36;
 
+type TrackState = ReturnType<typeof useEditorStore.getState>;
+
+/** Every edge (and the playhead) that a drag can snap to. */
+function snapPoints(st: TrackState, excludeId?: string): number[] {
+  const pts = new Set<number>([0, st.playhead]);
+  let acc = 0;
+  for (const s of st.timeline) {
+    if (s.id !== excludeId) {
+      pts.add(acc);
+      pts.add(acc + segDur(s));
+    }
+    acc += segDur(s);
+  }
+  for (const t of st.texts) {
+    if (t.id === excludeId) continue;
+    pts.add(t.start);
+    pts.add(t.start + t.duration);
+  }
+  for (const a of st.audio) {
+    if (a.id === excludeId) continue;
+    pts.add(a.start);
+    pts.add(a.start + a.duration);
+  }
+  for (const o of st.overlays) {
+    if (o.id === excludeId) continue;
+    pts.add(o.start);
+    pts.add(o.start + o.duration);
+  }
+  return [...pts];
+}
+
+function nearestSnap(
+  start: number,
+  duration: number,
+  points: number[],
+  tolerance: number
+): { value: number; at: number } | null {
+  let best: { value: number; at: number; delta: number } | null = null;
+  for (const p of points) {
+    const ds = Math.abs(p - start);
+    if (ds <= tolerance && (!best || ds < best.delta)) {
+      best = { value: p, at: p, delta: ds };
+    }
+    const de = Math.abs(p - (start + duration));
+    if (de <= tolerance && (!best || de < best.delta)) {
+      best = { value: p - duration, at: p, delta: de };
+    }
+  }
+  return best ? { value: best.value, at: best.at } : null;
+}
+
 export default function Timeline() {
   const [pps, setPps] = useState(60);
+  const [snapAt, setSnapAt] = useState<number | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const recStartRef = useRef(0);
 
   const timeline = useEditorStore((s) => s.timeline);
@@ -39,6 +94,7 @@ export default function Timeline() {
   const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
+  const clipboard = useEditorStore((s) => s.clipboard);
   const togglePlay = useEditorStore((s) => s.togglePlay);
   const splitAtPlayhead = useEditorStore((s) => s.splitAtPlayhead);
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
@@ -46,19 +102,27 @@ export default function Timeline() {
   const addText = useEditorStore((s) => s.addText);
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
+  const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
+  const copySelected = useEditorStore((s) => s.copySelected);
+  const pasteClipboard = useEditorStore((s) => s.pasteClipboard);
 
   const total = totalDuration(timeline);
   const span = Math.max(
     total,
     ...audio.map((a) => a.start + a.duration),
-    ...overlays.map((o) => o.start + o.duration)
+    ...overlays.map((o) => o.start + o.duration),
+    ...texts.map((t) => t.start + t.duration)
   );
   const overlayRows =
     overlays.length > 0 ? Math.max(...overlays.map((o) => o.row)) + 1 : 0;
-  const step = pps >= 50 ? 1 : 5;
-  const ticks = Array.from(
-    { length: Math.floor(span / step) + 2 },
-    (_, i) => i * step
+  const step = pps >= 90 ? 1 : pps >= 40 ? 2 : pps >= 18 ? 5 : 10;
+  const ticks = useMemo(
+    () =>
+      Array.from(
+        { length: Math.floor(span / step) + 2 },
+        (_, i) => i * step
+      ),
+    [span, step]
   );
 
   useEffect(() => {
@@ -68,30 +132,109 @@ export default function Timeline() {
       if (tag === "TEXTAREA" || tag === "SELECT") return;
       if (tag === "INPUT" && el?.type !== "range") return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && (e.key === "z" || e.key === "Z")) {
+      const key = e.key.toLowerCase();
+      if (mod && key === "z") {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
-      } else if (mod && (e.key === "y" || e.key === "Y")) {
+        return;
+      }
+      if (mod && key === "y") {
         e.preventDefault();
         redo();
-      } else if (mod) {
         return;
-      } else if (e.code === "Space") {
+      }
+      if (mod && key === "c") {
+        e.preventDefault();
+        copySelected();
+        return;
+      }
+      if (mod && key === "v") {
+        e.preventDefault();
+        pasteClipboard();
+        return;
+      }
+      if (mod && key === "d") {
+        e.preventDefault();
+        duplicateSelected();
+        return;
+      }
+      if (mod) return;
+      if (e.code === "Space") {
         e.preventDefault();
         (document.activeElement as HTMLElement | null)?.blur();
         togglePlay();
-      } else if (e.key === "s" || e.key === "S") {
+      } else if (key === "s") {
         splitAtPlayhead();
-      } else if (e.key === "t" || e.key === "T") {
+      } else if (key === "t") {
         addText();
-      } else if (e.key === "Delete" || e.key === "Backspace") {
+      } else if (key === "Delete" || key === "Backspace") {
         deleteSelected();
+      } else if (key === "ArrowLeft" || key === "ArrowRight") {
+        e.preventDefault();
+        const st = useEditorStore.getState();
+        const d = (e.shiftKey ? 1 : 0.1) * (key === "ArrowLeft" ? -1 : 1);
+        st.setPlaying(false);
+        st.setPlayhead(
+          Math.max(0, Math.min(totalDuration(st.timeline), st.playhead + d))
+        );
+      } else if (key === "Home") {
+        e.preventDefault();
+        useEditorStore.getState().setPlayhead(0);
+      } else if (key === "End") {
+        e.preventDefault();
+        useEditorStore
+          .getState()
+          .setPlayhead(totalDuration(useEditorStore.getState().timeline));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, splitAtPlayhead, deleteSelected, addText, undo, redo]);
+  }, [
+    togglePlay,
+    splitAtPlayhead,
+    deleteSelected,
+    addText,
+    undo,
+    redo,
+    copySelected,
+    pasteClipboard,
+    duplicateSelected,
+  ]);
+
+  // Ctrl / Cmd + wheel zooms the timeline, like Premiere and CapCut.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const dir = e.deltaY > 0 ? -1 : 1;
+      setPps((p) => Math.max(5, Math.min(400, p * (dir > 0 ? 1.15 : 1 / 1.15))));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // Follow the playhead while playing.
+  useEffect(() => {
+    if (!isPlaying) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const x = playhead * pps;
+    if (x < el.scrollLeft + 30 || x > el.scrollLeft + el.clientWidth - 90) {
+      el.scrollLeft = Math.max(0, x - el.clientWidth * 0.3);
+    }
+  }, [playhead, pps, isPlaying]);
+
+  function fitToWindow() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const wide = Math.max(1, span, total);
+    const next = (el.clientWidth - 60) / Math.max(1, wide);
+    setPps(Math.max(5, Math.min(400, next)));
+    el.scrollLeft = 0;
+  }
 
   async function toggleRecord() {
     const st = useEditorStore.getState();
@@ -99,7 +242,9 @@ export default function Timeline() {
       try {
         await startVoiceover();
       } catch {
-        alert("Microphone access was denied. Please allow the microphone in your browser.");
+        alert(
+          "Microphone access was denied. Please allow the microphone in your browser."
+        );
         return;
       }
       if (totalDuration(useEditorStore.getState().timeline) > 0) {
@@ -127,14 +272,21 @@ export default function Timeline() {
     }
   }
 
-  function drag(move: (ev: PointerEvent) => void) {
+  function drag(
+    move: (ev: PointerEvent) => void,
+    stop?: () => void
+  ) {
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      setSnapAt(null);
+      stop?.();
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   }
+
+  const snapTolerance = 9 / pps;
 
   function startTrim(
     e: ReactPointerEvent,
@@ -151,9 +303,18 @@ export default function Timeline() {
     const orig = edge === "start" ? seg.start : seg.end;
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
-      useEditorStore
-        .getState()
-        .trimSegment(seg.id, edge, orig + dt * (seg.speed ?? 1));
+      const st2 = useEditorStore.getState();
+      const speed = seg.speed ?? 1;
+      let value = orig + dt * speed;
+      const points = snapPoints(st2, seg.id);
+      const vol = nearestSnap(value / speed, 0, points, snapTolerance);
+      if (vol) {
+        value = vol.at * speed;
+        setSnapAt(vol.at);
+      } else {
+        setSnapAt(null);
+      }
+      st2.trimSegment(seg.id, edge, value);
     });
   }
 
@@ -174,13 +335,14 @@ export default function Timeline() {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateText;
       if (mode === "move") {
-        update(t.id, {
-          start: Math.max(0, Math.min(t.start + dt, limit - t.duration)),
-        });
+        const raw = Math.max(0, Math.min(t.start + dt, limit - t.duration));
+        const points = snapPoints(useEditorStore.getState(), t.id);
+        const sn = nearestSnap(raw, t.duration, points, snapTolerance);
+        setSnapAt(sn ? sn.at : null);
+        update(t.id, { start: Math.max(0, (sn ? sn.value : raw)) });
       } else {
-        update(t.id, {
-          duration: Math.max(0.2, Math.min(t.duration + dt, limit - t.start)),
-        });
+        const raw = Math.max(0.2, Math.min(t.duration + dt, limit - t.start));
+        update(t.id, { duration: raw });
       }
     });
   }
@@ -200,8 +362,15 @@ export default function Timeline() {
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateAudio;
-      if (mode === "move") update(item.id, { start: item.start + dt });
-      else update(item.id, { duration: item.duration + dt });
+      if (mode === "move") {
+        const raw = Math.max(0, item.start + dt);
+        const points = snapPoints(useEditorStore.getState(), item.id);
+        const sn = nearestSnap(raw, item.duration, points, snapTolerance);
+        setSnapAt(sn ? sn.at : null);
+        update(item.id, { start: Math.max(0, sn ? sn.value : raw) });
+      } else {
+        update(item.id, { duration: item.duration + dt });
+      }
     });
   }
 
@@ -220,8 +389,15 @@ export default function Timeline() {
     drag((ev) => {
       const dt = (ev.clientX - startX) / pps;
       const update = useEditorStore.getState().updateOverlay;
-      if (mode === "move") update(item.id, { start: item.start + dt });
-      else update(item.id, { duration: item.duration + dt });
+      if (mode === "move") {
+        const raw = Math.max(0, item.start + dt);
+        const points = snapPoints(useEditorStore.getState(), item.id);
+        const sn = nearestSnap(raw, item.duration, points, snapTolerance);
+        setSnapAt(sn ? sn.at : null);
+        update(item.id, { start: Math.max(0, sn ? sn.value : raw) });
+      } else {
+        update(item.id, { duration: item.duration + dt });
+      }
     });
   }
 
@@ -241,32 +417,53 @@ export default function Timeline() {
   }
 
   const btn =
-    "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-1 hover:bg-neutral-700 disabled:opacity-40";
+    "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-2.5 py-1 hover:bg-neutral-700 disabled:opacity-40";
   const recBtn =
-    "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-1 text-white hover:bg-red-500";
+    "shrink-0 whitespace-nowrap rounded bg-red-600 px-2.5 py-1 text-white hover:bg-red-500";
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 overflow-x-auto border-b border-neutral-800 px-3 py-2 text-sm">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-800 px-2 py-2 text-sm">
         <button onClick={togglePlay} className={btn}>
           {isPlaying ? "Pause" : "Play"}
         </button>
-        <button onClick={splitAtPlayhead} className={btn}>
-          Split (S)
+        <button onClick={splitAtPlayhead} className={btn} title="Split at playhead (S)">
+          Split
         </button>
-        <button onClick={addText} disabled={total === 0} className={btn}>
-          + Text (T)
+        <button onClick={addText} disabled={total === 0} className={btn} title="Add text (T)">
+          + Text
         </button>
         <button onClick={toggleRecord} className={isRecording ? recBtn : btn}>
           {isRecording ? "Stop rec" : "Voice"}
         </button>
         <button
-          onClick={deleteSelected}
+          onClick={duplicateSelected}
           disabled={
             !selectedId &&
             !selectedTextId &&
             !selectedAudioId &&
             !selectedOverlayId
+          }
+          className={btn}
+          title="Duplicate (Ctrl+D)"
+        >
+          Duplicate
+        </button>
+        <button onClick={copySelected} className={btn} title="Copy (Ctrl+C)">
+          Copy
+        </button>
+        <button
+          onClick={pasteClipboard}
+          disabled={!clipboard}
+          className={btn}
+          title="Paste at playhead (Ctrl+V)"
+        >
+          Paste
+        </button>
+        <button
+          onClick={deleteSelected}
+          disabled={
+            !selectedId && !selectedTextId && !selectedAudioId && !selectedOverlayId
           }
           className={btn}
         >
@@ -282,16 +479,19 @@ export default function Timeline() {
           {fmtTime(playhead)} / {fmtTime(total)}
         </span>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <button onClick={() => setPps((p) => Math.max(20, p - 20))} className={btn}>
-            -
+          <button onClick={() => setPps((p) => Math.max(5, p / 1.3))} className={btn}>
+            −
           </button>
-          <button onClick={() => setPps((p) => Math.min(200, p + 20))} className={btn}>
+          <button onClick={fitToWindow} className={btn} title="Fit whole timeline">
+            Fit
+          </button>
+          <button onClick={() => setPps((p) => Math.min(400, p * 1.3))} className={btn}>
             +
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-x-auto overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 overflow-x-auto overflow-y-auto">
         {timeline.length === 0 ? (
           <p className="p-4 text-sm text-neutral-500">
             Import a video to start editing
@@ -349,8 +549,18 @@ export default function Timeline() {
                         top: o.row * ROW_H,
                       }}
                     >
-                      <span className="block truncate pr-2">I {name}</span>
-                      {o.keys?.map((k, i) => (<span key={i} className="pointer-events-none absolute top-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300" style={{ left: k.t * pps }}>{"\u25C6"}</span>))}
+                      <span className="relative block truncate pr-2">
+                        I {name}
+                      </span>
+                      {o.keys?.map((k, i) => (
+                        <span
+                          key={i}
+                          className="pointer-events-none absolute top-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300"
+                          style={{ left: k.t * pps }}
+                        >
+                          {"\u25C6"}
+                        </span>
+                      ))}
                       <div
                         onPointerDown={(e) => startOverlayDrag(e, o, "resize")}
                         className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-fuchsia-300/60 md:w-2"
@@ -365,6 +575,7 @@ export default function Timeline() {
               {timeline.map((seg) => {
                 const clip = clips.find((c) => c.id === seg.clipId);
                 const selected = seg.id === selectedId;
+                const w = segDur(seg) * pps;
                 return (
                   <div
                     key={seg.id}
@@ -374,20 +585,49 @@ export default function Timeline() {
                         ? "border-cyan-400 bg-cyan-900/60"
                         : "border-neutral-700 bg-neutral-800"
                     }`}
-                    style={{ width: segDur(seg) * pps }}
+                    style={{ width: w }}
                   >
+                    {clip && (
+                      <Waveform
+                        url={clip.url}
+                        width={w}
+                        height={64}
+                        color="#22d3ee"
+                      />
+                    )}
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "start")}
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 left-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
+                      className="absolute top-0 left-0 z-20 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
-                    <span className="block truncate px-3 py-1">{clip?.name}</span>
-                    {seg.xf?.keys && seg.xf.keys.length <= 24 && seg.xf.keys.map((k, i) => (<span key={i} className="pointer-events-none absolute bottom-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300" style={{ left: k.t * pps }}>{"\u25C6"}</span>))}
-                    {seg.transition && (<span className="absolute bottom-1 left-3 rounded bg-black/60 px-1 text-[10px] text-cyan-300">{seg.transition.type}</span>)}
+                    <span className="relative block truncate px-3 py-1">
+                      {clip?.name}
+                      {seg.speed && seg.speed !== 1 && (
+                        <span className="ml-1 rounded bg-black/60 px-1 text-[10px] text-cyan-300">
+                          {seg.speed.toFixed(2)}x
+                        </span>
+                      )}
+                    </span>
+                    {seg.xf?.keys &&
+                      seg.xf.keys.length <= 24 &&
+                      seg.xf.keys.map((k, i) => (
+                        <span
+                          key={i}
+                          className="pointer-events-none absolute bottom-1 -translate-x-1/2 text-[10px] leading-none text-yellow-300"
+                          style={{ left: k.t * pps }}
+                        >
+                          {"\u25C6"}
+                        </span>
+                      ))}
+                    {seg.transition && (
+                      <span className="absolute bottom-1 left-3 z-10 rounded bg-black/60 px-1 text-[10px] text-cyan-300">
+                        {seg.transition.type}
+                      </span>
+                    )}
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "end")}
                       onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 right-0 z-10 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
+                      className="absolute top-0 right-0 z-20 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                   </div>
                 );
@@ -407,7 +647,10 @@ export default function Timeline() {
                   }`}
                   style={{ left: t.start * pps, width: t.duration * pps }}
                 >
-                  <span className="block truncate pr-2">T {t.text}</span>
+                  <span className="block truncate pr-2">
+                    {t.karaoke ? "\u266A " : "T "}
+                    {t.text}
+                  </span>
                   <div
                     onPointerDown={(e) => startTextDrag(e, t, "resize")}
                     className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-amber-300/60 md:w-2"
@@ -418,8 +661,7 @@ export default function Timeline() {
 
             <div className="relative mt-2 mb-2 h-8">
               {audio.map((a) => {
-                const name =
-                  audioClips.find((c) => c.id === a.audioId)?.name ?? "Audio";
+                const clip = audioClips.find((c) => c.id === a.audioId);
                 return (
                   <div
                     key={a.id}
@@ -432,7 +674,17 @@ export default function Timeline() {
                     }`}
                     style={{ left: a.start * pps, width: a.duration * pps }}
                   >
-                    <span className="block truncate pr-2">A {name}</span>
+                    {clip && (
+                      <Waveform
+                        url={clip.url}
+                        width={a.duration * pps}
+                        height={32}
+                        color="#34d399"
+                      />
+                    )}
+                    <span className="relative block truncate pr-2">
+                      {clip?.name ?? "Audio"}
+                    </span>
                     <div
                       onPointerDown={(e) => startAudioDrag(e, a, "resize")}
                       className="absolute top-0 right-0 h-full w-3 cursor-ew-resize bg-emerald-300/60 md:w-2"
@@ -442,6 +694,12 @@ export default function Timeline() {
               })}
             </div>
 
+            {snapAt !== null && (
+              <div
+                className="pointer-events-none absolute top-0 bottom-0 z-20 w-px bg-amber-300"
+                style={{ left: snapAt * pps }}
+              />
+            )}
             <div
               className="pointer-events-none absolute top-0 bottom-0 z-10 w-0.5 bg-cyan-400"
               style={{ left: playhead * pps }}

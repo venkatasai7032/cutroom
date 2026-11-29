@@ -1,0 +1,78 @@
+# Cutroom roadmap — beating CapCut one release at a time
+
+CapCut is an entire team. We can't copy all of it in one commit, but we can be
+better on the things that matter: privacy, price, export quality and editing
+speed. This is the plan.
+
+## Shipped (v0.2 “Pro pack”)
+
+- [x] Canvas based text engine with outlines, plates, letter spacing, shadows,
+      alignment, UPPERCASE and 10 presets — identical in preview and export
+- [x] Karaoke captions with real Whisper word level timestamps
+- [x] “Apply style to all captions” / “Apply look to all clips”
+- [x] 20 cinematic looks with visual swatches
+- [x] Real waveforms in the timeline
+- [x] Audio fade in / fade out for music and video clips
+- [x] Auto cut silence (keeps looks, speed and transitions)
+- [x] Timeline zoom (Ctrl/Cmd + wheel), fit, snapping, playhead follow
+- [x] Copy / paste / duplicate, ripple delete, arrow key nudging
+- [x] Overlay blend modes, X/Y controls for text and overlays
+- [x] MP4 **or** WebM, 480p → 4K, 24/30/60 fps, four quality levels, size estimate
+- [x] Free tier raised to 1080p export (CapCut free is 1080p, ours has no watermark)
+
+## Next (v0.3 — motion)
+
+- [ ] **Speed curves / speed ramps.** Variable speed per segment with a small
+      curve editor (slow-mo on the beat, fast-forward the boring part).
+      Requires time remapping in `lib/timeline` (source ⇄ output time via a LUT),
+      a per-frame `playbackRate` in the preview and a `setValueCurveAtTime`
+      envelope in the export audio graph.
+- [ ] **Freeze frame** — hold any frame for N seconds, exported as real frames.
+- [ ] **Motion keyframe curve types** — ease in / ease out / custom bezier.
+- [ ] **Adjustment layer** — one look that affects every clip below it.
+
+## Next (v0.4 — layers & AI)
+
+- [ ] **Second video track** so two videos can be visible at once (picture in
+      picture, splitscreen, reaction videos).
+- [ ] **Background removal** for people (ONNX person segmentation via
+      `@huggingface/transformers`, already a dependency). Runs locally, no upload.
+- [ ] **Auto reframe** — track the subject and keep it centred when switching
+      from 16:9 to 9:16.
+- [ ] **Beat detection** — markers on the timeline, snap cuts to the beat and
+      “auto cut to music”.
+- [ ] **Auto ducking** — music automatically dips under the voice.
+
+## Later (v1.0 — platform)
+
+- [ ] Template gallery (“start from a reel template”).
+- [ ] Project manager with thumbnails, duplicate and rename.
+- [ ] Shareable project files (`.cutroom`) with linked media.
+- [ ] Subtitles: import / export SRT, burn-in and sidecar tracks.
+- [ ] Multi-select, grouping and track locking.
+- [ ] Team review links with timecoded comments.
+
+## Product principles
+
+1. **Nothing leaves the device.** AI runs in a worker; media stays in IndexedDB.
+2. **No watermark, no login, no surprise limits** on the free tier.
+3. **Preview == export.** Every new effect lands in both renderers, or it ships
+   behind a flag until it does.
+4. **Undo for everything.** Every destructive action goes through the store’s
+   history snapshot.
+
+---
+
+## తెలుగులో సారాంశం
+
+Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీచర్లను ఇస్తుంది, కొన్ని విషయాల్లో ముందుంది:
+
+- **కారవోక్ క్యాప్షన్స్** — పదం పదం హైలైట్, Whisper word timestamps తో.
+- **టెక్స్ట్ స్టైల్స్** — అవుట్లైన్, బ్యాక్గ్రౌండ్ ప్లేట్, షాడో, 10 ప్రీసెట్లు.
+- **20 సినిమాటిక్ లుక్స్**, ఒక క్లిక్తో అన్ని క్లిప్పులకు వర్తించవచ్చు.
+- **ఆటో సైలెన్స్ కట్** — మాట్లాడే వీడియోల్లో నిశ్శబ్దాన్ని తొలగిస్తుంది.
+- **వేవ్ఫార్మ్స్, ఫేడ్ ఇన్/అవుట్, బ్లెండ్ మోడ్స్, టైమ్లైన్ జూమ్/స్నాపింగ్**.
+- **MP4 లేదా WebM, 4K వరకు ఎక్స్పోర్ట్, వాటర్మార్క్ లేదు, ఉచితంగా 1080p**.
+
+తదుపరి: **స్పీడ్ ర్యాంప్స్, రెండో వీడియో ట్రాక్, బ్యాక్గ్రౌండ్ రిమూవల్,
+బీట్ డిటెక్షన్, ఆటో రీఫ్రేమ్**. ఏది ముందు కావాలో చెప్పండి.

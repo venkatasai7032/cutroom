@@ -1,18 +1,98 @@
 import Link from "next/link";
 
+const FEATURES = [
+  {
+    title: "Layered timeline",
+    body: "Drag, trim, split, snap and zoom. Copy, paste and duplicate in one keystroke.",
+  },
+  {
+    title: "Karaoke captions",
+    body: "Whisper AI transcribes on your device with word level timing, then highlights each word.",
+  },
+  {
+    title: "Auto cut silence",
+    body: "Cuts dead air out of talking videos and keeps your looks, speed and transitions.",
+  },
+  {
+    title: "Pro text engine",
+    body: "Outlines, plates, letter spacing, shadows, 10 presets and pixel accurate export.",
+  },
+  {
+    title: "Cinematic looks",
+    body: "20 one tap grades from teal & orange to film noir, plus manual colour controls.",
+  },
+  {
+    title: "Blend modes & keyframes",
+    body: "Screen, multiply, overlay and more on overlays, animated with keyframes.",
+  },
+  {
+    title: "Audio that behaves",
+    body: "Real waveforms, fade in / out, per clip volume and voiceover recording.",
+  },
+  {
+    title: "Export anything",
+    body: "Up to 4K MP4 or WebM, 24/30/60 fps, four quality levels. No watermark.",
+  },
+];
+
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-neutral-950 text-neutral-100">
-      <h1 className="text-5xl font-bold">
-        Cut<span className="text-cyan-400">room</span>
-      </h1>
-      <p className="text-neutral-400">Edit your video online, free</p>
-      <Link
-        href="/editor"
-        className="rounded-lg bg-cyan-400 px-6 py-3 font-semibold text-black hover:bg-cyan-300"
-      >
-        Open Editor
-      </Link>
+    <main className="min-h-screen bg-neutral-950 text-neutral-100">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.14),transparent_55%)]" />
+      <div className="relative mx-auto flex max-w-5xl flex-col gap-12 px-5 py-16">
+        <header className="flex flex-col items-start gap-5">
+          <span className="rounded-full border border-cyan-400/40 bg-cyan-400/10 px-3 py-1 text-xs font-semibold tracking-wide text-cyan-300">
+            Runs 100% in your browser · no signup
+          </span>
+          <h1 className="text-5xl font-black leading-tight sm:text-6xl">
+            Cut<span className="text-cyan-400">room</span>
+          </h1>
+          <p className="max-w-2xl text-lg text-neutral-300">
+            A serious video editor in a browser tab. Keyframes, blend modes,
+            karaoke captions, silence removal and 4K export — your footage never
+            leaves your device.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/editor"
+              className="rounded-lg bg-cyan-400 px-6 py-3 font-semibold text-black transition hover:bg-cyan-300"
+            >
+              Open editor
+            </Link>
+            <span className="text-sm text-neutral-500">
+              Free 1080p export · no watermark
+            </span>
+          </div>
+        </header>
+
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map((f) => (
+            <div
+              key={f.title}
+              className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-4"
+            >
+              <h2 className="text-sm font-semibold text-cyan-300">{f.title}</h2>
+              <p className="mt-1 text-sm leading-snug text-neutral-400">
+                {f.body}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+          <h2 className="text-lg font-semibold">Why it can beat CapCut</h2>
+          <ul className="mt-3 grid gap-2 text-sm text-neutral-300 sm:grid-cols-2">
+            <li>· Private by design: no uploads, no account, no watermark.</li>
+            <li>· AI captions and silence cutting run locally on your device.</li>
+            <li>· 4K exports and pro controls on the free tier.</li>
+            <li>· Open source: features ship every week, not once a quarter.</li>
+          </ul>
+        </section>
+
+        <footer className="pb-8 text-xs text-neutral-600">
+          Built with Next.js, WebCodecs and mediabunny.
+        </footer>
+      </div>
     </main>
   );
 }
