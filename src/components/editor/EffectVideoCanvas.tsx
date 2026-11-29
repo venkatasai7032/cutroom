@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { applyMask, maskFor } from "../../engine/cutout";
+import { applyShapeMask, type Mask } from "../../lib/mask";
 import { drawFitted, type FitMode } from "../../lib/fit";
 import { useAiStore } from "../../store/aiStore";
 
@@ -12,11 +13,13 @@ const MASK_INTERVAL = 280;
  * preview shows what the exported cutout will look like. The mask is refreshed
  * a few times per second; the frame itself stays smooth.
  */
-export default function CutoutVideoCanvas({
+export default function EffectVideoCanvas({
   videoRef,
   width,
   height,
   fit = "contain",
+  mask,
+  localTime = 0,
   className,
   style,
 }: {
@@ -24,6 +27,10 @@ export default function CutoutVideoCanvas({
   width: number;
   height: number;
   fit?: FitMode;
+  /** Shape mask applied on top of the frame. */
+  mask?: Mask;
+  /** Local output time, used for mask keyframes. */
+  localTime?: number;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -87,6 +94,7 @@ export default function CutoutVideoCanvas({
       ctx.clearRect(0, 0, w, h);
       drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
       if (maskRef.current) applyMask(ctx, maskRef.current, w, h);
+      if (mask?.enabled) applyShapeMask(ctx, w, h, mask, localTime);
       const now = performance.now();
       if (now - lastRef.current > MASK_INTERVAL) {
         lastRef.current = now;
@@ -99,7 +107,7 @@ export default function CutoutVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status]);
+  }, [videoRef, w, h, fit, status, mask, localTime]);
 
   return (
     <canvas

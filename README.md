@@ -28,6 +28,8 @@ Open `/editor` and import a video. That's it.
   stretch framing, its own audio, blend mode and “bring forward / send back”
 - AI background removal on any clip or layer, running on your device
   (Xenova/modnet via transformers.js, nothing is uploaded)
+- Shape masks (circle, box, linear) with feather, invert, rotation and
+  keyframes — on clips and layers, identical in preview and export
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

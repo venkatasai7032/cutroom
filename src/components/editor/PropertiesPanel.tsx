@@ -11,6 +11,8 @@ import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
 import CutoutControl from "./CutoutControl";
+import MaskControls from "./MaskControls";
+import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
 
 const FONTS = [
@@ -84,6 +86,11 @@ export default function PropertiesPanel() {
           <OverlayVideoControls overlayId={o.id} />
           <KeyframeControls overlayId={o.id} />
         </div>
+        <MaskControls
+          value={o.mask}
+          localTime={Math.max(0, playhead - o.start)}
+          onChange={(mask) => updateOverlay(o.id, { mask })}
+        />
         <CutoutControl
           active={!!o.cutout}
           onChange={(on) => updateOverlay(o.id, { cutout: on })}
@@ -597,6 +604,11 @@ export default function PropertiesPanel() {
             />
           </div>
         <SpeedControls segId={seg.id} />
+          <MaskControls
+            value={seg.mask}
+            localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}
+            onChange={(mask) => updateSegment(seg.id, { mask })}
+          />
           <CutoutControl
             active={!!seg.cutout}
             onChange={() => toggleCutout(seg.id)}

@@ -14,6 +14,7 @@ import {
   splitSpeedKeys,
   sourceTimeAt,
 } from "../lib/speed";
+import { sliceMask, splitMask, type Mask } from "../lib/mask";
 
 export type Clip = {
   id: string;
@@ -87,6 +88,8 @@ export type Segment = {
   xf?: SegXf;
   /** On-device AI background removal for this clip. */
   cutout?: boolean;
+  /** Shape mask (circle / rectangle / linear) with optional keyframes. */
+  mask?: Mask;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
@@ -202,6 +205,8 @@ export type OverlayItem = {
   fit?: OverlayFit;
   /** On-device AI background removal. */
   cutout?: boolean;
+  /** Shape mask with optional keyframes. */
+  mask?: Mask;
   volume?: number;
   chroma?: Chroma;
   /** CSS / canvas blend mode, e.g. screen, multiply, overlay. */
@@ -450,6 +455,7 @@ export const useEditorStore = create<EditorState>((set) => ({
           const cutLocal = s.playhead - acc;
           const cut = sourceTimeAt(seg, cutLocal);
           const [xfL, xfR] = splitXf(seg.xf, cutLocal);
+          const [maskL, maskR] = splitMask(seg.mask, cutLocal);
           const keys = normalizeKeys(seg.speedKeys);
           const [keysL, keysR] = keys
             ? splitSpeedKeys(
@@ -464,6 +470,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             xf: xfL,
             fadeOut: 0,
             speedKeys: keysL,
+            mask: maskL,
           };
           const right = {
             ...seg,
@@ -473,6 +480,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             xf: xfR,
             fadeIn: 0,
             speedKeys: keysR,
+            mask: maskR,
           };
           return {
             ...withHistory(s),
@@ -643,6 +651,7 @@ export const useEditorStore = create<EditorState>((set) => ({
             end: src1,
             speedKeys: keys ? sliceSpeedKeys(keys, p0, p1) : undefined,
             xf: sliceXf(seg.xf, l0, l1),
+            mask: sliceMask(seg.mask, l0, l1),
             transition: i === 0 ? seg.transition : undefined,
             fadeIn: i === 0 ? seg.fadeIn : 0,
             fadeOut: i === bounds.length - 2 ? seg.fadeOut : 0,

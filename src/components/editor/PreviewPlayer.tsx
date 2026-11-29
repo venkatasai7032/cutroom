@@ -17,7 +17,7 @@ import {
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
 import TextLayer from "./TextLayer";
-import CutoutVideoCanvas from "./CutoutVideoCanvas";
+import EffectVideoCanvas from "./EffectVideoCanvas";
 import { withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 
@@ -213,12 +213,14 @@ export default function PreviewPlayer() {
             ...otherStyle,
           }}
         />
-        {otherSeg?.cutout && tr && (
-          <CutoutVideoCanvas
+        {tr && otherSeg && (otherSeg.cutout || otherSeg.mask?.enabled) && (
+          <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
             height={stageH}
             fit="contain"
+            mask={otherSeg.mask}
+            localTime={otherLocal}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
@@ -237,15 +239,17 @@ export default function PreviewPlayer() {
             filter: fxCss,
             zIndex: mainTop ? 2 : 1,
             ...mainStyle,
-            ...(seg?.cutout ? { opacity: 0 } : null),
+            ...(seg?.cutout || seg?.mask?.enabled ? { opacity: 0 } : null),
           }}
         />
-        {seg?.cutout && (
-          <CutoutVideoCanvas
+        {seg && (seg.cutout || seg.mask?.enabled) && (
+          <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
             height={stageH}
             fit="contain"
+            mask={seg.mask}
+            localTime={mainLocal}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: fxCss,

@@ -15,6 +15,7 @@ import { applyChroma } from "../../lib/chroma";
 import { resolveOverlay } from "../../lib/animation";
 import { CSS_OBJECT_FIT, drawFitted, type FitMode } from "../../lib/fit";
 import { applyMask, maskFor } from "../../engine/cutout";
+import { applyShapeMask, resolveMask, type Mask } from "../../lib/mask";
 import { useAiStore } from "../../store/aiStore";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -139,11 +140,16 @@ function VideoOverlay({
       ctx.clearRect(0, 0, cw, ch);
       ctx.drawImage(src, 0, 0);
       if (mask) applyMask(ctx, mask, cw, ch);
+      const shape = useEditorStore.getState().overlays.find((x) => x.id === o.id)?.mask;
+      if (shape?.enabled) {
+        const t = useEditorStore.getState().playhead;
+        applyShapeMask(ctx, cw, ch, shape, t - o.start);
+      }
     };
 
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, cutout, chromaOn, aiStatus, key, o.id, boxW, boxH, fit]);
+  }, [enabled, cutout, chromaOn, aiStatus, key, o.id, o.start, boxW, boxH, fit]);
 
   return (
     <>
@@ -164,19 +170,45 @@ function VideoOverlay({
   );
 }
 
-function ImageCutout({
+const imageCache = new Map<string, HTMLImageElement>();
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(url);
+  if (cached?.complete && cached.naturalWidth > 0) return Promise.resolve(cached);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      imageCache.set(url, img);
+      resolve(img);
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+function ImageEffect({
   asset,
   fit,
   boxW,
   boxH,
+  cutout,
+  mask,
+  localTime,
 }: {
   asset: OverlayAsset;
   fit: FitMode;
   boxW: number;
   boxH: number;
+  cutout: boolean;
+  mask?: Mask;
+  localTime: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const status = useAiStore((s) => s.status);
+  const resolved = mask?.enabled ? resolveMask(mask, localTime) : null;
+  const maskKey = resolved
+    ? `${mask?.shape}|${mask?.invert}|${resolved.x.toFixed(1)}|${resolved.y.toFixed(1)}|${resolved.w.toFixed(1)}|${resolved.h.toFixed(1)}|${resolved.rotation.toFixed(1)}|${resolved.feather.toFixed(1)}|${resolved.angle.toFixed(1)}`
+    : "";
 
   useEffect(() => {
     const c = ref.current;
@@ -185,27 +217,32 @@ function ImageCutout({
     const h = Math.max(2, Math.round(boxH));
     c.width = w;
     c.height = h;
-    const ctx = c.getContext("2d");
+    const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
-    const img = new Image();
     let cancelled = false;
-    img.onload = () => {
-      ctx.clearRect(0, 0, w, h);
-      drawFitted(ctx, img, img.naturalWidth, img.naturalHeight, 0, 0, w, h, fit);
-      if (status === "error") return;
-      maskFor(c, 384)
-        .then((m) => {
-          if (!cancelled) applyMask(ctx, m, w, h);
-        })
-        .catch(() => {
-          // keep the uncut image; the toggle explains the error
-        });
-    };
-    img.src = asset.url;
+    loadImage(asset.url)
+      .then((img) => {
+        if (cancelled) return;
+        ctx.clearRect(0, 0, w, h);
+        drawFitted(ctx, img, img.naturalWidth, img.naturalHeight, 0, 0, w, h, fit);
+        if (mask?.enabled) applyShapeMask(ctx, w, h, mask, localTime);
+        if (cutout && status !== "error") {
+          maskFor(c, 384)
+            .then((m) => {
+              if (!cancelled) applyMask(ctx, m, w, h);
+            })
+            .catch(() => {
+              // keep the uncut image; the toggle explains the error
+            });
+        }
+      })
+      .catch(() => {
+        // unreadable image
+      });
     return () => {
       cancelled = true;
     };
-  }, [asset.url, fit, boxW, boxH, status]);
+  }, [asset.url, fit, boxW, boxH, status, cutout, mask, localTime, maskKey]);
 
   return <canvas ref={ref} className="h-full w-full" />;
 }
@@ -325,8 +362,16 @@ export default function OverlayLayer() {
                 boxH={h}
                 fit={fit}
               />
-            ) : o.cutout ? (
-              <ImageCutout asset={a} fit={fit} boxW={w} boxH={h} />
+            ) : o.cutout || o.mask?.enabled ? (
+              <ImageEffect
+                asset={a}
+                fit={fit}
+                boxW={w}
+                boxH={h}
+                cutout={!!o.cutout}
+                mask={o.mask}
+                localTime={playhead - o.start}
+              />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img

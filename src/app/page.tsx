@@ -30,6 +30,10 @@ const FEATURES = [
     body: "Real waveforms, fade in / out, per clip volume, voiceover and beat detection.",
   },
   {
+    title: "Masks with keyframes",
+    body: "Circle, box or linear masks with feather, invert and animation — spotlight, reveal or blur part of any clip.",
+  },
+  {
     title: "Second video track",
     body: "Stack full-frame video layers with cover / contain framing, their own audio and blend modes.",
   },

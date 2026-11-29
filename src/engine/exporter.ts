@@ -23,6 +23,7 @@ import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
 import { applyChroma } from "../lib/chroma";
 import { drawFitted, type FitMode } from "../lib/fit";
 import { applyMask, maskFor } from "./cutout";
+import { applyShapeMask } from "../lib/mask";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
 import { transitionAt } from "../lib/transition";
@@ -302,7 +303,7 @@ async function drawOverlayLayers(
       }
     }
 
-    if (o.cutout) {
+    if (o.cutout || o.mask?.enabled) {
       const cap = 640;
       const k = Math.min(1, cap / Math.max(w, h, 1));
       const cw = Math.max(2, Math.round(w * k));
@@ -313,8 +314,11 @@ async function drawOverlayLayers(
         sctx.clearRect(0, 0, cw, ch);
         drawFitted(sctx, source, srcW, srcH, 0, 0, cw, ch, fit);
         if (vid && o.chroma?.enabled) applyChroma(sctx, cw, ch, o.chroma);
-        const mask = await maskFor(sc, 512);
-        applyMask(sctx, mask, cw, ch);
+        if (o.cutout) {
+          const cut = await maskFor(sc, 512);
+          applyMask(sctx, cut, cw, ch);
+        }
+        if (o.mask?.enabled) applyShapeMask(sctx, cw, ch, o.mask, t - o.start);
         source = sc;
         preFitted = true;
       }
@@ -497,14 +501,25 @@ async function renderFrame(
     if (loc) {
       const seg = timeline[loc.index];
       const sourceTime = sourceTimeAt(seg, loc.offset);
-      if (seg.cutout) {
+      if (seg.cutout || seg.mask?.enabled) {
         const sc = getCutoutScratch(W, H);
         const sctx = sc.getContext("2d", { willReadFrequently: true });
         if (sctx) {
           sctx.clearRect(0, 0, W, H);
           await drawSegFrame(sctx, W, H, seg, sourceTime, videos);
-          const mask = await maskFor(sc, 512);
-          applyMask(sctx, mask, W, H);
+          if (seg.cutout) {
+            const mask = await maskFor(sc, 512);
+            applyMask(sctx, mask, W, H);
+          }
+          if (seg.mask?.enabled) {
+            applyShapeMask(
+              sctx,
+              W,
+              H,
+              seg.mask,
+              Math.max(0, outputLocalAtSource(seg, sourceTime))
+            );
+          }
           ctx.drawImage(sc, 0, 0);
         } else {
           await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
