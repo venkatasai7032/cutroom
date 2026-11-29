@@ -30,6 +30,10 @@ const FEATURES = [
     body: "Real waveforms, fade in / out, per clip volume, voiceover and beat detection.",
   },
   {
+    title: "Auto reframe",
+    body: "Track the subject on-device and reframe 16:9 footage for Reels and Shorts automatically.",
+  },
+  {
     title: "Masks with keyframes",
     body: "Circle, box or linear masks with feather, invert and animation — spotlight, reveal or blur part of any clip.",
   },

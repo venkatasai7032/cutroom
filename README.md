@@ -30,6 +30,8 @@ Open `/editor` and import a video. That's it.
   (Xenova/modnet via transformers.js, nothing is uploaded)
 - Shape masks (circle, box, linear) with feather, invert, rotation and
   keyframes — on clips and layers, identical in preview and export
+- Auto reframe: tracks the subject on your device and keyframes the pan so
+  16:9 footage fits a 9:16 project without losing the person
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

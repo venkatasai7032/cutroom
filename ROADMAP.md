@@ -33,6 +33,8 @@ speed. This is the plan.
 
 - [x] **Second video track** — full-frame video layers with cover / contain /
       stretch framing, own audio, blend modes and layer ordering.
+- [x] **Auto reframe** — on-device subject tracking builds the pan keyframes
+      that keep the subject centred in a new aspect ratio.
 - [x] **Masks** — circle / box / linear masks with feather, invert, rotation
       and keyframed animation on clips and layers.
 - [x] **Background removal** — on-device MODNet segmentation

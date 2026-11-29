@@ -12,6 +12,7 @@ import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
 import CutoutControl from "./CutoutControl";
 import MaskControls from "./MaskControls";
+import AutoReframeButton from "./AutoReframeButton";
 import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
 
@@ -656,6 +657,7 @@ export default function PropertiesPanel() {
             </div>
           </details>
           <ClipTransformControls segId={seg.id} />
+          <AutoReframeButton segId={seg.id} />
           <TransitionControls segId={seg.id} />
           <FxControls segId={seg.id} />
         </>
