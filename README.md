@@ -34,6 +34,10 @@ Open `/editor` and import a video. That's it.
   16:9 footage fits a 9:16 project without losing the person
 - Sticker & shape library: emoji stickers and vector shapes (circle, box,
   triangle, star, arrow, speech bubble) in any colour, added as layers
+- Subtitles: import and export `.srt` (also reads `.vtt`) next to auto captions
+- Project backup: save / restore the whole project as one JSON file, media
+  included, so a project can move between browsers
+- Audio-only export: MP3, M4A (AAC) or WAV, mixed from every track
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

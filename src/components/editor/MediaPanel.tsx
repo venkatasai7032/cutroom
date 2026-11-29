@@ -11,6 +11,8 @@ import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
 import AddVideoLayerButton from "./AddVideoLayerButton";
 import StickerPanel from "./StickerPanel";
+import SubtitleTools from "./SubtitleTools";
+import ProjectBackup from "./ProjectBackup";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -106,9 +108,11 @@ export default function MediaPanel() {
       <AddVideoOverlayButton />
       <AddVideoLayerButton />
       <StickerPanel />
+      <SubtitleTools />
       <CaptionsButton />
       <AutoTools />
       <BeatTools />
+      <ProjectBackup />
       <NewProjectButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (

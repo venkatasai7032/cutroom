@@ -89,6 +89,23 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
   });
 }
 
+/** Mixes the whole timeline to one AudioBuffer (used by the audio export). */
+export async function renderProjectAudio(): Promise<AudioBuffer | null> {
+  const s = useEditorStore.getState();
+  const total = totalDuration(s.timeline);
+  if (total <= 0) return null;
+  const urlByClip = new Map(s.clips.map((c) => [c.id, c.url]));
+  return renderAudio(
+    s.timeline,
+    urlByClip,
+    total,
+    s.audio,
+    s.audioClips,
+    s.overlays,
+    s.overlayAssets
+  );
+}
+
 async function renderAudio(
   timeline: Segment[],
   urlByClip: Map<string, string>,

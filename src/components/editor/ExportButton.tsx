@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { exportProject } from "../../engine/exporter";
+import { exportAudioOnly } from "../../engine/audioExport";
 import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
 import { PLAN_LIMITS } from "../../lib/plans";
@@ -33,6 +34,8 @@ export default function ExportButton() {
   const [phase, setPhase] = useState("");
   const [error, setError] = useState("");
   const [resultUrl, setResultUrl] = useState<string | null>(null);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [audioMsg, setAudioMsg] = useState("");
   const cancelRef = useRef(false);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
@@ -100,6 +103,26 @@ export default function ExportButton() {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportAudio() {
+    setAudioBusy(true);
+    setAudioMsg("");
+    useEditorStore.getState().setPlaying(false);
+    try {
+      const res = await exportAudioOnly((phase) => setAudioMsg(phase));
+      const url = URL.createObjectURL(res.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cutroom-audio.${res.ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setAudioMsg(`Saved as .${res.ext} (${(res.blob.size / 1_000_000).toFixed(1)} MB)`);
+    } catch (e) {
+      setAudioMsg(e instanceof Error ? e.message : "Audio export failed.");
+    } finally {
+      setAudioBusy(false);
     }
   }
 
@@ -215,6 +238,16 @@ export default function ExportButton() {
                     Keep this tab open until the export finishes. Rendering
                     happens on your device.
                   </p>
+                )}
+                <button
+                  onClick={exportAudio}
+                  disabled={audioBusy || busy}
+                  className="w-full rounded border border-neutral-700 px-3 py-1.5 text-xs hover:bg-neutral-800 disabled:opacity-50"
+                >
+                  {audioBusy ? audioMsg || "Exporting audio…" : "Export audio only (MP3 / M4A / WAV)"}
+                </button>
+                {!audioBusy && audioMsg && (
+                  <p className="text-xs text-neutral-500">{audioMsg}</p>
                 )}
                 {error && <p className="text-red-400">Error: {error}</p>}
                 {resultUrl && (
