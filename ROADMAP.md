@@ -33,6 +33,8 @@ speed. This is the plan.
 
 - [x] **Second video track** — full-frame video layers with cover / contain /
       stretch framing, own audio, blend modes and layer ordering.
+- [x] **Freeze frame** — captures the frame under the playhead as a still layer.
+- [x] **Reverse clip** — reverse-aware seeking in the preview and the exporter.
 - [x] **SRT import / export** — subtitles round-trip with the caption editor.
 - [x] **Project backup** — one `.json` with the edit list and the media.
 - [x] **Audio-only export** — MP3 / M4A / WAV from the mixed timeline.

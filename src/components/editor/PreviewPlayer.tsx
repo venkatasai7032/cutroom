@@ -10,6 +10,7 @@ import {
   locate,
   outputLocalAtSource,
   segDur,
+  seekSourceTime,
   sourceTimeAt,
   speedAtSource,
   totalDuration,
@@ -36,7 +37,8 @@ export default function PreviewPlayer() {
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
   const clip = seg ? clips.find((c) => c.id === seg.clipId) : null;
-  const sourceTime = seg && loc ? sourceTimeAt(seg, loc.offset) : 0;
+  const rawSource = seg && loc ? sourceTimeAt(seg, loc.offset) : 0;
+  const sourceTime = seg ? seekSourceTime(seg, rawSource) : 0;
 
   const firstClip = clips.find((c) => c.id === timeline[0]?.clipId) ?? null;
   const ratio = resolveRatio(aspect, firstClip);
@@ -52,13 +54,15 @@ export default function PreviewPlayer() {
   const otherClip = otherSeg
     ? clips.find((c) => c.id === otherSeg.clipId)
     : null;
-  const otherTime = other?.time ?? 0;
+  const otherTime = otherSeg
+    ? seekSourceTime(otherSeg, other?.time ?? 0)
+    : (other?.time ?? 0);
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
   const mainLocal = seg && loc ? Math.max(0, Math.min(segDur(seg), loc.offset)) : 0;
   const mainStyle = withXf(ts ? (mainIsA ? ts.a : ts.b) : {}, seg?.xf, mainLocal);
   const otherLocal = otherSeg
-    ? Math.max(0, outputLocalAtSource(otherSeg, otherTime))
+    ? Math.max(0, outputLocalAtSource(otherSeg, other?.time ?? 0))
     : 0;
   const otherStyle = withXf(ts ? (mainIsA ? ts.b : ts.a) : {}, otherSeg?.xf, otherLocal);
 
@@ -86,13 +90,14 @@ export default function PreviewPlayer() {
       const l = locate(st.timeline, st.playhead);
       const s = l ? st.timeline[l.index] : null;
       if (!l || !s) return;
-      const target = sourceTimeAt(s, l.offset);
+      const raw = sourceTimeAt(s, l.offset);
+      const target = seekSourceTime(s, raw);
       if (Math.abs(v.currentTime - target) > 0.15) v.currentTime = target;
       v.playbackRate = Math.max(
         0.0625,
-        Math.min(16, speedAtSource(s, target))
+        Math.min(16, speedAtSource(s, raw))
       );
-      if (st.isPlaying) v.play().catch(() => {});
+      if (st.isPlaying && !s.reverse) v.play().catch(() => {});
     };
     if (v.getAttribute("data-url") !== clip.url) {
       v.setAttribute("data-url", clip.url);
@@ -140,21 +145,30 @@ export default function PreviewPlayer() {
     );
     v.playbackRate = Math.max(
       0.0625,
-      Math.min(16, speedAtSource(seg, sourceTime))
+      Math.min(16, speedAtSource(seg, seg.reverse ? rawSource : sourceTime))
     );
     // Speed ramps make the media element drift; gently pull it back.
     if (isPlaying && Math.abs(v.currentTime - sourceTime) > 0.35) {
       v.currentTime = sourceTime;
     }
-  }, [seg, playhead, sourceTime, isPlaying, loc?.segStart]);
+  }, [seg, playhead, sourceTime, rawSource, isPlaying, loc?.segStart]);
 
-  // Play / pause
+  // Play / pause (reversed clips are driven by seeking instead)
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (isPlaying) v.play().catch(() => {});
+    if (isPlaying && !seg?.reverse) v.play().catch(() => {});
     else v.pause();
-  }, [isPlaying]);
+  }, [isPlaying, seg?.reverse]);
+
+  // Reversed clips: follow the playhead backwards by seeking.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !seg?.reverse || !clip) return;
+    if (v.readyState > 0 && Math.abs(v.currentTime - sourceTime) > 0.02) {
+      v.currentTime = sourceTime;
+    }
+  }, [sourceTime, seg?.reverse, clip]);
 
   // Paused unnappudu playhead ki video frame seek
   useEffect(() => {

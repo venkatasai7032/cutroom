@@ -14,6 +14,7 @@ import {
   segDur,
   sourceTimeAt,
   speedAtSource,
+  seekSourceTime,
   totalDuration,
 } from "../lib/timeline";
 import { normalizeKeys } from "../lib/speed";
@@ -181,7 +182,7 @@ async function renderAudio(
   for (const seg of timeline) {
     const dur = seg.end - seg.start;
     const outDur = segDur(seg);
-    const buf = decoded.get(seg.clipId);
+    const buf = seg.reverse ? null : decoded.get(seg.clipId);
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
@@ -405,8 +406,9 @@ async function drawSegFrame(
 ) {
   const v = videos.get(seg.clipId);
   if (!v) return;
+  const seekTime = seekSourceTime(seg, sourceTime);
   const target = Math.min(
-    Math.max(0, sourceTime),
+    Math.max(0, seekTime),
     Math.max(0, v.duration - 0.001)
   );
   await seekTo(v, target);

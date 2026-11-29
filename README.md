@@ -38,6 +38,8 @@ Open `/editor` and import a video. That's it.
 - Project backup: save / restore the whole project as one JSON file, media
   included, so a project can move between browsers
 - Audio-only export: MP3, M4A (AAC) or WAV, mixed from every track
+- Freeze frame: hold the frame under the playhead as a full-frame still
+- Reverse clip: play any clip backwards (audio stays muted to match export)
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

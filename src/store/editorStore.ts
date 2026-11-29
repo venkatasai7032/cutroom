@@ -90,6 +90,8 @@ export type Segment = {
   cutout?: boolean;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
   mask?: Mask;
+  /** Plays this clip backwards (audio is muted). */
+  reverse?: boolean;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";

@@ -12,6 +12,15 @@ import {
 export const speedOf = (s: Segment) => s.speed ?? 1;
 
 /** Duration of a segment on the timeline, with speed ramps taken into account. */
+/** Maps a source time to the time the media element should show (reverse aware). */
+export function seekSourceTime(
+  seg: { start: number; end: number; reverse?: boolean },
+  sourceTime: number
+): number {
+  if (!seg.reverse) return sourceTime;
+  return seg.end - (sourceTime - seg.start);
+}
+
 export const segDur = (s: TimeSeg) =>
   durationOf(s.end - s.start, normalizeKeys(s.speedKeys), s.speed ?? 1);
 

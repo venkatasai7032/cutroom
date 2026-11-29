@@ -605,6 +605,19 @@ export default function PropertiesPanel() {
             />
           </div>
         <SpeedControls segId={seg.id} />
+          <button
+            onClick={() => {
+              beginEdit();
+              updateSegment(seg.id, { reverse: !seg.reverse });
+            }}
+            className={`w-full rounded px-2 py-1.5 text-xs font-semibold ${
+              seg.reverse
+                ? "bg-amber-400 text-black"
+                : "bg-neutral-800 hover:bg-neutral-700"
+            }`}
+          >
+            {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
+          </button>
           <MaskControls
             value={seg.mask}
             localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}
