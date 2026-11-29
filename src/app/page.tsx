@@ -50,6 +50,10 @@ const FEATURES = [
     body: "Cut yourself (or a product) out of any clip on your own machine — no upload, no green screen.",
   },
   {
+    title: "Edit by transcript",
+    body: "Delete a word and the video, audio and captions cut with it — transcribed on your device.",
+  },
+  {
     title: "Beat sync",
     body: "Finds the BPM, puts markers on the timeline, snaps edits and cuts the video on the beat.",
   },

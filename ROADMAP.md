@@ -30,7 +30,13 @@ speed. This is the plan.
       per keyframe (custom bezier handles still to come).
 - [ ] **Adjustment layer** — one look that affects every clip below it.
 
-## Next (v0.4 — layers & AI)
+## v0.4 — edit by transcript
+
+- [x] **Text-based editing** — Whisper transcribes the timeline in the browser;
+      deleting words removes those ranges from the video, audio, captions and
+      layers. Includes a one-click filler-word selector.
+
+## Layers & AI (v0.5)
 
 - [x] **Second video track** — full-frame video layers with cover / contain /
       stretch framing, own audio, blend modes and layer ordering.

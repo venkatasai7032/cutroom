@@ -182,6 +182,87 @@ function toCaptionItems(
   return items;
 }
 
+function runWhisper(
+  audio: Float32Array,
+  model: CaptionOptions["model"],
+  language: string,
+  wordTimestamps: boolean,
+  onStatus: CaptionOptions["onStatus"]
+): Promise<Chunk[]> {
+  return new Promise<Chunk[]>((resolve, reject) => {
+    const w = getWorker();
+    w.onmessage = (e: MessageEvent) => {
+      const d = e.data as {
+        type: string;
+        message?: string;
+        progress?: number;
+        chunks?: Chunk[];
+      };
+      if (d.type === "status") onStatus(d.message ?? "", d.progress);
+      else if (d.type === "result") resolve(d.chunks ?? []);
+      else if (d.type === "error") reject(new Error(d.message));
+    };
+    w.onerror = (e) => reject(new Error(e.message || "Worker error"));
+    w.postMessage(
+      { type: "transcribe", audio, model, language, wordTimestamps },
+      [audio.buffer]
+    );
+  });
+}
+
+export type TranscriptWord = { text: string; start: number; end: number };
+
+/**
+ * Transcribes the whole timeline for the text editor. Returns word-level
+ * timings in output time, all on-device.
+ */
+export async function transcribeTimeline(opts: {
+  model: CaptionOptions["model"];
+  language: string;
+  onStatus: CaptionOptions["onStatus"];
+}): Promise<TranscriptWord[]> {
+  opts.onStatus("Preparing audio");
+  const audio = await timelineAudio16k();
+  if (!audio) {
+    throw new Error(
+      "The timeline has no audio. Import a video that has audio."
+    );
+  }
+  const total = totalDuration(useEditorStore.getState().timeline);
+  const chunks = await runWhisper(
+    audio,
+    opts.model,
+    opts.language,
+    true,
+    opts.onStatus
+  );
+
+  const words: TranscriptWord[] = [];
+  for (const c of chunks) {
+    const text = c.text.trim();
+    if (!text) continue;
+    const start = Math.max(0, c.timestamp[0] ?? 0);
+    const end = Math.min(
+      total,
+      Math.max(c.timestamp[1] ?? start + 0.3, start + 0.12)
+    );
+    const parts = text.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) continue;
+    const span = Math.max(0.12, end - start);
+    parts.forEach((part, i) => {
+      words.push({
+        text: part,
+        start: start + (span * i) / parts.length,
+        end: start + (span * (i + 1)) / parts.length,
+      });
+    });
+  }
+  if (words.length === 0) {
+    throw new Error("No speech detected. Try a video with clear spoken audio.");
+  }
+  return words;
+}
+
 export async function generateCaptions(
   opts: CaptionOptions
 ): Promise<Omit<TextOverlay, "id">[]> {
@@ -194,31 +275,13 @@ export async function generateCaptions(
   }
   const total = totalDuration(useEditorStore.getState().timeline);
 
-  const chunks = await new Promise<Chunk[]>((resolve, reject) => {
-    const w = getWorker();
-    w.onmessage = (e: MessageEvent) => {
-      const d = e.data as {
-        type: string;
-        message?: string;
-        progress?: number;
-        chunks?: Chunk[];
-      };
-      if (d.type === "status") opts.onStatus(d.message ?? "", d.progress);
-      else if (d.type === "result") resolve(d.chunks ?? []);
-      else if (d.type === "error") reject(new Error(d.message));
-    };
-    w.onerror = (e) => reject(new Error(e.message || "Worker error"));
-    w.postMessage(
-      {
-        type: "transcribe",
-        audio,
-        model: opts.model,
-        language: opts.language,
-        wordTimestamps: opts.karaoke ?? true,
-      },
-      [audio.buffer]
-    );
-  });
+  const chunks = await runWhisper(
+    audio,
+    opts.model,
+    opts.language,
+    opts.karaoke ?? true,
+    opts.onStatus
+  );
 
   const items =
     opts.karaoke === false

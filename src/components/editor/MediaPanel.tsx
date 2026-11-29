@@ -13,6 +13,7 @@ import AddVideoLayerButton from "./AddVideoLayerButton";
 import StickerPanel from "./StickerPanel";
 import SubtitleTools from "./SubtitleTools";
 import FreezeFrameButton from "./FreezeFrameButton";
+import TextEditButton from "./TextEditButton";
 import ProjectBackup from "./ProjectBackup";
 
 type Meta = { duration: number; width: number; height: number };
@@ -112,6 +113,7 @@ export default function MediaPanel() {
       <FreezeFrameButton />
       <SubtitleTools />
       <CaptionsButton />
+      <TextEditButton />
       <AutoTools />
       <BeatTools />
       <ProjectBackup />

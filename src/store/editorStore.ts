@@ -15,6 +15,12 @@ import {
   sourceTimeAt,
 } from "../lib/speed";
 import { sliceMask, splitMask, type Mask } from "../lib/mask";
+import {
+  inRanges,
+  mapTime,
+  mergeRanges,
+  type TimeRange,
+} from "../lib/ranges";
 
 export type Clip = {
   id: string;
@@ -294,6 +300,8 @@ type EditorState = {
   setSpeed: (id: string, speed: number) => void;
   setSpeedKeys: (id: string, keys: SpeedKey[] | undefined) => void;
   cutAtTimes: (times: number[]) => void;
+  /** Removes output ranges from every track and closes the gaps. */
+  deleteRanges: (ranges: TimeRange[]) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
   setXf: (
     id: string,
@@ -369,6 +377,46 @@ const noSel = {
   selectedAudioId: null,
   selectedOverlayId: null,
 };
+
+function sliceTimeline(timeline: Segment[], cuts: number[]): Segment[] {
+  const out: Segment[] = [];
+  let acc = 0;
+  let ci = 0;
+  for (const seg of timeline) {
+    const dur = segDur(seg);
+    const localCuts: number[] = [];
+    while (ci < cuts.length && cuts[ci] < acc + dur - 0.06) {
+      if (cuts[ci] > acc + 0.06) localCuts.push(cuts[ci] - acc);
+      ci++;
+    }
+    const bounds = [0, ...localCuts, dur];
+    const srcDur = Math.max(0.0001, seg.end - seg.start);
+    const keys = normalizeKeys(seg.speedKeys);
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const l0 = bounds[i];
+      const l1 = bounds[i + 1];
+      if (l1 - l0 < 0.02) continue;
+      const src0 = sourceTimeAt(seg, l0);
+      const src1 = sourceTimeAt(seg, l1);
+      const p0 = (src0 - seg.start) / srcDur;
+      const p1 = (src1 - seg.start) / srcDur;
+      out.push({
+        ...seg,
+        id: uid(),
+        start: src0,
+        end: src1,
+        speedKeys: keys ? sliceSpeedKeys(keys, p0, p1) : undefined,
+        xf: sliceXf(seg.xf, l0, l1),
+        mask: sliceMask(seg.mask, l0, l1),
+        transition: i === 0 ? seg.transition : undefined,
+        fadeIn: i === 0 ? seg.fadeIn : 0,
+        fadeOut: i === bounds.length - 2 ? seg.fadeOut : 0,
+      });
+    }
+    acc += dur;
+  }
+  return out;
+}
 
 export const useEditorStore = create<EditorState>((set) => ({
   clips: [],
@@ -624,48 +672,74 @@ export const useEditorStore = create<EditorState>((set) => ({
         .filter((t) => Number.isFinite(t) && t > 0.06 && t < totalNow - 0.06)
         .sort((a, b) => a - b);
       if (cuts.length === 0) return {};
-
-      const out: Segment[] = [];
-      let acc = 0;
-      let ci = 0;
-      for (const seg of s.timeline) {
-        const dur = segDur(seg);
-        const localCuts: number[] = [];
-        while (ci < cuts.length && cuts[ci] < acc + dur - 0.06) {
-          if (cuts[ci] > acc + 0.06) localCuts.push(cuts[ci] - acc);
-          ci++;
-        }
-        const bounds = [0, ...localCuts, dur];
-        const srcDur = Math.max(0.0001, seg.end - seg.start);
-        const keys = normalizeKeys(seg.speedKeys);
-        for (let i = 0; i < bounds.length - 1; i++) {
-          const l0 = bounds[i];
-          const l1 = bounds[i + 1];
-          if (l1 - l0 < 0.02) continue;
-          const src0 = sourceTimeAt(seg, l0);
-          const src1 = sourceTimeAt(seg, l1);
-          const p0 = (src0 - seg.start) / srcDur;
-          const p1 = (src1 - seg.start) / srcDur;
-          out.push({
-            ...seg,
-            id: uid(),
-            start: src0,
-            end: src1,
-            speedKeys: keys ? sliceSpeedKeys(keys, p0, p1) : undefined,
-            xf: sliceXf(seg.xf, l0, l1),
-            mask: sliceMask(seg.mask, l0, l1),
-            transition: i === 0 ? seg.transition : undefined,
-            fadeIn: i === 0 ? seg.fadeIn : 0,
-            fadeOut: i === bounds.length - 2 ? seg.fadeOut : 0,
-          });
-        }
-        acc += dur;
-      }
+      const out = sliceTimeline(s.timeline, cuts);
       return {
         ...withHistory(s),
         timeline: out,
         ...noSel,
         playhead: Math.min(s.playhead, total(out)),
+      };
+    }),
+
+  deleteRanges: (ranges) =>
+    set((s) => {
+      if (s.timeline.length === 0) return {};
+      const totalNow = total(s.timeline);
+      const clean = mergeRanges(
+        ranges.map((r) => ({
+          start: Math.max(0, Math.min(r.start, totalNow)),
+          end: Math.max(0, Math.min(r.end, totalNow)),
+        }))
+      );
+      if (clean.length === 0) return {};
+      const cuts = clean
+        .flatMap((r) => [r.start, r.end])
+        .filter((t) => t > 0.02 && t < totalNow - 0.02)
+        .sort((a, b) => a - b);
+      const sliced =
+        cuts.length > 0 ? sliceTimeline(s.timeline, cuts) : s.timeline;
+
+      const kept: Segment[] = [];
+      let acc = 0;
+      for (const seg of sliced) {
+        const dur = segDur(seg);
+        if (!inRanges(clean, acc + dur / 2)) kept.push(seg);
+        acc += dur;
+      }
+      const newTotal = total(kept);
+      if (kept.length === 0 || newTotal < 0.1) return {};
+
+      const mapT = (t: number) => Math.min(newTotal, mapTime(clean, t));
+      const texts = s.texts
+        .map((text) => {
+          const start = mapT(text.start);
+          const end = mapT(text.start + text.duration);
+          return { ...text, start, duration: Math.max(0.2, end - start) };
+        })
+        .filter((text) => text.start < newTotal);
+      const audio = s.audio
+        .map((item) => {
+          const start = mapT(item.start);
+          const end = mapT(item.start + item.duration);
+          return { ...item, start, duration: Math.max(0.1, end - start) };
+        })
+        .filter((item) => item.start < newTotal);
+      const overlays = s.overlays
+        .map((item) => {
+          const start = mapT(item.start);
+          const end = mapT(item.start + item.duration);
+          return { ...item, start, duration: Math.max(0.1, end - start) };
+        })
+        .filter((item) => item.start < newTotal);
+
+      return {
+        ...withHistory(s),
+        timeline: kept,
+        texts,
+        audio,
+        overlays,
+        ...noSel,
+        playhead: mapT(s.playhead),
       };
     }),
 
