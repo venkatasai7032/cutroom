@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { exportAudioOnly, exportAudioStems } from "../../engine/audioExport";
-import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
 import { useProjectStore } from "../../store/projectStore";
 import { PLAN_LIMITS } from "../../lib/plans";
 import { bitrateFor, exportFileName, QUALITIES, type QualityId } from "../../lib/exportQuality";
+import { EXPORT_PRESETS } from "../../lib/exportPresets";
+import { useUiStore } from "../../store/uiStore";
 import { totalDuration } from "../../lib/timeline";
 import { markedRange, useExportStore } from "../../store/exportStore";
 
@@ -40,6 +41,8 @@ export default function ExportButton() {
   const resultUrl = useExportStore((s) => s.url);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
+  const setAspect = useProjectStore((s) => s.setAspect);
+  const te = lang === "te";
   const normalizeAudio = useProjectStore((s) => s.normalizeAudio);
   const targetLufs = useProjectStore((s) => s.targetLufs);
   const setNormalizeAudio = useProjectStore((s) => s.setNormalizeAudio);
@@ -158,6 +161,33 @@ export default function ExportButton() {
               </p>
             ) : (
               <>
+                <div>
+                  <p className={label}>
+                    {te ? "ప్లాట్‌ఫారమ్ ప్రీసెట్" : "Platform preset"}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    {EXPORT_PRESETS.map((p) => (
+                      <button
+                        key={p.id}
+                        disabled={busy}
+                        onClick={() => {
+                          setAspect(p.aspect);
+                          setFps(p.fps);
+                          pickResolution(p.shortSide);
+                        }}
+                        className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
+                        title={`${p.aspect} · ${p.shortSide}px · ${p.fps} fps`}
+                      >
+                        {te ? p.labelTe : p.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mb-2 mt-1 text-[10px] leading-snug text-neutral-500">
+                    {te
+                      ? "ఫ్రేమ్ ఆకారం, సైజు, ఫ్రేమ్ రేట్ ఒకే క్లిక్‌లో."
+                      : "Frame shape, size and frame rate in one click."}
+                  </p>
+                </div>
                 <div>
                   <p className={label}>Resolution</p>
                   <select
