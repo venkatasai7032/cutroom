@@ -285,3 +285,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       smooths each angle's loudness envelope, picks the dominant camera with
       hysteresis and a minimum shot length (12 cases); `autoCutMulticam` maps
       those master-time cuts onto the timeline and applies them as undoable edits.
+
+- [x] **Custom templates** — `src/lib/customRecipes.ts` validates and caps
+      saved recipes in localStorage (16 cases); `captureRecipe` reads the look,
+      transition, speed and audio defaults from the open project, and both the
+      editor and the project library list them.

@@ -6,6 +6,7 @@ import { autoVersion } from "../../engine/versions";
 import { useLutStore } from "../../store/lutStore";
 import { useOnboardingStore } from "../../store/onboardingStore";
 import { useLicenseStore } from "../../store/licenseStore";
+import { useRecipeStore } from "../../store/recipeStore";
 import {
   parseMarker,
   shouldRecover,
@@ -25,6 +26,7 @@ export default function ProjectPersistence() {
     };
     onSaveError(show);
     useOnboardingStore.getState().hydrate();
+    useRecipeStore.getState().hydrate();
     void useLicenseStore.getState().hydrate();
     void useLutStore.getState().load();
 

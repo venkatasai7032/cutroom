@@ -20,6 +20,7 @@ import {
 } from "../../lib/projects";
 import { useUiStore } from "../../store/uiStore";
 import { RECIPES } from "../../lib/recipes";
+import { useRecipeStore } from "../../store/recipeStore";
 import { applyRecipe } from "../../engine/recipes";
 import { projectPoster } from "../../engine/projectThumbs";
 
@@ -44,6 +45,8 @@ export default function ProjectLibrary() {
   const [now] = useState(() => Date.now());
   const [posters, setPosters] = useState<Record<string, string | null>>({});
   const [query, setQuery] = useState("");
+  const customRecipes = useRecipeStore((s) => s.custom);
+  const hydrateRecipes = useRecipeStore((s) => s.hydrate);
   const [sort, setSort] = useState<"recent" | "name" | "oldest">("recent");
 
   const refresh = useCallback(async () => {
@@ -52,6 +55,10 @@ export default function ProjectLibrary() {
     setUsage(space);
     setLoading(false);
   }, []);
+
+  useEffect(() => {
+    hydrateRecipes();
+  }, [hydrateRecipes]);
 
   useEffect(() => {
     let alive = true;
@@ -224,7 +231,7 @@ export default function ProjectLibrary() {
               : "The template styles every clip you import into the new project."}
           </p>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {RECIPES.map((r) => (
+            {[...RECIPES, ...customRecipes].map((r) => (
               <button
                 key={r.id}
                 onClick={() => createFromRecipe(r.id)}

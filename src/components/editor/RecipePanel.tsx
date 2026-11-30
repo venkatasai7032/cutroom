@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { RECIPES, recipeById } from "../../lib/recipes";
-import { applyRecipe } from "../../engine/recipes";
+import { RECIPES } from "../../lib/recipes";
+import { applyRecipe, captureRecipe } from "../../engine/recipes";
+import { isCustomRecipe } from "../../lib/customRecipes";
 import { useUiStore } from "../../store/uiStore";
 import { useProjectStore } from "../../store/projectStore";
+import { useRecipeStore } from "../../store/recipeStore";
 
 /** One-tap templates: aspect, look, transitions, captions and audio defaults. */
 export default function RecipePanel() {
@@ -13,7 +15,12 @@ export default function RecipePanel() {
   const [msg, setMsg] = useState("");
   const recipeId = useProjectStore((s) => s.recipeId);
   const setRecipe = useProjectStore((s) => s.setRecipe);
-  const active = recipeId ? recipeById(recipeId) : undefined;
+  const custom = useRecipeStore((s) => s.custom);
+  const addRecipe = useRecipeStore((s) => s.add);
+  const removeRecipe = useRecipeStore((s) => s.remove);
+  const suggestName = useRecipeStore((s) => s.suggestName);
+  const all = [...RECIPES, ...custom];
+  const active = recipeId ? all.find((r) => r.id === recipeId) : undefined;
 
   return (
     <details className="rounded border border-neutral-800 p-2">
@@ -42,11 +49,11 @@ export default function RecipePanel() {
         </p>
       )}
       <div className="mt-2 grid gap-1.5">
-        {RECIPES.map((r) => (
+        {all.map((r) => (
           <button
             key={r.id}
             onClick={() => setMsg(applyRecipe(r.id).message)}
-            className={`rounded border px-2 py-1.5 text-left hover:border-cyan-400 ${
+            className={`relative rounded border px-2 py-1.5 text-left hover:border-cyan-400 ${
               recipeId === r.id ? "border-cyan-400 bg-cyan-400/10" : "border-neutral-800"
             }`}
             title={r.blurb}
@@ -61,9 +68,53 @@ export default function RecipePanel() {
             <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">
               {te ? r.blurbTe : r.blurb}
             </span>
+            {isCustomRecipe(r) && (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeRecipe(r.id);
+                  setMsg(te ? "టెంప్లేట్ తొలగించాం." : "Template deleted.");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.stopPropagation();
+                    removeRecipe(r.id);
+                  }
+                }}
+                className="absolute right-1 top-1 text-[10px] text-neutral-600 hover:text-red-400"
+                title={te ? "తొలగించు" : "Delete template"}
+              >
+                ✕
+              </span>
+            )}
           </button>
         ))}
       </div>
+      <button
+        onClick={() => {
+          const name = window.prompt(
+            te ? "టెంప్లేట్ పేరు?" : "Name this template?",
+            suggestName(te ? "నా టెంప్లేట్" : "My template")
+          );
+          if (!name) return;
+          const recipe = captureRecipe(name);
+          if (!recipe) {
+            setMsg(te ? "మొదట ఒక క్లిప్ జోడించండి." : "Add a clip first.");
+            return;
+          }
+          addRecipe(recipe);
+          setMsg(
+            te
+              ? "టెంప్లేట్ సేవ్ అయింది — ఇప్పుడు అన్ని ప్రాజెక్ట్‌లలో కనిపిస్తుంది."
+              : "Saved — the template now appears for every project."
+          );
+        }}
+        className="mt-1.5 w-full rounded border border-dashed border-neutral-700 px-2 py-1 text-[10px] text-neutral-400 hover:border-cyan-400 hover:text-cyan-300"
+      >
+        {te ? "＋ ఈ ప్రాజెక్ట్‌ను టెంప్లేట్‌గా సేవ్ చేయండి" : "+ Save this project as a template"}
+      </button>
       {msg && <p className="mt-1.5 text-[11px] text-cyan-300">{msg}</p>}
     </details>
   );
