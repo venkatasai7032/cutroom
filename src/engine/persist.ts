@@ -359,8 +359,15 @@ async function runSave() {
   running = true;
   try {
     await saveProject();
-  } catch {
-    errorHandler?.("Auto-save failed. Browser storage may be full or blocked.");
+  } catch (e) {
+    const quota =
+      e instanceof DOMException &&
+      (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED");
+    errorHandler?.(
+      quota
+        ? "Storage is full — free space in Your projects, then the next edit saves."
+        : "Auto-save failed. Browser storage may be full or blocked."
+    );
   } finally {
     running = false;
     if (again) {

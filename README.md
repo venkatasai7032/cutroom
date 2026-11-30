@@ -123,6 +123,9 @@ Open `/editor` and import a video. That's it.
   and audio defaults
 - Demo project: “Try a demo project” draws three clips on-device with a canvas
   and MediaRecorder, so the editor has something to play and export instantly
+- Share sheet: send a finished export straight to WhatsApp / Instagram when the
+  browser supports the Web Share API
+- Storage guard: the media panel warns before the browser runs out of space
 - First-run checklist in the media panel tracks add → style → caption → export
 - Project library at `/projects`: many projects per browser with rename,
   duplicate, delete and a storage meter; autosave never overwrites them

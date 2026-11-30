@@ -222,3 +222,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Demo project + first-run checklist** — `src/engine/demo.ts` records
       three canvas clips on-device, adds a title and applies a recipe; the
       checklist in the media panel tracks add → style → caption → export.
+
+- [x] **Share sheet** — the export monitor hands the finished file to
+      `navigator.share`, so no upload or server is involved.
+- [x] **Storage guard** — `StorageMeter` shows usage from 75 % and links to the
+      project list; a quota failure during autosave says what to do.

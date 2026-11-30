@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useExportStore } from "../../store/exportStore";
 
 /**
@@ -12,8 +13,25 @@ export default function ExportMonitor() {
   const cancel = useExportStore((s) => s.cancel);
   const togglePause = useExportStore((s) => s.togglePause);
   const dismiss = useExportStore((s) => s.dismiss);
+  const [shareMsg, setShareMsg] = useState("");
 
   if (!running && !url && !error) return null;
+
+  async function share() {
+    if (!url) return;
+    setShareMsg("");
+    try {
+      const blob = await (await fetch(url)).blob();
+      const file = new File([blob], fileName || "cutroom-export.mp4", { type: blob.type });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Made with Cutroom" });
+      } else {
+        setShareMsg("Sharing files is not supported here — use Download.");
+      }
+    } catch (e) {
+      setShareMsg(e instanceof Error ? e.message : "Could not share.");
+    }
+  }
 
   return (
     <div className="fixed bottom-3 right-3 z-[60] w-60 rounded-lg border border-neutral-700 bg-neutral-950/95 p-2.5 text-xs text-neutral-100 shadow-xl">
@@ -40,7 +58,7 @@ export default function ExportMonitor() {
         </div>
       )}
       <p className="mt-1 truncate text-[10px] text-neutral-500">
-        {error || phase || fileName}
+        {shareMsg || error || phase || fileName}
       </p>
       <div className="mt-2 flex gap-1">
         {running ? (
@@ -68,6 +86,14 @@ export default function ExportMonitor() {
               >
                 Download
               </a>
+            )}
+            {url && (
+              <button
+                onClick={() => void share()}
+                className="flex-1 rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700"
+              >
+                Share
+              </button>
             )}
             <button
               onClick={dismiss}
