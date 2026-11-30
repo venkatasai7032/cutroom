@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { initPersistence, onSaveError } from "../../engine/persist";
+import { autoVersion } from "../../engine/versions";
 import { useLutStore } from "../../store/lutStore";
 
 export default function ProjectPersistence() {
@@ -19,8 +20,21 @@ export default function ProjectPersistence() {
     initPersistence().then((restored) => {
       if (restored) show("Restored your last project.");
     });
+
+    // Version history: an automatic snapshot every few minutes and one when
+    // the tab goes to the background.
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void autoVersion();
+    }, 3 * 60 * 1000);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void autoVersion();
+    };
+    document.addEventListener("visibilitychange", onHide);
+
     return () => {
       alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onHide);
     };
   }, []);
 

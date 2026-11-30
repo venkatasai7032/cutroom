@@ -23,6 +23,7 @@ import AdjustmentPanel from "./AdjustmentPanel";
 import PreviewQuality from "./PreviewQuality";
 import ShortcutEditor from "./ShortcutEditor";
 import CollabPanel from "./CollabPanel";
+import VersionPanel from "./VersionPanel";
 import ProjectBackup from "./ProjectBackup";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
@@ -137,6 +138,7 @@ export default function MediaPanel() {
       <AutoTools />
       <BeatTools />
       <CollabPanel />
+      <VersionPanel />
       <ProjectBackup />
       <NewProjectButton />
       <ul className="flex-1 space-y-2 overflow-y-auto">

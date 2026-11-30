@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Version history** — auto and manual snapshots in IndexedDB, restore any
+      of the last 12.
 - [x] **Collaboration (local live session)** — tabs share the edit list over
       BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
