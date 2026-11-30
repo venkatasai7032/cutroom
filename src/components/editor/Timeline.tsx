@@ -789,6 +789,22 @@ export default function Timeline() {
                     } ${dropAt === index ? "ring-2 ring-inset ring-amber-400" : ""}`}
                     style={{ width: w }}
                   >
+                    {(seg.audioLead ?? 0) > 0 && (
+                      <span
+                        className="pointer-events-none absolute bottom-0.5 left-0.5 z-20 rounded bg-cyan-500/80 px-0.5 text-[9px] leading-3 font-bold text-black"
+                        title={`J cut — sound starts ${(seg.audioLead ?? 0).toFixed(2)}s early`}
+                      >
+                        J
+                      </span>
+                    )}
+                    {(seg.audioTail ?? 0) > 0 && (
+                      <span
+                        className="pointer-events-none absolute bottom-0.5 right-4 z-20 rounded bg-cyan-500/80 px-0.5 text-[9px] leading-3 font-bold text-black"
+                        title={`L cut — sound runs ${(seg.audioTail ?? 0).toFixed(2)}s late`}
+                      >
+                        L
+                      </span>
+                    )}
                     <span
                       draggable
                       onDragStart={(e) => {

@@ -8,7 +8,7 @@ import {
   splitXf,
 } from "../lib/xform";
 import { segDur } from "../lib/timeline";
-import { clampOverlap } from "../lib/jlCut";
+import { applyEverywhere, clampOverlap } from "../lib/jlCut";
 import { rollEdit } from "../lib/roll";
 import {
   normalizeKeys,
@@ -362,6 +362,8 @@ type EditorState = {
   setVolume: (id: string, volume: number) => void;
   /** J / L cut: shifts the clip's sound against its picture (0 - 2 s each way). */
   setAudioOverlap: (id: string, patch: { lead?: number; tail?: number }) => void;
+  /** J / L preset over every cut in one undoable step. */
+  applyOverlapsToAll: (lead: number, tail: number) => void;
   updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
   /** Multicam: repoints a segment at another angle and its source range. */
   switchSegmentClip: (id: string, clipId: string, start: number, end: number) => void;
@@ -796,6 +798,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           : seg
       ),
     })),
+  applyOverlapsToAll: (lead, tail) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: applyEverywhere(s.timeline, lead, tail),
+    })),
+
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),

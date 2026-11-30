@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { JL_PRESETS } from "../../lib/jlCut";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
 import TransitionControls from "./TransitionControls";
@@ -55,6 +57,8 @@ export default function PropertiesPanel() {
   const clips = useEditorStore((s) => s.clips);
   const setVolume = useEditorStore((s) => s.setVolume);
   const setAudioOverlap = useEditorStore((s) => s.setAudioOverlap);
+  const applyOverlapsToAll = useEditorStore((s) => s.applyOverlapsToAll);
+  const [jlMsg, setJlMsg] = useState("");
   const updateSegment = useEditorStore((s) => s.updateSegment);
   const updateText = useEditorStore((s) => s.updateText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
@@ -698,6 +702,33 @@ export default function PropertiesPanel() {
                 </label>
               ))}
             </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {JL_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    beginEdit();
+                    setAudioOverlap(seg.id, { lead: p.lead, tail: p.tail });
+                  }}
+                  className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
+                >
+                  {p.labelTe}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  const preset = JL_PRESETS[2];
+                  beginEdit();
+                  applyOverlapsToAll(preset.lead, preset.tail);
+                  setJlMsg("పోడ్‌క్యాస్ట్ జాయిన్స్ అన్ని కట్స్‌కి వర్తించాయి.");
+                }}
+                className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
+                title="Set the podcast overlap on every cut in the timeline"
+              >
+                ⇄ అన్ని కట్స్‌కి
+              </button>
+            </div>
+            {jlMsg && <p className="mt-1 text-[10px] text-cyan-300">{jlMsg}</p>}
             <p className="mt-1 text-[10px] leading-snug text-neutral-500">
               Sound can only reach into the clip&apos;s own handles; trim a little
               extra first if a slider stops early.

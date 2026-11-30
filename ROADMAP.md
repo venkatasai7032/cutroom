@@ -300,3 +300,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       picture, limited by the handles that really exist in the file (19 cases);
       `AudioMixPlayback` mixes the soundtrack with Web Audio whenever an overlap
       is set, and `renderAudio` schedules the same windows so the export matches.
+- [x] **J / L presets** — four one-tap joins plus "apply to every cut" (12 cases);
+      the timeline marks each offset with a J or L badge so the state is visible
+      without opening the properties panel.

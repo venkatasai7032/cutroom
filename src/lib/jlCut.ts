@@ -118,3 +118,50 @@ export function describeOverlap(lead: number, tail: number): string {
   if (t) parts.push(`sound ${t.toFixed(2)}s late (L)`);
   return parts.join(" · ");
 }
+
+export type OverlapPreset = {
+  id: string;
+  label: string;
+  labelTe: string;
+  /** Output seconds the sound starts before the picture. */
+  lead: number;
+  /** Output seconds the sound runs past the picture. */
+  tail: number;
+};
+
+/** One-tap joins, from a surgical clean cut to a loose film-style overlap. */
+export const JL_PRESETS: OverlapPreset[] = [
+  { id: "clean", label: "Clean cut", labelTe: "క్లీన్ కట్", lead: 0, tail: 0 },
+  { id: "soft", label: "Soft 0.25s", labelTe: "సాఫ్ట్ 0.25s", lead: 0.25, tail: 0.25 },
+  { id: "podcast", label: "Podcast 0.6s", labelTe: "పోడ్‌క్యాస్ట్ 0.6s", lead: 0.6, tail: 0.4 },
+  { id: "cinema", label: "Cinematic 1.2s", labelTe: "సినిమాటిక్ 1.2s", lead: 1.2, tail: 0.6 },
+];
+
+export function presetById(id: string): OverlapPreset | undefined {
+  return JL_PRESETS.find((p) => p.id === id);
+}
+
+/**
+ * Spreads one preset over every cut: each clip's sound comes in early (except
+ * the very first, which has nothing before it) and stays a touch past its
+ * picture (except the last). Silent, reversed and speed-ramped clips are left
+ * alone, since an overlap would mean nothing to them.
+ */
+export function applyEverywhere<
+  T extends SegLike & { id?: string }
+>(timeline: T[], lead: number, tail: number): T[] {
+  const l = clampOverlap(lead);
+  const t = clampOverlap(tail);
+  const last = timeline.length - 1;
+  return timeline.map((seg, i) => {
+    if (seg.reverse || (Array.isArray(seg.speedKeys) && seg.speedKeys.length > 1)) {
+      return seg;
+    }
+    const next = { ...seg } as T & { audioLead?: number; audioTail?: number };
+    if (i === 0 || l <= 0) delete next.audioLead;
+    else next.audioLead = l;
+    if (i === last || t <= 0) delete next.audioTail;
+    else next.audioTail = t;
+    return next;
+  });
+}
