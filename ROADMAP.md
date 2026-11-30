@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Multi-select and groups** — shift-click, group/ungroup, block duplicate
+      and block delete, all undoable.
 - [x] **Adjustment layers** — timed grade spans on the ruler that grade every
       clip beneath them; presets, sliders, undo, saved with the project.
 - [x] **Caption translation** — NLLB-200 runs locally and rewrites every caption

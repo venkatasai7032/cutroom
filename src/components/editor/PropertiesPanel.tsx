@@ -69,6 +69,12 @@ export default function PropertiesPanel() {
   const toggleCutout = useEditorStore((s) => s.toggleCutout);
   const moveOverlayOrder = useEditorStore((s) => s.moveOverlayOrder);
   const playhead = useEditorStore((s) => s.playhead);
+  const selectedIds = useEditorStore((s) => s.selectedSegmentIds);
+  const groupSelected = useEditorStore((s) => s.groupSelected);
+  const ungroupSelected = useEditorStore((s) => s.ungroupSelected);
+  const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
+  const multiCount =
+    selectedIds.length + (seg && !selectedIds.includes(seg.id) ? 1 : 0);
 
   const label = "mb-1 flex justify-between text-neutral-500";
   const field =
@@ -557,6 +563,57 @@ export default function PropertiesPanel() {
         <p className="text-xs text-neutral-500">
           Tip: drag the text in the preview to change its position.
         </p>
+      </div>
+    );
+  }
+
+  if (multiCount > 1) {
+    const grouped = selectedIds.some(
+      (id) => timeline.find((x) => x.id === id)?.groupId
+    );
+    return (
+      <div className="space-y-3 text-sm">
+        <h2 className="font-semibold">Properties</h2>
+        <p className="text-neutral-400">
+          {multiCount} clips selected{grouped ? " · group" : ""}
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            onClick={groupSelected}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Group
+          </button>
+          <button
+            onClick={ungroupSelected}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700 disabled:opacity-40"
+            disabled={!grouped}
+          >
+            Ungroup
+          </button>
+          <button
+            onClick={duplicateSelected}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Duplicate
+          </button>
+          <button
+            onClick={deleteSelected}
+            className="rounded bg-red-500/15 px-2 py-1.5 text-xs text-red-300 hover:bg-red-500/25"
+          >
+            Delete
+          </button>
+        </div>
+        <p className="text-xs leading-snug text-neutral-500">
+          Shift-click clips on the timeline to add them. Grouped clips select,
+          duplicate and delete together.
+        </p>
+        <button
+          onClick={() => useEditorStore.getState().selectSegment(seg?.id ?? null)}
+          className="text-xs text-neutral-500 underline hover:text-neutral-300"
+        >
+          Edit just the highlighted clip
+        </button>
       </div>
     );
   }

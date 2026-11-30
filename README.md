@@ -51,6 +51,8 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Multi-select and groups: shift-click clips, group them so they select together,
+  then duplicate or delete the whole block
 - Adjustment layers: a timed grade/filter layer that colours every clip under
   it, previewed with a backdrop filter and baked into the export
 - Caption translation: NLLB-200 in the browser turns captions and titles into

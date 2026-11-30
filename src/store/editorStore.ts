@@ -109,6 +109,8 @@ export type Segment = {
   reverse?: boolean;
   /** Imported .cube LUT applied to this clip. */
   lutId?: string;
+  /** Segments sharing a group id select and delete together. */
+  groupId?: string;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
@@ -281,6 +283,8 @@ type EditorState = {
   overlays: OverlayItem[];
   adjustments: Adjustment[];
   selectedSegmentId: string | null;
+  /** Extra selected clips for multi-select and groups. */
+  selectedSegmentIds: string[];
   selectedTextId: string | null;
   selectedAudioId: string | null;
   selectedOverlayId: string | null;
@@ -293,7 +297,10 @@ type EditorState = {
   addClip: (clip: Clip) => void;
   addToTimeline: (clipId: string) => void;
   removeClip: (id: string) => void;
-  selectSegment: (id: string | null) => void;
+  selectSegment: (id: string | null, additive?: boolean) => void;
+  /** Links the current selection into one group. */
+  groupSelected: () => void;
+  ungroupSelected: () => void;
   selectText: (id: string | null) => void;
   selectAudio: (id: string | null) => void;
   selectOverlay: (id: string | null) => void;
@@ -381,6 +388,9 @@ const restore = (s: EditorState, p: Snapshot) => ({
   selectedSegmentId: p.timeline.some((x) => x.id === s.selectedSegmentId)
     ? s.selectedSegmentId
     : null,
+  selectedSegmentIds: s.selectedSegmentIds.filter((id) =>
+    p.timeline.some((x) => x.id === id)
+  ),
   selectedTextId: p.texts.some((x) => x.id === s.selectedTextId)
     ? s.selectedTextId
     : null,
@@ -396,6 +406,7 @@ const restore = (s: EditorState, p: Snapshot) => ({
 
 const noSel = {
   selectedSegmentId: null,
+  selectedSegmentIds: [] as string[],
   selectedTextId: null,
   selectedAudioId: null,
   selectedOverlayId: null,
@@ -500,7 +511,63 @@ export const useEditorStore = create<EditorState>((set) => ({
       };
     }),
 
-  selectSegment: (id) => set({ ...noSel, selectedSegmentId: id }),
+  selectSegment: (id, additive) =>
+    set((s) => {
+      if (!id) return { ...noSel, selectedSegmentId: null };
+      const seg = s.timeline.find((x) => x.id === id);
+      const groupIds = seg?.groupId
+        ? s.timeline.filter((x) => x.groupId === seg.groupId).map((x) => x.id)
+        : [id];
+      if (additive) {
+        const base = s.selectedSegmentIds.length
+          ? s.selectedSegmentIds
+          : s.selectedSegmentId
+            ? [s.selectedSegmentId]
+            : [];
+        const current = base.includes(id)
+          ? base.filter((x) => x !== id)
+          : [...new Set([...base, ...groupIds])];
+        return {
+          ...noSel,
+          selectedSegmentIds: current,
+          selectedSegmentId: current.includes(id)
+            ? id
+            : current[current.length - 1] ?? null,
+        };
+      }
+      return {
+        ...noSel,
+        selectedSegmentId: id,
+        selectedSegmentIds: groupIds.length > 1 ? groupIds : [],
+      };
+    }),
+
+  groupSelected: () =>
+    set((s) => {
+      const ids = new Set(s.selectedSegmentIds);
+      if (s.selectedSegmentId) ids.add(s.selectedSegmentId);
+      if (ids.size < 2) return {};
+      const groupId = uid();
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) =>
+          ids.has(x.id) ? { ...x, groupId } : x
+        ),
+        selectedSegmentIds: [...ids],
+      };
+    }),
+
+  ungroupSelected: () =>
+    set((s) => {
+      const ids = new Set(s.selectedSegmentIds);
+      if (s.selectedSegmentId) ids.add(s.selectedSegmentId);
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) =>
+          ids.has(x.id) && x.groupId ? { ...x, groupId: undefined } : x
+        ),
+      };
+    }),
   selectText: (id) => set({ ...noSel, selectedTextId: id }),
   selectAudio: (id) => set({ ...noSel, selectedAudioId: id }),
   selectOverlay: (id) => set({ ...noSel, selectedOverlayId: id }),
@@ -596,12 +663,15 @@ export const useEditorStore = create<EditorState>((set) => ({
           selectedOverlayId: null,
         };
       }
-      if (!s.selectedSegmentId) return {};
-      const timeline = s.timeline.filter((x) => x.id !== s.selectedSegmentId);
+      const ids = new Set(s.selectedSegmentIds);
+      if (s.selectedSegmentId) ids.add(s.selectedSegmentId);
+      if (ids.size === 0) return {};
+      const timeline = s.timeline.filter((x) => !ids.has(x.id));
       return {
         ...withHistory(s),
         timeline,
         selectedSegmentId: null,
+        selectedSegmentIds: [],
         playhead: Math.min(s.playhead, total(timeline)),
       };
     }),
@@ -1338,20 +1408,27 @@ export const useEditorStore = create<EditorState>((set) => ({
           selectedOverlayId: item.id,
         };
       }
-      const seg = s.timeline.find((x) => x.id === s.selectedSegmentId);
-      if (!seg) return {};
-      const idx = s.timeline.findIndex((x) => x.id === seg.id);
-      const copy: Segment = { ...seg, id: uid() };
+      // Multi-selection duplicates as one block, right after the last pick.
+      const ids = new Set(s.selectedSegmentIds);
+      if (s.selectedSegmentId) ids.add(s.selectedSegmentId);
+      const picked = s.timeline.filter((x) => ids.has(x.id));
+      if (picked.length === 0) return {};
+      const lastIdx = s.timeline.reduce(
+        (last, x, i) => (ids.has(x.id) ? i : last),
+        -1
+      );
+      const copies: Segment[] = picked.map((seg) => ({ ...seg, id: uid() }));
       const timeline = [
-        ...s.timeline.slice(0, idx + 1),
-        copy,
-        ...s.timeline.slice(idx + 1),
+        ...s.timeline.slice(0, lastIdx + 1),
+        ...copies,
+        ...s.timeline.slice(lastIdx + 1),
       ];
       return {
         ...withHistory(s),
         timeline,
         ...noSel,
-        selectedSegmentId: copy.id,
+        selectedSegmentId: copies[0]?.id ?? null,
+        selectedSegmentIds: copies.length > 1 ? copies.map((c) => c.id) : [],
       };
     }),
 

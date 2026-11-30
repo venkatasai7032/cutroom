@@ -99,6 +99,7 @@ export default function Timeline() {
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const isRecording = useEditorStore((s) => s.isRecording);
   const selectedId = useEditorStore((s) => s.selectedSegmentId);
+  const selectedIds = useEditorStore((s) => s.selectedSegmentIds);
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
   const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
@@ -638,12 +639,18 @@ export default function Timeline() {
             <div className="mt-3 flex h-16">
               {timeline.map((seg) => {
                 const clip = clips.find((c) => c.id === seg.clipId);
-                const selected = seg.id === selectedId;
+                const selected =
+                  seg.id === selectedId || selectedIds.includes(seg.id);
                 const w = segDur(seg) * pps;
                 return (
                   <div
                     key={seg.id}
-                    onClick={() => selectSegment(seg.id)}
+                    onClick={(e) =>
+                      selectSegment(
+                        seg.id,
+                        e.shiftKey || e.metaKey || e.ctrlKey
+                      )
+                    }
                     className={`relative h-full shrink-0 overflow-hidden rounded border text-xs ${
                       selected
                         ? "border-cyan-400 bg-cyan-900/60"
