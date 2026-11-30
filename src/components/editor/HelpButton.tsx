@@ -70,6 +70,32 @@ export default function HelpButton() {
             </ol>
 
             <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-cyan-300">
+              {te ? "కొత్త టూల్స్" : "New tools"}
+            </h3>
+            <ul className="mt-1 space-y-1 text-[12px] leading-snug text-neutral-300">
+              {(te
+                ? [
+                    "🎙 మల్టీక్యామ్: యాంగిల్స్ సింక్ చేసి 1-9 నొక్కి కట్ చేయండి; మాట మారినప్పుడు ⚡ ఆటో కట్.",
+                    "🔊 సౌండ్ లాక్: Multicam లో ఒక కెమెరా సంఖ్యను నొక్కితే ఆ ఒకే ట్రాక్ అన్ని కట్‌ల కింద నడుస్తుంది.",
+                    "🎚 J / L కట్: Properties లో సౌండ్‌ను ±1.5s జరపండి లేదా ప్రీసెట్ నొక్కండి.",
+                    "📈 వాల్యూమ్ లైన్: క్లిప్/మ్యూజిక్ మీద లైన్ గీయండి; “మాట కింద ఆటో-డక్” ఒక క్లిక్.",
+                    "✂️ “కట్స్ పాజ్‌లకు” — ఆటో కట్స్ మాటను కత్తిరించకుండా చేస్తుంది.",
+                    "🗂️ సీక్వెన్స్: వేరే ప్రాజెక్ట్‌ను లోపలికి చేర్చి, గ్రూప్‌ను ▾ తో మడతపెట్టి, ⤓ తో మళ్లీ ప్రాజెక్ట్‌గా సేవ్ చేయండి.",
+                  ]
+                : [
+                    "🎙 Multicam: sync the angles, press 1-9 to cut, ⚡ auto-cut when the speaker changes.",
+                    "🔊 Sound lock: tap a camera number to keep that one track under every cut.",
+                    "🎚 J / L cuts: shift the sound ±1.5 s in Properties, or use a preset.",
+                    "📈 Volume line: draw the level on a clip or a music track; “Duck under speech” does it for you.",
+                    "✂️ “Cuts on the pause” nudges auto cuts off the first consonant.",
+                    "🗂️ Sequences: insert another project, fold the group with ▾ and save it back out with ⤓.",
+                  ]
+              ).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+
+            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-cyan-300">
               {te ? "షార్ట్‌కట్స్" : "Shortcuts"}
             </h3>
             <dl className="mt-1 grid grid-cols-2 gap-1">
