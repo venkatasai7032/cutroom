@@ -73,6 +73,8 @@ Open `/editor` and import a video. That's it.
 - Platform presets: Reels / Shorts, YouTube 4K or 1080p, square, 4:5 and 21:9
   set the frame shape, size and frame rate in one click (the active preset is
   highlighted)
+- Project check: verify every clip still has its media, see how much space the
+  browser holds and clean up files nothing points at any more
 - Track locks: V / A / T chips lock the picture, music or text track against
   trims, moves, splits and deletes — a refused edit says so in a toast instead
   of silently doing nothing

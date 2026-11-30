@@ -366,3 +366,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       range, so the WAV export and both stems match a range video export.
 - [x] **Any target length** — the fit panel also takes a typed length next to
       the 15 / 30 / 60 / 90 s chips.
+- [x] **Project check** — `src/lib/health.ts` compares the clips an edit needs
+      with the media actually in the browser and counts leftovers (8 cases); the
+      panel also offers the existing garbage collection, so space can be
+      reclaimed without guessing.
