@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import { initPersistence, onSaveError } from "../../engine/persist";
 import { autoVersion } from "../../engine/versions";
 import { useLutStore } from "../../store/lutStore";
+import {
+  parseMarker,
+  shouldRecover,
+  snapshotDue,
+  SESSION_KEY,
+} from "../../lib/crashGuard";
 
 export default function ProjectPersistence() {
   const [toast, setToast] = useState("");
@@ -17,15 +23,46 @@ export default function ProjectPersistence() {
     };
     onSaveError(show);
     void useLutStore.getState().load();
+
+    // Crash recovery: a marker survives an unclean exit. If it is recent, the
+    // last session died, so say so and snapshot immediately.
+    let crashed = false;
+    try {
+      crashed = shouldRecover(parseMarker(localStorage.getItem(SESSION_KEY)), Date.now());
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({ openedAt: Date.now(), project: "default" })
+      );
+    } catch {
+      // storage is optional
+    }
+    const closeMarker = () => {
+      try {
+        localStorage.removeItem(SESSION_KEY);
+      } catch {
+        // storage is optional
+      }
+    };
+    window.addEventListener("pagehide", closeMarker);
+
     initPersistence().then((restored) => {
-      if (restored) show("Restored your last project.");
+      if (crashed && restored) {
+        show("Recovered your work after an unexpected close.");
+        void autoVersion();
+      } else if (restored) {
+        show("Restored your last project.");
+      }
     });
 
-    // Version history: an automatic snapshot every few minutes and one when
-    // the tab goes to the background.
+    // Version history: an automatic snapshot every minute and one when the tab
+    // goes to the background, so a crash costs at most a minute of work.
+    let lastSnapshot = Date.now();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void autoVersion();
-    }, 3 * 60 * 1000);
+      if (document.visibilityState !== "visible") return;
+      if (!snapshotDue(lastSnapshot, Date.now())) return;
+      lastSnapshot = Date.now();
+      void autoVersion();
+    }, 15_000);
     const onHide = () => {
       if (document.visibilityState === "hidden") void autoVersion();
     };
@@ -35,6 +72,7 @@ export default function ProjectPersistence() {
       alive = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", closeMarker);
     };
   }, []);
 

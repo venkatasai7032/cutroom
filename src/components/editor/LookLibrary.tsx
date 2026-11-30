@@ -1,5 +1,6 @@
 "use client";
 
+import StylePackPanel from "./StylePackPanel";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import {
@@ -103,6 +104,9 @@ export default function LookLibrary() {
         Plugin hook: <code>window.Cutroom.registerLook({"{ name, fx }"})</code> adds
         a look from any script or the browser console.
       </p>
+      <div className="mt-2">
+        <StylePackPanel />
+      </div>
     </details>
   );
 }

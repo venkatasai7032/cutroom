@@ -112,6 +112,12 @@ Open `/editor` and import a video. That's it.
   number plates, bystanders) instead of cutting it out — segments and layers
 - Beat-matched ramps: “Match next beat” eases a clip's speed so it ends exactly
   on the next beat marker
+- Multicam audio sync: “Sync audio with previous clip” compares both clips'
+  loudness envelopes on the device and shifts the in/out points to line up
+- Style packs: export your looks and project settings to one JSON file and
+  import them on another device
+- Crash recovery: the session marker survives a crash and the work comes back
+  from the one-minute autosnapshot
 - Roll edits: hold Alt while dragging a clip edge to move the shared cut point
   between two clips without changing the length of the sequence
 - Bookmarks: colour-coded markers on the ruler that snap, seek on click and

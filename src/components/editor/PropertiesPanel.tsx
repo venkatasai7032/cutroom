@@ -12,6 +12,7 @@ import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
 import CutoutControl from "./CutoutControl";
 import TrackButton from "./TrackButton";
+import SyncAudioButton from "./SyncAudioButton";
 import MaskControls from "./MaskControls";
 import PenMaskControls from "./PenMaskControls";
 import SplitScreenControls from "./SplitScreenControls";
@@ -695,6 +696,7 @@ export default function PropertiesPanel() {
           </button>
           <StabilizeButton segId={seg.id} />
           <SplitScreenControls segId={seg.id} />
+          <SyncAudioButton segId={seg.id} />
           <PenMaskControls segId={seg.id} />
           <MaskControls
             value={seg.mask}

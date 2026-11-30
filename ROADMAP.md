@@ -200,3 +200,12 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Beat-matched speed ramps** — `src/lib/beatRamp.ts` bisects the speed
       that makes a clip land on the next beat, easing in from normal speed;
       exposed as “Match next beat” in the speed panel.
+
+- [x] **Multicam audio sync** — `src/lib/sync.ts` builds 20 ms peak envelopes
+      and finds the best cross-correlation shift; the clip inspector's
+      “Sync audio with previous clip” bakes the offset into the in/out points.
+- [x] **Style packs** — `src/lib/stylePack.ts` exports looks + aspect, loudness,
+      denoise and ducking settings to a JSON file and merges them back in.
+- [x] **Crash recovery** — a session marker plus one-minute autosnapshots:
+      an unclean exit is detected on the next visit and the work is restored.
+- [x] **Shortcut tooltips** — timeline buttons show the live binding.

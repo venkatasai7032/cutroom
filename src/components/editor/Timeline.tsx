@@ -25,6 +25,7 @@ import Waveform from "./Waveform";
 import { useProjectStore } from "../../store/projectStore";
 import { useUiStore } from "../../store/uiStore";
 import { t as tr } from "../../lib/i18n";
+import { formatCombo } from "../../lib/shortcuts";
 import { findAction } from "../../lib/shortcuts";
 
 const ROW_H = 36;
@@ -477,19 +478,23 @@ export default function Timeline() {
 
   const btn =
     "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-2 text-xs font-medium hover:bg-neutral-700 disabled:opacity-40 md:px-2.5 md:py-1 md:text-sm";
+  const hint = (label: string, action: keyof typeof bindings) => {
+    const combo = formatCombo(bindings[action] ?? "");
+    return combo ? `${label} (${combo})` : label;
+  };
   const recBtn =
     "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-500 md:px-2.5 md:py-1 md:text-sm";
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-800 px-2 py-1.5 text-sm md:py-2">
-        <button onClick={togglePlay} className={btn}>
+        <button onClick={togglePlay} className={btn} title={hint(isPlaying ? "Pause" : "Play", "play")}>
           {isPlaying ? tr(lang, "pause") : tr(lang, "play")}
         </button>
-        <button onClick={splitAtPlayhead} className={btn} title="Split at playhead (S)">
+        <button onClick={splitAtPlayhead} className={btn} title={hint("Split at playhead", "split")}>
           {tr(lang, "split")}
         </button>
-        <button onClick={addText} disabled={total === 0} className={btn} title="Add text (T)">
+        <button onClick={addText} disabled={total === 0} className={btn} title={hint("Add text", "text")}>
           + {tr(lang, "text")}
         </button>
         <button onClick={toggleRecord} className={isRecording ? recBtn : btn}>
@@ -504,18 +509,18 @@ export default function Timeline() {
             !selectedOverlayId
           }
           className={btn}
-          title="Duplicate (Ctrl+D)"
+          title={hint("Duplicate", "duplicate")}
         >
           {tr(lang, "duplicate")}
         </button>
-        <button onClick={copySelected} className={btn} title="Copy (Ctrl+C)">
+        <button onClick={copySelected} className={btn} title={hint("Copy", "copy")}>
           Copy
         </button>
         <button
           onClick={pasteClipboard}
           disabled={!clipboard}
           className={btn}
-          title="Paste at playhead (Ctrl+V)"
+          title={hint("Paste at playhead", "paste")}
         >
           Paste
         </button>
@@ -525,13 +530,14 @@ export default function Timeline() {
             !selectedId && !selectedTextId && !selectedAudioId && !selectedOverlayId
           }
           className={btn}
+          title={hint("Delete", "delete")}
         >
           {tr(lang, "del")}
         </button>
-        <button onClick={undo} disabled={!canUndo} className={btn}>
+        <button onClick={undo} disabled={!canUndo} className={btn} title={hint("Undo", "undo")}>
           {tr(lang, "undo")}
         </button>
-        <button onClick={redo} disabled={!canRedo} className={btn}>
+        <button onClick={redo} disabled={!canRedo} className={btn} title={hint("Redo", "redo")}>
           {tr(lang, "redo")}
         </button>
         <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-neutral-400">
