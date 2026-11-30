@@ -42,6 +42,8 @@ speed. This is the plan.
       BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
       safe-area insets and a proper mobile viewport.
+- [x] **Preview softness** — an extra preview-only blur plus a software mask
+      feather fallback for Safari.
 - [x] **Proxy preview** — a fast low-resolution preview that skips heavy effects
       while the export stays full quality.
 - [x] **Telugu UI** — English ⇄ తెలుగు switch for the editor chrome, remembered

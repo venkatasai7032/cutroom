@@ -1,3 +1,5 @@
+import { boxBlurAlpha, canvasFiltersSupported } from "./blur";
+
 export type MaskShape = "linear" | "circle" | "rect";
 
 export type MaskValues = {
@@ -127,8 +129,9 @@ function maskCanvas(
     ctx.restore();
   };
 
+  const canFilter = canvasFiltersSupported();
   try {
-    ctx.filter = blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : "none";
+    ctx.filter = canFilter && blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : "none";
   } catch {
     ctx.filter = "none";
   }
@@ -138,7 +141,7 @@ function maskCanvas(
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = "destination-out";
     try {
-      ctx.filter = blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : "none";
+      ctx.filter = canFilter && blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : "none";
     } catch {
       ctx.filter = "none";
     }
@@ -149,6 +152,14 @@ function maskCanvas(
 
   ctx.filter = "none";
   ctx.globalCompositeOperation = "source-over";
+
+  // Older Safari: blur the mask alpha by hand so feathers still work.
+  if (!canFilter && blur > 0.4) {
+    const img = ctx.getImageData(0, 0, W, H);
+    boxBlurAlpha(img.data, W, H, Math.min(40, blur * 0.45));
+    ctx.putImageData(img, 0, 0);
+  }
+
   cacheKey = key;
   return c;
 }

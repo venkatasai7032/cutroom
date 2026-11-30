@@ -60,6 +60,8 @@ Open `/editor` and import a video. That's it.
   sync over a BroadcastChannel and media comes from the local cache
 - Phone layout: bottom tab sheets, taller transport buttons, pinch-to-zoom on the
   timeline and safe-area spacing
+- Preview softness: blur the preview without touching the export, and mask
+  feathers fall back to a software blur on browsers without canvas filters
 - Fast proxy preview: edit at up to 854px wide with heavy effects skipped, then
   export at full quality
 - Telugu UI: switch the editor between English and తెలుగు; the choice is remembered

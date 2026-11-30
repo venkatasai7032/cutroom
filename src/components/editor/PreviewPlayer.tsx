@@ -40,6 +40,7 @@ export default function PreviewPlayer() {
   const luts = useLutStore((s) => s.luts);
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
   const fastPreview = useProjectStore((s) => s.fastPreview);
+  const softness = useProjectStore((s) => s.previewSoftness);
   const adjustments = useEditorStore((s) => s.adjustments);
   const penEditId = useEditorStore((s) => s.penEditId);
   const addPenPoint = useEditorStore((s) => s.addPenPoint);
@@ -67,6 +68,10 @@ export default function PreviewPlayer() {
   const stageH = stageW / ratio;
   const heavyFx = !fastPreview;
   const fxCss = fxToPreviewCss(seg?.fx, stageH, seg?.id);
+  // Preview softness blurs only the preview, so exports stay crisp.
+  const soft = softness > 0.01 ? `blur(${(softness * 0.45).toFixed(2)}px)` : "";
+  const softFilter = (base: string) =>
+    soft ? `${base === "none" ? "" : base} ${soft}`.trim() : base;
   const lutFor = (id?: string) => luts.find((l) => l.id === id) ?? null;
 
   // Transition state (outgoing = a, incoming = b)
@@ -245,7 +250,9 @@ export default function PreviewPlayer() {
           className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           style={{
             visibility: tr && otherClip ? "visible" : "hidden",
-            filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
+            filter: softFilter(
+              fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id)
+            ),
             zIndex: mainTop ? 1 : 2,
             ...otherStyle,
           }}
@@ -261,7 +268,9 @@ export default function PreviewPlayer() {
             lut={lutFor(otherSeg.lutId)}
             className="pointer-events-none absolute inset-0"
             style={{
-              filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
+              filter: softFilter(
+                fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id)
+              ),
               zIndex: mainTop ? 1 : 2,
               ...otherStyle,
             }}
@@ -274,7 +283,7 @@ export default function PreviewPlayer() {
             clip ? "" : "hidden"
           }`}
           style={{
-            filter: fxCss,
+            filter: softFilter(fxCss),
             zIndex: mainTop ? 2 : 1,
             ...mainStyle,
             clipPath: penClipPath(seg?.pen),
@@ -294,7 +303,7 @@ export default function PreviewPlayer() {
             lut={lutFor(seg.lutId)}
             className="pointer-events-none absolute inset-0"
             style={{
-              filter: fxCss,
+              filter: softFilter(fxCss),
               zIndex: mainTop ? 2 : 1,
               ...mainStyle,
               clipPath: penClipPath(seg?.pen),

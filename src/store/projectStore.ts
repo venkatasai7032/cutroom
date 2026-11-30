@@ -17,10 +17,13 @@ type ProjectState = {
   voiceEnhance: boolean;
   /** Low-resolution preview that skips heavy effects, export stays full quality. */
   fastPreview: boolean;
+  /** Extra blur applied only to the preview (0 - 3 px); export stays sharp. */
+  previewSoftness: number;
   setDuckMusic: (v: boolean) => void;
   /** Broadcast-style dialogue EQ and levelling on clip and overlay audio. */
   setVoiceEnhance: (v: boolean) => void;
   setFastPreview: (v: boolean) => void;
+  setPreviewSoftness: (v: number) => void;
   setBeats: (beats: number[], bpm: number) => void;
   clearBeats: () => void;
   setBeatSnap: (v: boolean) => void;
@@ -38,9 +41,12 @@ export const useProjectStore = create<ProjectState>((set) => ({
   duckMusic: false,
   voiceEnhance: false,
   fastPreview: false,
+  previewSoftness: 0,
   setDuckMusic: (duckMusic) => set({ duckMusic }),
   setVoiceEnhance: (voiceEnhance) => set({ voiceEnhance }),
   setFastPreview: (fastPreview) => set({ fastPreview }),
+  setPreviewSoftness: (previewSoftness) =>
+    set({ previewSoftness: Math.max(0, Math.min(3, previewSoftness)) }),
   setBeats: (beats, bpm) => set({ beats, bpm }),
   clearBeats: () => set({ beats: [], bpm: 0 }),
   setBeatSnap: (beatSnap) => set({ beatSnap }),
