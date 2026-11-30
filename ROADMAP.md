@@ -42,6 +42,8 @@ speed. This is the plan.
       BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
       safe-area insets and a proper mobile viewport.
+- [x] **One-click highlight reel** — scene detection + speech envelope + beats
+      score every shot and cut the rest automatically.
 - [x] **Transition-time masking** — cutout and shape masks are composited on both
       sides of a transition.
 - [x] **Look library + plugin hook** — saved grades in localStorage and a small

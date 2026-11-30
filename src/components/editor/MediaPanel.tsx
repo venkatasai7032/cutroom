@@ -25,6 +25,7 @@ import ShortcutEditor from "./ShortcutEditor";
 import CollabPanel from "./CollabPanel";
 import VersionPanel from "./VersionPanel";
 import LookLibrary from "./LookLibrary";
+import HighlightButton from "./HighlightButton";
 import ProjectBackup from "./ProjectBackup";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
@@ -128,6 +129,7 @@ export default function MediaPanel() {
       <LutPanel />
       <ScenePanel />
       <VoiceTools />
+      <HighlightButton />
       <LookLibrary />
       <AdjustmentPanel />
       <PreviewQuality />
