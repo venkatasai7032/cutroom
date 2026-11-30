@@ -75,6 +75,8 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Mirror a shot: flip the picture left to right (selfie footage) without
+  touching its camera move — the preview and every export use the same sign
 - Punch every cut: a quick zoom into each new shot (normal / tight / normal, or
   every shot) with the size, pan and rotation of your own camera moves kept
 - Target size: cap the export at 8 / 16 / 25 / 50 MB (a WhatsApp status, an

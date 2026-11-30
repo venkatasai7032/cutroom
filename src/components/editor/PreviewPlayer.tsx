@@ -24,7 +24,7 @@ import OverlayLayer from "./OverlayLayer";
 import { PreviewGuideLines } from "./PreviewGuides";
 import TextLayer from "./TextLayer";
 import EffectVideoCanvas from "./EffectVideoCanvas";
-import { withXf } from "../../lib/xform";
+import { cssFlip, withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
@@ -102,10 +102,12 @@ export default function PreviewPlayer() {
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
   const mainLocal = seg && loc ? Math.max(0, Math.min(segDur(seg), loc.offset)) : 0;
   const mainStyle = withXf(ts ? (mainIsA ? ts.a : ts.b) : {}, seg?.xf, mainLocal);
+  if (seg?.flipX) mainStyle.transform = cssFlip(mainStyle.transform, true);
   const otherLocal = otherSeg
     ? Math.max(0, outputLocalAtSource(otherSeg, other?.time ?? 0))
     : 0;
   const otherStyle = withXf(ts ? (mainIsA ? ts.b : ts.a) : {}, otherSeg?.xf, otherLocal);
+  if (otherSeg?.flipX) otherStyle.transform = cssFlip(otherStyle.transform, true);
 
   // Available space track cheyyadam (stage size kosam)
   useEffect(() => {

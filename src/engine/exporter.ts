@@ -44,7 +44,7 @@ import { spectralDenoise } from "../lib/denoise";
 import { blurRadius } from "../lib/portrait";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
-import { resolveXf } from "../lib/xform";
+import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
 import { useLutStore } from "../store/lutStore";
 import { applyLut } from "../lib/lutGl";
@@ -736,7 +736,8 @@ async function drawSegFrame(
   ctx.save();
   ctx.translate(W / 2 + (xf.x / 100) * W, H / 2 + (xf.y / 100) * H);
   ctx.rotate((xf.rotation * Math.PI) / 180);
-  ctx.scale(xf.scale, xf.scale);
+  const { sx, sy } = xfScale(xf, seg.flipX);
+  ctx.scale(sx, sy);
   ctx.filter = fxToCss(seg.fx, H);
   ctx.drawImage(source, -sw / 2, -sh / 2, sw, sh);
   ctx.restore();

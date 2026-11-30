@@ -132,6 +132,8 @@ export type Segment = {
   pen?: PenPoint[];
   /** Plays this clip backwards (audio is muted). */
   reverse?: boolean;
+  /** Mirrors the picture left-to-right (selfie footage). */
+  flipX?: boolean;
   /** Imported .cube LUT applied to this clip. */
   lutId?: string;
   /** LUT mix 0 - 100; missing means full strength. */
@@ -428,6 +430,8 @@ type EditorState = {
   /** Removes output ranges from every track and closes the gaps. */
   deleteRanges: (ranges: TimeRange[]) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
+  /** Mirrors the clip's picture without touching its camera move. */
+  toggleFlip: (id: string) => void;
   setXf: (
     id: string,
     patch: Partial<Pick<SegXf, "scale" | "x" | "y" | "rotation">>
@@ -1235,6 +1239,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           };
         }),
       };
+    }),
+
+  toggleFlip: (id) =>
+    set((s) => {
+      if (useProjectStore.getState().locks.video) return refuseLocked("video");
+      const timeline = s.timeline.map((x) =>
+        x.id === id ? { ...x, flipX: !x.flipX } : x
+      );
+      return { ...withHistory(s), timeline };
     }),
 
   setTransition: (id, tr) =>

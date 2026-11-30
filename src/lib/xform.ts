@@ -12,6 +12,27 @@ export type XfPose = {
 
 export const DEFAULT_XF: XfPose = { scale: 1, x: 0, y: 0, rotation: 0 };
 
+/**
+ * Scale sign for a pose. A mirrored clip is the same picture drawn the other
+ * way round — the preview (CSS) and the export (canvas) both use this, so a
+ * mirror can never look different in the file.
+ */
+export function xfScale(
+  pose: Pick<XfPose, "scale">,
+  flipX?: boolean
+): { sx: number; sy: number } {
+  return { sx: flipX ? -pose.scale : pose.scale, sy: pose.scale };
+}
+
+/** Appends the mirror to an existing CSS transform string. */
+export function cssFlip(
+  transform: string | undefined,
+  flipX?: boolean
+): string | undefined {
+  if (!flipX) return transform;
+  return [transform, "scaleX(-1)"].filter(Boolean).join(" ");
+}
+
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 const pickPose = (k: XfPose): XfPose => ({

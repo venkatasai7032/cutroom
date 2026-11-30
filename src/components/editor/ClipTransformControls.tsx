@@ -72,6 +72,7 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
   const clipboard = useEditorStore((s) => s.animClipboard);
   const setXfEase = useEditorStore((s) => s.setXfEase);
   const resetXf = useEditorStore((s) => s.resetXf);
+  const toggleFlip = useEditorStore((s) => s.toggleFlip);
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const setPlayhead = useEditorStore((s) => s.setPlayhead);
   const setPlaying = useEditorStore((s) => s.setPlaying);
@@ -156,6 +157,13 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
               Clear animation
             </button>
           )}
+          <button
+            onClick={() => toggleFlip(segId)}
+            className={`${btn} ${seg.flipX ? "bg-cyan-400 text-black" : ""}`}
+            title="Mirror the picture left to right"
+          >
+            ⇋ {seg.flipX ? "Mirrored" : "Mirror"}
+          </button>
           <button onClick={() => resetXf(segId)} className={btn}>
             Reset transform
           </button>

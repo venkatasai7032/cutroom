@@ -426,3 +426,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       the user's base scale, pan and rotation and never touching a shot that
       already has a camera move (24 cases). One `applyXfPlan` action writes every
       cut in a single undo step, and the panel offers 6 / 10 / 16 %.
+- [x] **Mirror a clip** — `Segment.flipX` plus `xfScale` / `cssFlip` in
+      `src/lib/xform.ts`, so the preview transform and the exported frame take
+      the same sign and a mirror can never differ between the two (10 cases).
+      `toggleFlip` is one undo step and refuses while the picture track is
+      locked; the button sits with the transform sliders.
