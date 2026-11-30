@@ -415,6 +415,8 @@ type EditorState = {
   pasteClipboard: () => void;
   duplicateSelected: () => void;
   replaceTimeline: (timeline: Segment[]) => void;
+  /** Appends a copied sequence (clips + segments) as one undoable step. */
+  insertSequence: (clips: Clip[], segments: Segment[]) => void;
   undo: () => void;
   redo: () => void;
   /** Jumps to a point in the undo stack (0 = oldest step, past.length = now). */
@@ -1686,6 +1688,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         selectedSegmentIds: copies.length > 1 ? copies.map((c) => c.id) : [],
       };
     }),
+
+  insertSequence: (clips, segments) =>
+    set((s) => ({
+      ...withHistory(s),
+      clips: [...s.clips, ...clips],
+      timeline: [...s.timeline, ...segments],
+      selectedSegmentId: segments[0]?.id ?? s.selectedSegmentId,
+      playhead: s.playhead,
+    })),
 
   replaceTimeline: (timeline) =>
     set((s) => ({

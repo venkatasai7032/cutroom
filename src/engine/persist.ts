@@ -1,6 +1,7 @@
 import {
   useEditorStore,
   type Adjustment,
+  type Clip,
   type AudioItem,
   type OverlayAsset,
   type OverlayItem,
@@ -10,6 +11,7 @@ import {
 import { useProjectStore } from "../store/projectStore";
 import { useUiStore } from "../store/uiStore";
 import type { AspectId } from "../lib/aspect";
+import { planSequence } from "../lib/sequencePlan";
 import { dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
 import {
   CURRENT_KEY,
@@ -756,3 +758,99 @@ export async function storageUsage(): Promise<{ used: number; quota: number }> {
 }
 
 export { formatBytes };
+
+/**
+ * Drops a whole other project into the open timeline as one named group: the
+ * media is linked (or copied, when the clip ids would clash) and every segment
+ * is repointed at it. One undo removes the run again.
+ */
+export async function insertProjectSequence(sourceId: string): Promise<{
+  ok: boolean;
+  name?: string;
+  clips: number;
+  duration: number;
+  error?: string;
+}> {
+  if (sourceId === activeId) {
+    return { ok: false, clips: 0, duration: 0, error: "That is the project already open." };
+  }
+  const rec = await dbGet<SavedProject>(projectKey(sourceId));
+  if (!rec || rec.version !== 1) {
+    return { ok: false, clips: 0, duration: 0, error: "That project could not be read." };
+  }
+  const st = useEditorStore.getState();
+  const plan = planSequence({
+    timeline: rec.timeline,
+    clips: rec.clips,
+    takenClipIds: st.clips.map((c) => c.id),
+    makeId: newId,
+    name: rec.name ?? "Sequence",
+  });
+  if (!plan) {
+    return {
+      ok: false,
+      clips: 0,
+      duration: 0,
+      error: rec.timeline.length === 0 ? "That project is empty." : "Its media is missing.",
+    };
+  }
+
+  // Reuse the original clip id when it is free, so nothing is copied at all.
+  const existing = new Set(st.clips.map((c) => c.id));
+  const reuse = new Map<string, string>();
+  for (const pair of plan.clipMap) {
+    if (!existing.has(pair.from)) reuse.set(pair.to, pair.from);
+  }
+  const segments = plan.segments.map((seg) => ({
+    ...seg,
+    clipId: reuse.get(seg.clipId) ?? seg.clipId,
+  }));
+  const clipMap = plan.clipMap.map((pair) => ({
+    from: pair.from,
+    to: reuse.get(pair.to) ?? pair.to,
+  }));
+
+  const clips: Clip[] = [];
+  for (const pair of clipMap) {
+    const meta = rec.clips.find((c) => c.id === pair.from);
+    if (!meta) continue;
+    if (pair.from !== pair.to) {
+      const blob = await dbGet<Blob>(`blob:${pair.from}`);
+      if (!blob) {
+        return { ok: false, clips: 0, duration: 0, error: "A clip file is missing." };
+      }
+      await dbSet(`blob:${pair.to}`, blob);
+      stored.add(`blob:${pair.to}`);
+      clips.push({
+        id: pair.to,
+        name: meta.name,
+        url: URL.createObjectURL(blob),
+        width: meta.width,
+        height: meta.height,
+        duration: meta.duration,
+      });
+    } else {
+      const blob = await dbGet<Blob>(`blob:${pair.to}`);
+      if (!blob) {
+        return { ok: false, clips: 0, duration: 0, error: "A clip file is missing." };
+      }
+      clips.push({
+        id: pair.to,
+        name: meta.name,
+        url: URL.createObjectURL(blob),
+        width: meta.width,
+        height: meta.height,
+        duration: meta.duration,
+      });
+    }
+  }
+
+  useEditorStore.getState().insertSequence(clips, segments);
+  schedule();
+  return {
+    ok: true,
+    name: rec.name ?? "Sequence",
+    clips: segments.length,
+    duration: plan.duration,
+  };
+}

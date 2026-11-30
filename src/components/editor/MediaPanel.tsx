@@ -16,6 +16,7 @@ import RecordMediaButton from "./RecordMediaButton";
 import HistoryPanel from "./HistoryPanel";
 import { styleLatestSegment } from "../../engine/recipes";
 import StoryboardPanel from "./StoryboardPanel";
+import SequencePanel from "./SequencePanel";
 import BackgroundPanel from "./BackgroundPanel";
 import MulticamPanel from "./MulticamPanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
@@ -163,6 +164,7 @@ export default function MediaPanel() {
       <CollabPanel />
       <MulticamPanel />
       <BackgroundPanel />
+      <SequencePanel />
       <StoryboardPanel />
       <HistoryPanel />
       <VersionPanel />

@@ -303,3 +303,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **J / L presets** — four one-tap joins plus "apply to every cut" (12 cases);
       the timeline marks each offset with a J or L badge so the state is visible
       without opening the properties panel.
+- [x] **Reusable sequences** — `src/lib/sequencePlan.ts` copies a project's
+      segments under fresh ids, keeps trims, speed, looks and volume and marks
+      the run as one named group (14 cases); `insertProjectSequence` reuses clip
+      ids and blobs when they are free, so inserting costs no extra storage in
+      the common case.
