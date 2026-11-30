@@ -36,6 +36,7 @@ import {
   mergeRanges,
   type TimeRange,
 } from "../lib/ranges";
+import { clampAudio, clampOverlays, clampTimeline } from "../lib/relink";
 
 export type Clip = {
   id: string;
@@ -44,6 +45,8 @@ export type Clip = {
   width: number;
   height: number;
   duration: number;
+  /** The media is not in this browser yet; relink it from the project check. */
+  offline?: boolean;
 };
 
 export type Fx = {
@@ -196,6 +199,8 @@ export type AudioClip = {
   name: string;
   url: string;
   duration: number;
+  /** The media is not in this browser yet; relink it from the project check. */
+  offline?: boolean;
 };
 
 export type AudioItem = {
@@ -219,6 +224,8 @@ export type OverlayAsset = {
   width: number;
   height: number;
   duration: number;
+  /** The media is not in this browser yet; relink it from the project check. */
+  offline?: boolean;
 };
 
 export type OverlayFit = "natural" | "cover" | "contain" | "stretch";
@@ -312,6 +319,17 @@ function freeRow(
   return 7;
 }
 
+/** A freshly picked file taking the place of lost media, under the same id. */
+export type RelinkPatch = {
+  id: string;
+  url: string;
+  name?: string;
+  /** True source length of the new file, in seconds. */
+  duration?: number;
+  width?: number;
+  height?: number;
+};
+
 type EditorState = {
   clips: Clip[];
   timeline: Segment[];
@@ -341,6 +359,11 @@ type EditorState = {
   past: Snapshot[];
   future: Snapshot[];
   addClip: (clip: Clip) => void;
+  /**
+   * Gives lost media its file back. Anything in the edit that the new file no
+   * longer covers is trimmed or dropped in the same undo step.
+   */
+  applyRelink: (patch: RelinkPatch) => { dropped: number; trimmed: number };
   addToTimeline: (clipId: string) => void;
   removeClip: (id: string) => void;
   selectSegment: (id: string | null, additive?: boolean) => void;
@@ -575,6 +598,100 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         { id: uid(), clipId: clip.id, start: 0, end: clip.duration, volume: 1 },
       ],
     })),
+
+  applyRelink: (patch) => {
+    let counts = { dropped: 0, trimmed: 0 };
+    set((s) => {
+      const keepId = (list: { id: string }[], id: string | null) =>
+        list.some((x) => x.id === id) ? id : null;
+
+      const clip = s.clips.find((c) => c.id === patch.id);
+      if (clip) {
+        const duration =
+          patch.duration && patch.duration > 0 ? patch.duration : clip.duration;
+        const cut = clampTimeline(s.timeline, clip.id, duration);
+        counts = { dropped: cut.dropped, trimmed: cut.trimmed };
+        const t = total(cut.items);
+        return {
+          ...withHistory(s),
+          clips: s.clips.map((c) =>
+            c.id === clip.id
+              ? {
+                  ...c,
+                  url: patch.url,
+                  name: patch.name ?? c.name,
+                  duration,
+                  width: patch.width ?? c.width,
+                  height: patch.height ?? c.height,
+                  offline: false,
+                }
+              : c
+          ),
+          timeline: cut.items,
+          isPlaying: t === 0 ? false : s.isPlaying,
+          playhead: Math.min(s.playhead, t),
+          selectedSegmentId: keepId(cut.items, s.selectedSegmentId),
+        };
+      }
+
+      const music = s.audioClips.find((a) => a.id === patch.id);
+      if (music) {
+        const duration =
+          patch.duration && patch.duration > 0 ? patch.duration : music.duration;
+        const cut = clampAudio(s.audio, music.id, duration);
+        counts = { dropped: cut.dropped, trimmed: cut.trimmed };
+        return {
+          ...withHistory(s),
+          audioClips: s.audioClips.map((a) =>
+            a.id === music.id
+              ? {
+                  ...a,
+                  url: patch.url,
+                  name: patch.name ?? a.name,
+                  duration,
+                  offline: false,
+                }
+              : a
+          ),
+          audio: cut.items,
+          selectedAudioId: keepId(cut.items, s.selectedAudioId),
+        };
+      }
+
+      const asset = s.overlayAssets.find((a) => a.id === patch.id);
+      if (asset) {
+        const duration =
+          patch.duration && patch.duration > 0 ? patch.duration : asset.duration;
+        // A still has no source length, so nothing about the edit has to change.
+        const cut =
+          asset.kind === "video"
+            ? clampOverlays(s.overlays, asset.id, duration)
+            : { items: s.overlays, dropped: 0, trimmed: 0 };
+        counts = { dropped: cut.dropped, trimmed: cut.trimmed };
+        return {
+          ...withHistory(s),
+          overlayAssets: s.overlayAssets.map((a) =>
+            a.id === asset.id
+              ? {
+                  ...a,
+                  url: patch.url,
+                  name: patch.name ?? a.name,
+                  duration,
+                  width: patch.width ?? a.width,
+                  height: patch.height ?? a.height,
+                  offline: false,
+                }
+              : a
+          ),
+          overlays: cut.items,
+          selectedOverlayId: keepId(cut.items, s.selectedOverlayId),
+        };
+      }
+
+      return {};
+    });
+    return counts;
+  },
 
   addToTimeline: (clipId) =>
     set((s) => {

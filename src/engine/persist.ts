@@ -2,6 +2,7 @@ import {
   useEditorStore,
   type Adjustment,
   type Clip,
+  type AudioClip,
   type AudioItem,
   type OverlayAsset,
   type OverlayItem,
@@ -79,6 +80,11 @@ type SavedProject = {
 };
 
 const stored = new Set<string>();
+
+/** Remembers a blob written outside the auto-save (media relinking). */
+export function rememberBlob(id: string) {
+  stored.add(`blob:${id}`);
+}
 let activeId: string | null = null;
 let activeName = DEFAULT_NAME;
 let activeCreatedAt = 0;
@@ -141,6 +147,7 @@ export async function exportProjectFile(): Promise<Blob> {
   );
   const media: Record<string, string> = {};
   for (const m of [...s.clips, ...s.audioClips, ...usedAssets]) {
+    if (!m.url) continue; // offline media is not in this browser
     try {
       const blob = await (await fetch(m.url)).blob();
       media[m.id] = await blobToDataUrl(blob);
@@ -222,20 +229,22 @@ export async function importProjectFile(file: File): Promise<string> {
     URL.revokeObjectURL(m.url)
   );
 
-  const clips = [];
+  // Media the backup could not carry stays as an offline placeholder, so the
+  // cut survives the trip and Project check can relink each file.
+  const clips: Clip[] = [];
   for (const c of data.clips ?? []) {
     const url = await toUrl(c.id);
-    if (url) clips.push({ ...c, url });
+    clips.push(url ? { ...c, url } : { ...c, url: "", offline: true });
   }
-  const audioClips = [];
+  const audioClips: AudioClip[] = [];
   for (const a of data.audioClips ?? []) {
     const url = await toUrl(a.id);
-    if (url) audioClips.push({ ...a, url });
+    audioClips.push(url ? { ...a, url } : { ...a, url: "", offline: true });
   }
   const overlayAssets: OverlayAsset[] = [];
   for (const a of data.overlayAssets ?? []) {
     const url = await toUrl(a.id);
-    if (url) overlayAssets.push({ ...a, url });
+    overlayAssets.push(url ? { ...a, url } : { ...a, url: "", offline: true });
   }
 
   const clipIds = new Set(clips.map((c) => c.id));
@@ -286,7 +295,11 @@ export async function importProjectFile(file: File): Promise<string> {
     // ignore
   }
   schedule();
-  return `Restored ${clips.length} clip${clips.length === 1 ? "" : "s"}`;
+  const lost =
+    clips.filter((c) => c.offline).length +
+    audioClips.filter((a) => a.offline).length;
+  const tail = lost ? `, ${lost} to relink` : "";
+  return `Restored ${clips.length} clip${clips.length === 1 ? "" : "s"}${tail}`;
 }
 
 async function saveProject() {
@@ -298,6 +311,7 @@ async function saveProject() {
   const media = [...s.clips, ...s.audioClips, ...usedAssets];
 
   for (const m of media) {
+    if (!m.url) continue; // offline media waits for a relink
     const key = `blob:${m.id}`;
     if (!stored.has(key)) {
       const blob = await (await fetch(m.url)).blob();
@@ -399,20 +413,35 @@ async function applyRecord(proj: SavedProject): Promise<boolean> {
     if (k.startsWith("blob:")) stored.add(k);
   }
 
-  const clips = [];
+  // Media that is not in this browser stays in the project as an offline
+  // placeholder, so the cut is never silently lost: the project check can
+  // relink each file back under the same id.
+  const clips: Clip[] = [];
   for (const c of proj.clips) {
     const blob = await dbGet<Blob>(`blob:${c.id}`);
-    if (blob) clips.push({ ...c, url: URL.createObjectURL(blob) });
+    clips.push(
+      blob
+        ? { ...c, url: URL.createObjectURL(blob) }
+        : { ...c, url: "", offline: true }
+    );
   }
-  const audioClips = [];
+  const audioClips: AudioClip[] = [];
   for (const a of proj.audioClips) {
     const blob = await dbGet<Blob>(`blob:${a.id}`);
-    if (blob) audioClips.push({ ...a, url: URL.createObjectURL(blob) });
+    audioClips.push(
+      blob
+        ? { ...a, url: URL.createObjectURL(blob) }
+        : { ...a, url: "", offline: true }
+    );
   }
   const overlayAssets: OverlayAsset[] = [];
   for (const a of proj.overlayAssets ?? []) {
     const blob = await dbGet<Blob>(`blob:${a.id}`);
-    if (blob) overlayAssets.push({ ...a, url: URL.createObjectURL(blob) });
+    overlayAssets.push(
+      blob
+        ? { ...a, url: URL.createObjectURL(blob) }
+        : { ...a, url: "", offline: true }
+    );
   }
   const clipIds = new Set(clips.map((c) => c.id));
   const audioIds = new Set(audioClips.map((a) => a.id));

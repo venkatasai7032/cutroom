@@ -46,7 +46,7 @@ export default function AudioPlayback() {
       const st = useEditorStore.getState();
       for (const item of st.audio) {
         const clip = st.audioClips.find((c) => c.id === item.audioId);
-        if (!clip) continue;
+        if (!clip || !clip.url) continue;
         let a = map.get(item.id);
         if (!a) {
           a = new Audio(clip.url);

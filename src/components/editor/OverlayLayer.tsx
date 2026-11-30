@@ -172,7 +172,7 @@ function VideoOverlay({
     <>
       <video
         ref={vRef}
-        src={asset.url}
+        src={asset.offline ? undefined : asset.url}
         playsInline
         preload="auto"
         className={
@@ -410,7 +410,7 @@ export default function OverlayLayer() {
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={a.url}
+                src={a.offline ? undefined : a.url}
                 alt=""
                 draggable={false}
                 className="h-full w-full select-none"

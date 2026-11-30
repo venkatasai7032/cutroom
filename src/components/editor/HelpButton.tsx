@@ -81,6 +81,7 @@ export default function HelpButton() {
                     "📈 వాల్యూమ్ లైన్: క్లిప్/మ్యూజిక్ మీద లైన్ గీయండి; “మాట కింద ఆటో-డక్” ఒక క్లిక్.",
                     "✂️ “కట్స్ పాజ్‌లకు” — ఆటో కట్స్ మాటను కత్తిరించకుండా చేస్తుంది.",
                     "🗂️ సీక్వెన్స్: వేరే ప్రాజెక్ట్‌ను లోపలికి చేర్చి, గ్రూప్‌ను ▾ తో మడతపెట్టి, ⤓ తో మళ్లీ ప్రాజెక్ట్‌గా సేవ్ చేయండి.",
+                    "🔗 మీడియా లింక్: ఫైల్ కనిపించకపోతే ప్రాజెక్ట్ తనిఖీలో 🔗 నొక్కి ఆ ఫైల్ ఇవ్వండి; కట్ మొత్తం అలాగే ఉంటుంది.",
                   ]
                 : [
                     "🎙 Multicam: sync the angles, press 1-9 to cut, ⚡ auto-cut when the speaker changes.",
@@ -89,6 +90,7 @@ export default function HelpButton() {
                     "📈 Volume line: draw the level on a clip or a music track; “Duck under speech” does it for you.",
                     "✂️ “Cuts on the pause” nudges auto cuts off the first consonant.",
                     "🗂️ Sequences: insert another project, fold the group with ▾ and save it back out with ⤓.",
+                    "🔗 Relink media: if a file is gone, Project check lists it — pick the file again and the cut stays.",
                   ]
               ).map((line) => (
                 <li key={line}>{line}</li>

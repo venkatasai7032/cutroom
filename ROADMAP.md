@@ -370,3 +370,15 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       with the media actually in the browser and counts leftovers (8 cases); the
       panel also offers the existing garbage collection, so space can be
       reclaimed without guessing.
+- [x] **Offline placeholders** — a project opened in a browser that lacks its
+      media no longer loses the cut: `applyRecord` (and the `.cutroom.json`
+      import) keep each clip as an offline placeholder with its real name,
+      length and place on the timeline, the preview shows "media offline", and
+      export refuses with a clear message instead of writing black frames.
+- [x] **Relink lost media** — `src/lib/relink.ts` checks a newly picked file
+      against the lost slot (kind, readable metadata, real length, frame shape)
+      and decides exactly what the edit has to give up: a shorter file trims or
+      drops only the cuts it no longer covers, in the same undo step (44 cases).
+      Project check lists every lost file with a 🔗 button, a single picker
+      writes the blob back under the same id, and "relink all by name" matches a
+      whole folder of files in one go.

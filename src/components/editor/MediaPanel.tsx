@@ -185,7 +185,10 @@ export default function MediaPanel() {
             key={c.id}
             className="flex items-center justify-between rounded border border-neutral-800 px-2 py-2 text-sm"
           >
-            <span className="truncate">{c.name}</span>
+            <span className={`truncate ${c.offline ? "text-amber-300" : ""}`}>
+              {c.offline ? "🔗 " : ""}
+              {c.name}
+            </span>
             <span className="ml-2 flex items-center gap-2 text-neutral-400">
               {fmtTime(c.duration)}
               <button

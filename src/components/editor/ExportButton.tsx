@@ -12,6 +12,7 @@ import { EXPORT_PRESETS } from "../../lib/exportPresets";
 import { useUiStore } from "../../store/uiStore";
 import { totalDuration } from "../../lib/timeline";
 import { markedRange, useExportStore } from "../../store/exportStore";
+import { offlineAudio, offlineClips } from "../../lib/relink";
 
 const RESOLUTIONS = [
   { value: 480, label: "480p · draft" },
@@ -23,6 +24,7 @@ const RESOLUTIONS = [
 
 export default function ExportButton() {
   const lang = useUiStore((s) => s.lang);
+  const notify = useUiStore((s) => s.notify);
   const [open, setOpen] = useState(false);
   const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
@@ -78,9 +80,28 @@ export default function ExportButton() {
 
   const fileName = exportFileName(shortSide, format);
 
+  /** Lost media cannot be rendered: ask for the relink instead of black frames. */
+  function lostMedia(): string[] {
+    const st = useEditorStore.getState();
+    return [...offlineClips(st.timeline, st.clips), ...offlineAudio(st.audio, st.audioClips)];
+  }
+
+  function warnLost(lost: string[]) {
+    notify(
+      te
+        ? `${lost.length} ఫైల్ మీడియా ఆఫ్‌లైన్ — ప్రాజెక్ట్ తనిఖీలో 🔗 లింక్ చేయండి (${lost[0]}).`
+        : `${lost.length} file${lost.length === 1 ? " is" : "s are"} offline — relink with 🔗 in Project check (${lost[0]}).`
+    );
+  }
+
   function start() {
     if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {
       openUpgrade("That resolution is a Premium feature.");
+      return;
+    }
+    const lost = lostMedia();
+    if (lost.length) {
+      warnLost(lost);
       return;
     }
     startExport({
@@ -94,6 +115,11 @@ export default function ExportButton() {
   }
 
   async function exportStems() {
+    const lost = lostMedia();
+    if (lost.length) {
+      warnLost(lost);
+      return;
+    }
     setAudioBusy(true);
     setAudioMsg("");
     useEditorStore.getState().setPlaying(false);
@@ -122,6 +148,11 @@ export default function ExportButton() {
   }
 
   async function exportAudio() {
+    const lost = lostMedia();
+    if (lost.length) {
+      warnLost(lost);
+      return;
+    }
     setAudioBusy(true);
     setAudioMsg("");
     useEditorStore.getState().setPlaying(false);

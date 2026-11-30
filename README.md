@@ -75,6 +75,9 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Relink lost media: a project opened without its files keeps the whole cut as
+  offline placeholders — pick each file again (or a whole folder at once, matched
+  by name) and only the part the new file no longer covers is trimmed
 - Track locks: V / A / T chips lock the picture, music or text track against
   trims, moves, splits and deletes — a refused edit says so in a toast instead
   of silently doing nothing

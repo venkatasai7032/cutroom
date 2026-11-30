@@ -22,6 +22,7 @@ import { audioWindow, needsMixer } from "../lib/jlCut";
 import { masterWindow } from "../lib/masterAudio";
 import { curveSamples, gainAt } from "../lib/volumeCurve";
 import { cleanRange, sliceProject, type Range } from "../lib/exportRange";
+import { offlineAudio, offlineClips } from "../lib/relink";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
@@ -123,6 +124,14 @@ export async function renderProjectAudio(
   } = {}
 ): Promise<AudioBuffer | null> {
   const s = useEditorStore.getState();
+  const lost = offlineClips(s.timeline, s.clips);
+  const lostAudio = offlineAudio(s.audio, s.audioClips);
+  if (lost.length || lostAudio.length) {
+    const count = lost.length + lostAudio.length;
+    throw new Error(
+      `Relink ${count} lost file${count === 1 ? "" : "s"} first (${[...lost, ...lostAudio].slice(0, 2).join(", ")}). Open Project check in the media panel.`
+    );
+  }
   const full = totalDuration(s.timeline);
   if (full <= 0) return null;
   let timeline = s.timeline;
@@ -924,6 +933,17 @@ async function renderFrame(
 }
 
 export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
+  // Refuse to render black frames: lost media must be relinked first.
+  const st0 = useEditorStore.getState();
+  const lost = offlineClips(st0.timeline, st0.clips);
+  const lostAudio = offlineAudio(st0.audio, st0.audioClips);
+  if (lost.length || lostAudio.length) {
+    const names = [...lost, ...lostAudio].slice(0, 2).join(", ");
+    const count = lost.length + lostAudio.length;
+    throw new Error(
+      `Relink ${count} lost file${count === 1 ? "" : "s"} first (${names}). Open Project check in the media panel.`
+    );
+  }
   if (typeof VideoEncoder === "undefined") {
     throw new Error(
       "Export is not supported in this browser. Please use Chrome or Edge."
