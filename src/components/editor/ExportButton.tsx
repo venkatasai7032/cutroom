@@ -13,6 +13,8 @@ import { useUiStore } from "../../store/uiStore";
 import { totalDuration } from "../../lib/timeline";
 import { markedRange, useExportStore } from "../../store/exportStore";
 import { offlineAudio, offlineClips } from "../../lib/relink";
+import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
+import { resolveRatio } from "../../lib/aspect";
 
 const RESOLUTIONS = [
   { value: 480, label: "480p · draft" },
@@ -60,9 +62,20 @@ export default function ExportButton() {
   const markIn = useExportStore((s) => s.markIn);
   const markOut = useExportStore((s) => s.markOut);
   const clearRange = useExportStore((s) => s.clearRange);
+  const [sizeCap, setSizeCap] = useState<number | null>(null);
+  const firstClip = useEditorStore((s) => s.clips[0] ?? null);
+  const ratio = resolveRatio(aspect, firstClip);
 
   const duration = totalDuration(timeline);
-  const bitrate = bitrateFor(shortSide, fps, quality);
+  // A size cap works the bitrate back from the length; otherwise quality rules.
+  const capPlan = useMemo(
+    () =>
+      sizeCap === null
+        ? null
+        : planForSize({ sizeMb: sizeCap, duration, fps, shortSide, ratio }),
+    [sizeCap, duration, fps, shortSide, ratio]
+  );
+  const bitrate = capPlan ? capPlan.videoBitrate : bitrateFor(shortSide, fps, quality);
   const sizeMb = useMemo(
     () => (bitrate * Math.max(1, duration)) / 8 / 1_000_000,
     [bitrate, duration]
@@ -102,6 +115,14 @@ export default function ExportButton() {
     const lost = lostMedia();
     if (lost.length) {
       warnLost(lost);
+      return;
+    }
+    if (capPlan && !capPlan.ok) {
+      notify(
+        te
+          ? `${sizeCap} MB లో ఈ పొడవు పట్టదు — చిన్న రిజల్యూషన్ ఎంచుకోండి${capPlan.suggestShortSide ? ` (${capPlan.suggestShortSide}p)` : ""}.`
+          : `${sizeCap} MB cannot hold this length at this size — try ${capPlan.suggestShortSide ?? 480}p or a shorter range.`
+      );
       return;
     }
     startExport({
@@ -298,6 +319,70 @@ export default function ExportButton() {
                     {sizeMb < 1 ? "<1" : Math.round(sizeMb)} MB for{" "}
                     {duration.toFixed(0)}s. No watermark, no signup.
                   </p>
+                </div>
+
+                <div>
+                  <p className={label}>{te ? "టార్గెట్ సైజు" : "Target size"}</p>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      disabled={busy}
+                      onClick={() => setSizeCap(null)}
+                      className={`rounded px-2 py-1 text-[11px] disabled:opacity-50 ${
+                        sizeCap === null
+                          ? "bg-cyan-400 font-semibold text-black"
+                          : "bg-neutral-800 hover:bg-neutral-700"
+                      }`}
+                    >
+                      {te ? "క్యాప్ లేదు" : "no cap"}
+                    </button>
+                    {SIZE_CHIPS.map((mb) => (
+                      <button
+                        key={mb}
+                        disabled={busy}
+                        onClick={() => setSizeCap(sizeCap === mb ? null : mb)}
+                        className={`rounded px-2 py-1 text-[11px] disabled:opacity-50 ${
+                          sizeCap === mb
+                            ? "bg-cyan-400 font-semibold text-black"
+                            : "bg-neutral-800 hover:bg-neutral-700"
+                        }`}
+                      >
+                        {mb} MB
+                      </button>
+                    ))}
+                  </div>
+                  {capPlan && (
+                    <p
+                      className={`mt-1 text-[11px] leading-snug ${
+                        capPlan.ok ? "text-neutral-400" : "text-amber-300"
+                      }`}
+                    >
+                      {capPlan.ok
+                        ? te
+                          ? `వీడియో ${(capPlan.videoBitrate / 1_000_000).toFixed(1)} Mbps (ఆడియో కలిపి ${sizeCap} MB లోపు).`
+                          : `${(capPlan.videoBitrate / 1_000_000).toFixed(1)} Mbps video, audio included in ${sizeCap} MB.`
+                        : te
+                          ? `${sizeCap} MB లో ఈ పొడవుకు సరిపోదు.`
+                          : `${sizeCap} MB is too small for this length.`}
+                      {capPlan.note === "tight" && (
+                        <span className="text-amber-300">
+                          {te
+                            ? " చిత్రం కొంచెం మెత్తగా ఉంటుంది."
+                            : " The picture will be soft."}
+                        </span>
+                      )}
+                      {capPlan.suggestShortSide && (
+                        <button
+                          disabled={busy}
+                          onClick={() => pickResolution(capPlan.suggestShortSide!)}
+                          className="ml-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
+                        >
+                          {te
+                            ? `${capPlan.suggestShortSide}p వాడు`
+                            : `use ${capPlan.suggestShortSide}p`}
+                        </button>
+                      )}
+                    </p>
+                  )}
                 </div>
 
                 <div>

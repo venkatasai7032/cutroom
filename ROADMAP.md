@@ -396,3 +396,9 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       and back again (33 cases). The clip is never split, so looks, transitions,
       volume lines and xf keys all stay; one `speedRamps` action writes every
       clip in a single undo step, and clips with an authored ramp are left alone.
+- [x] **Target file size** — `src/lib/exportSize.ts` turns a size cap into a
+      bitrate (audio included, container overhead taken off) and judges the
+      result in bits per pixel per frame, so a 16 MB cap on a ten-minute cut is
+      refused with the resolution that would fit instead of quietly rendering a
+      blurred file (28 cases). The dialog offers 8 / 16 / 25 / 50 MB, shows the
+      bitrate it settled on, and applies a suggested smaller side in one tap.

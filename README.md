@@ -75,6 +75,9 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Target size: cap the export at 8 / 16 / 25 / 50 MB (a WhatsApp status, an
+  email attachment) and the bitrate is worked backwards from the length — with a
+  warning and a one-tap smaller resolution when the cap is too tight
 - Speed up pauses: the quiet gaps play at 2× / 3× / 4× on a speed ramp and the
   speech drops back to normal the instant somebody talks — nothing is deleted,
   so looks, transitions and volume stay exactly where they were
