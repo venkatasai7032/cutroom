@@ -32,6 +32,7 @@ import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
 import { buildVoiceChain } from "../lib/voiceEq";
 import { activeAt, adjustmentActive } from "../lib/adjust";
 import { tracePen } from "../lib/pen";
+import { encodeGif, quantizeFrame } from "../lib/gif";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
@@ -785,6 +786,96 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     const buffer = output.target.buffer;
     if (!buffer) throw new Error("Could not create the export file");
     return new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" });
+  } finally {
+    videos.forEach(release);
+    rt.videos.forEach(release);
+  }
+}
+
+export type GifOptions = {
+  /** Target width in pixels; height follows the project aspect. */
+  width: number;
+  fps: number;
+  onProgress: (done: number, total: number, phase: string) => void;
+  isCancelled?: () => boolean;
+  isPaused?: () => boolean;
+};
+
+/**
+ * Renders the timeline to an animated GIF on the device. GIF has no audio and a
+ * 3-3-2 palette, so the frame count is capped to keep memory sane.
+ */
+export async function exportGif(opts: GifOptions): Promise<Blob | null> {
+  const { timeline, clips, texts, overlays, overlayAssets } =
+    useEditorStore.getState();
+  const total = totalDuration(timeline);
+  if (timeline.length === 0 || total <= 0) {
+    throw new Error("The timeline is empty. Import a video first.");
+  }
+
+  const videos = new Map<string, HTMLVideoElement>();
+  const rt: OverlayRuntime = {
+    items: overlays,
+    images: new Map(),
+    videos: new Map(),
+    scratch: document.createElement("canvas"),
+  };
+
+  try {
+    opts.onProgress(0, 1, "Preparing videos");
+    for (const id of new Set(timeline.map((s) => s.clipId))) {
+      const clip = clips.find((c) => c.id === id);
+      if (!clip) continue;
+      videos.set(id, await loadVideo(clip.url));
+    }
+    for (const o of overlays) {
+      if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
+      const a = overlayAssets.find((x) => x.id === o.assetId);
+      if (!a) continue;
+      if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
+      else rt.videos.set(a.id, await loadVideo(a.url));
+    }
+
+    const first = videos.get(timeline[0].clipId);
+    if (!first) throw new Error("Clip not found");
+    const aspect = useProjectStore.getState().aspect;
+    const ratio = resolveRatio(aspect, {
+      width: first.videoWidth,
+      height: first.videoHeight,
+    });
+    const W = Math.max(16, Math.round(Math.min(opts.width, first.videoWidth) / 2) * 2);
+    const H = Math.max(16, Math.round(W / ratio / 2) * 2);
+
+    // 3-3-2 GIFs get big fast: cap at 400 frames and thin the frame rate.
+    const maxFrames = 400;
+    const fps = Math.max(4, Math.min(opts.fps, maxFrames / Math.max(0.2, total)));
+    const frames = Math.max(1, Math.round(total * fps));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Could not create the canvas");
+
+    const list: { indices: Uint8Array; delayCs: number }[] = [];
+    for (let i = 0; i < frames; i++) {
+      while (!opts.isCancelled?.() && opts.isPaused?.()) {
+        await new Promise((r) => setTimeout(r, 120));
+      }
+      if (opts.isCancelled?.()) return null;
+      const t = Math.min(i / fps, total - 0.001);
+      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt);
+      const img = ctx.getImageData(0, 0, W, H);
+      list.push({
+        indices: quantizeFrame(img.data, W * H),
+        delayCs: Math.round(100 / fps),
+      });
+      if (i % 3 === 0 || i === frames - 1) {
+        opts.onProgress(i + 1, frames, "Rendering GIF frames");
+      }
+    }
+    opts.onProgress(frames, frames, "Encoding GIF");
+    return encodeGif(list, W, H);
   } finally {
     videos.forEach(release);
     rt.videos.forEach(release);

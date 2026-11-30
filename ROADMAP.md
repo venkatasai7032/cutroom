@@ -42,6 +42,8 @@ speed. This is the plan.
       BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
       safe-area insets and a proper mobile viewport.
+- [x] **GIF export** — a built-in GIF89a/LZW encoder with a 3-3-2 palette renders
+      the timeline to a looping animation.
 - [x] **Preview softness** — an extra preview-only blur plus a software mask
       feather fallback for Safari.
 - [x] **Proxy preview** — a fast low-resolution preview that skips heavy effects

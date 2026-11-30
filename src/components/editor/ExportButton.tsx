@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { exportProject } from "../../engine/exporter";
 import { exportAudioOnly } from "../../engine/audioExport";
+import { exportGif } from "../../engine/exporter";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
@@ -30,7 +31,7 @@ export default function ExportButton() {
   const [open, setOpen] = useState(false);
   const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
-  const [format, setFormat] = useState<"mp4" | "webm">("mp4");
+  const [format, setFormat] = useState<"mp4" | "webm" | "gif">("mp4");
   const [quality, setQuality] = useState<(typeof QUALITIES)[number]["id"]>("high");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -65,9 +66,53 @@ export default function ExportButton() {
     setShortSide(v);
   }
 
-  const fileName = `cutroom-${shortSide}p.${format}`;
+  const fileName =
+    format === "gif" ? "cutroom-animation.gif" : `cutroom-${shortSide}p.${format}`;
+
+  async function startGif() {
+    setError("");
+    setProgress(0);
+    setPhase("Preparing GIF");
+    setBusy(true);
+    cancelRef.current = false;
+    pauseRef.current = false;
+    setPaused(false);
+    useEditorStore.getState().setPlaying(false);
+    try {
+      const blob = await exportGif({
+        width: 440,
+        fps: 12,
+        onProgress: (done, total, phase) => {
+          setProgress(total > 0 ? done / total : 0);
+          setPhase(phase);
+        },
+        isCancelled: () => cancelRef.current,
+        isPaused: () => pauseRef.current,
+      });
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        setResultUrl(url);
+        setProgress(1);
+        setPhase(`Done! GIF · ${(blob.size / 1_000_000).toFixed(1)} MB`);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        a.click();
+      } else {
+        setPhase("Cancelled");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function start() {
+    if (format === "gif") {
+      await startGif();
+      return;
+    }
     if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {
       openUpgrade("That resolution is a Premium feature.");
       return;
@@ -199,6 +244,7 @@ export default function ExportButton() {
                     >
                       <option value="mp4">MP4 · H.264</option>
                       <option value="webm">WebM · VP9</option>
+                      <option value="gif">GIF · animated (no audio)</option>
                     </select>
                   </div>
                 </div>
