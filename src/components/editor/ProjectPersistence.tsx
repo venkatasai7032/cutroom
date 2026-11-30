@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { initPersistence, onSaveError } from "../../engine/persist";
+import { useLutStore } from "../../store/lutStore";
 
 export default function ProjectPersistence() {
   const [toast, setToast] = useState("");
@@ -14,6 +15,7 @@ export default function ProjectPersistence() {
       setTimeout(() => alive && setToast(""), 3500);
     };
     onSaveError(show);
+    void useLutStore.getState().load();
     initPersistence().then((restored) => {
       if (restored) show("Restored your last project.");
     });

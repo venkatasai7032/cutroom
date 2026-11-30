@@ -3,6 +3,8 @@
 import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { applyMask, maskFor } from "../../engine/cutout";
 import { applyShapeMask, type Mask } from "../../lib/mask";
+import { applyLut } from "../../lib/lutGl";
+import type { ParsedCube } from "../../lib/cube";
 import { drawFitted, type FitMode } from "../../lib/fit";
 import { useAiStore } from "../../store/aiStore";
 
@@ -20,6 +22,7 @@ export default function EffectVideoCanvas({
   fit = "contain",
   mask,
   localTime = 0,
+  lut,
   className,
   style,
 }: {
@@ -31,6 +34,8 @@ export default function EffectVideoCanvas({
   mask?: Mask;
   /** Local output time, used for mask keyframes. */
   localTime?: number;
+  /** Imported .cube LUT applied on the GPU. */
+  lut?: ParsedCube | null;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -95,6 +100,13 @@ export default function EffectVideoCanvas({
       drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
       if (maskRef.current) applyMask(ctx, maskRef.current, w, h);
       if (mask?.enabled) applyShapeMask(ctx, w, h, mask, localTime);
+      if (lut) {
+        const out = applyLut(c, w, h, lut);
+        if (out) {
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(out, 0, 0, w, h);
+        }
+      }
       const now = performance.now();
       if (now - lastRef.current > MASK_INTERVAL) {
         lastRef.current = now;
@@ -107,7 +119,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut]);
 
   return (
     <canvas

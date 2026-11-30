@@ -98,6 +98,8 @@ export type Segment = {
   mask?: Mask;
   /** Plays this clip backwards (audio is muted). */
   reverse?: boolean;
+  /** Imported .cube LUT applied to this clip. */
+  lutId?: string;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";

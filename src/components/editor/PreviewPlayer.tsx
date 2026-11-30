@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
+import { useLutStore } from "../../store/lutStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
 import { vignetteCss } from "../../lib/grade";
@@ -33,6 +34,7 @@ export default function PreviewPlayer() {
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const aspect = useProjectStore((s) => s.aspect);
+  const luts = useLutStore((s) => s.luts);
 
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
@@ -45,6 +47,7 @@ export default function PreviewPlayer() {
   const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
   const stageH = stageW / ratio;
   const fxCss = fxToPreviewCss(seg?.fx, stageH, seg?.id);
+  const lutFor = (id?: string) => luts.find((l) => l.id === id) ?? null;
 
   // Transition state (outgoing = a, incoming = b)
   const tr = transitionAt(timeline, playhead);
@@ -227,7 +230,7 @@ export default function PreviewPlayer() {
             ...otherStyle,
           }}
         />
-        {tr && otherSeg && (otherSeg.cutout || otherSeg.mask?.enabled) && (
+        {tr && otherSeg && (otherSeg.cutout || otherSeg.mask?.enabled || otherSeg.lutId) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
@@ -235,6 +238,7 @@ export default function PreviewPlayer() {
             fit="contain"
             mask={otherSeg.mask}
             localTime={otherLocal}
+            lut={lutFor(otherSeg.lutId)}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
@@ -253,10 +257,10 @@ export default function PreviewPlayer() {
             filter: fxCss,
             zIndex: mainTop ? 2 : 1,
             ...mainStyle,
-            ...(seg?.cutout || seg?.mask?.enabled ? { opacity: 0 } : null),
+            ...(seg?.cutout || seg?.mask?.enabled || seg?.lutId ? { opacity: 0 } : null),
           }}
         />
-        {seg && (seg.cutout || seg.mask?.enabled) && (
+        {seg && (seg.cutout || seg.mask?.enabled || seg.lutId) && (
           <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
@@ -264,6 +268,7 @@ export default function PreviewPlayer() {
             fit="contain"
             mask={seg.mask}
             localTime={mainLocal}
+            lut={lutFor(seg.lutId)}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: fxCss,

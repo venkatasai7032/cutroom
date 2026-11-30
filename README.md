@@ -49,6 +49,8 @@ Open `/editor` and import a video. That's it.
   to captions or dropped into the video as a layer
 - Auto ducking: music drops under dialogue in the preview and the export,
   driven by an on-device speech envelope of the main track
+- LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
+  in the preview and the export
 
 **Text & captions**
 - Pixel accurate text renderer shared by the preview and the exporter

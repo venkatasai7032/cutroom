@@ -33,6 +33,8 @@ import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
+import { useLutStore } from "../store/lutStore";
+import { applyLut } from "../lib/lutGl";
 
 export type ExportOptions = {
   shortSide: number;
@@ -462,6 +464,14 @@ async function drawSegFrame(
       sw = W;
       sh = H;
     }
+  }
+
+  const lut = seg.lutId
+    ? useLutStore.getState().luts.find((l) => l.id === seg.lutId)
+    : undefined;
+  if (lut) {
+    const mapped = applyLut(source, Math.round(sw), Math.round(sh), lut);
+    if (mapped) source = mapped;
   }
 
   ctx.save();

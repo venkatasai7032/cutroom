@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **LUT import** — `.cube` (1D / 3D) looks applied per clip with a WebGL2
+      pass in both preview and export, stored in the browser library.
 - [x] **Auto ducking** — on-device speech envelope lowers music under
       dialogue in both preview and export.
 - [x] **Templates & brand kit** — aspect + look + caption style + transitions
