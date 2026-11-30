@@ -303,6 +303,8 @@ export default function Timeline() {
   const beatSnap = useProjectStore((s) => s.beatSnap);
   const markers = useProjectStore((s) => s.markers);
   const adjustments = useEditorStore((s) => s.adjustments);
+  const moveSegment = useEditorStore((s) => s.moveSegment);
+  const [dropAt, setDropAt] = useState<number | null>(null);
   const snapBeatList = [...(beatSnap ? beats : []), ...markers];
 
   function startTrim(
@@ -636,8 +638,58 @@ export default function Timeline() {
               </div>
             )}
 
+            {(() => {
+              const spans: {
+                key: string;
+                ids: string[];
+                left: number;
+                width: number;
+                name?: string;
+              }[] = [];
+              let x = 0;
+              for (const seg of timeline) {
+                const w = segDur(seg) * pps;
+                if (seg.groupId) {
+                  const last = spans[spans.length - 1];
+                  if (
+                    last &&
+                    last.key === seg.groupId &&
+                    Math.abs(last.left + last.width - x) < 1.5
+                  ) {
+                    last.width += w;
+                    last.ids.push(seg.id);
+                  } else {
+                    spans.push({
+                      key: seg.groupId,
+                      ids: [seg.id],
+                      left: x,
+                      width: w,
+                      name: seg.groupName,
+                    });
+                  }
+                }
+                x += w;
+              }
+              if (spans.length === 0) return null;
+              return (
+                <div className="relative mt-1 h-4">
+                  {spans.map((g) => (
+                    <button
+                      key={g.key}
+                      onClick={() => selectSegment(g.ids[0])}
+                      className="absolute top-0 h-4 truncate rounded-sm border border-cyan-400/50 bg-cyan-500/20 px-1 text-left text-[10px] leading-4 text-cyan-200"
+                      style={{ left: g.left, width: Math.max(8, g.width) }}
+                      title="Compound clip — click to select the whole group"
+                    >
+                      {g.name?.trim() || `${g.ids.length} clips`}
+                    </button>
+                  ))}
+                </div>
+              );
+            })()}
+
             <div className="mt-3 flex h-16">
-              {timeline.map((seg) => {
+              {timeline.map((seg, index) => {
                 const clip = clips.find((c) => c.id === seg.clipId);
                 const selected =
                   seg.id === selectedId || selectedIds.includes(seg.id);
@@ -651,13 +703,37 @@ export default function Timeline() {
                         e.shiftKey || e.metaKey || e.ctrlKey
                       )
                     }
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      setDropAt(index);
+                    }}
+                    onDragLeave={() => setDropAt(null)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const id = e.dataTransfer.getData("text/plain");
+                      if (id) moveSegment(id, index);
+                      setDropAt(null);
+                    }}
                     className={`relative h-full shrink-0 overflow-hidden rounded border text-xs ${
                       selected
                         ? "border-cyan-400 bg-cyan-900/60"
                         : "border-neutral-700 bg-neutral-800"
-                    }`}
+                    } ${dropAt === index ? "ring-2 ring-inset ring-amber-400" : ""}`}
                     style={{ width: w }}
                   >
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", seg.id);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      title="Drag to reorder this clip"
+                      className="absolute top-0.5 right-0.5 z-30 cursor-grab rounded bg-black/50 px-1 text-[10px] leading-3 text-neutral-400 hover:text-neutral-100"
+                    >
+                      ⠿
+                    </span>
                     {clip && (
                       <Waveform
                         url={clip.url}

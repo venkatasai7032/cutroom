@@ -51,6 +51,11 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Compound clips: a named group shows as one bar on the timeline and selects
+  together
+- Clip reordering: drag the ⠿ grip on a clip to move it anywhere in the timeline
+- Pen mask: click freeform points in the preview to cut a custom shape, or start
+  from a box preset
 - Multi-select and groups: shift-click clips, group them so they select together,
   then duplicate or delete the whole block
 - Adjustment layers: a timed grade/filter layer that colours every clip under

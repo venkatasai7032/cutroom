@@ -32,6 +32,11 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Compound clips (nesting)** — grouped clips show as one named bar and act
+      as a single unit.
+- [x] **Track drag** — drag a clip's grip to reorder the timeline.
+- [x] **Pen mask** — click a freeform polygon in the preview; the same path clips
+      the export.
 - [x] **Multi-select and groups** — shift-click, group/ungroup, block duplicate
       and block delete, all undoable.
 - [x] **Adjustment layers** — timed grade spans on the ruler that grade every

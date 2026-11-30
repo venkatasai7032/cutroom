@@ -24,6 +24,7 @@ import { withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
+import { penClipPath, penSvgPoints } from "../../lib/pen";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -39,6 +40,8 @@ export default function PreviewPlayer() {
   const luts = useLutStore((s) => s.luts);
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
   const adjustments = useEditorStore((s) => s.adjustments);
+  const penEditId = useEditorStore((s) => s.penEditId);
+  const addPenPoint = useEditorStore((s) => s.addPenPoint);
 
   // Dialogue EQ runs in the browser on the preview element, so what you hear
   // matches the export. Attach once per element, then just re-tune the chain.
@@ -270,6 +273,7 @@ export default function PreviewPlayer() {
             filter: fxCss,
             zIndex: mainTop ? 2 : 1,
             ...mainStyle,
+            clipPath: penClipPath(seg?.pen),
             ...(seg?.cutout || seg?.mask?.enabled || seg?.lutId ? { opacity: 0 } : null),
           }}
         />
@@ -287,8 +291,47 @@ export default function PreviewPlayer() {
               filter: fxCss,
               zIndex: mainTop ? 2 : 1,
               ...mainStyle,
+              clipPath: penClipPath(seg?.pen),
             }}
           />
+        )}
+        {seg && penEditId === seg.id && (
+          <div
+            className="absolute inset-0 z-30 cursor-crosshair"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              addPenPoint(seg.id, {
+                x: ((e.clientX - r.left) / r.width) * 100,
+                y: ((e.clientY - r.top) / r.height) * 100,
+              });
+            }}
+          >
+            <svg
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <polygon
+                points={penSvgPoints(seg.pen)}
+                fill="rgba(34,211,238,0.18)"
+                stroke="#22d3ee"
+                strokeWidth="0.4"
+                vectorEffect="non-scaling-stroke"
+              />
+              {(seg.pen ?? []).map((p, i) => (
+                <circle
+                  key={i}
+                  cx={p.x}
+                  cy={p.y}
+                  r="0.9"
+                  fill={i === 0 ? "#fbbf24" : "#22d3ee"}
+                />
+              ))}
+            </svg>
+            <p className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-cyan-200">
+              Click to add points · 3+ closes the mask
+            </p>
+          </div>
         )}
         {(() => {
           const adj = activeAt(adjustments, playhead);

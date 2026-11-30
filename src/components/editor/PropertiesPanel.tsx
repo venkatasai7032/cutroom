@@ -12,6 +12,7 @@ import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
 import CutoutControl from "./CutoutControl";
 import MaskControls from "./MaskControls";
+import PenMaskControls from "./PenMaskControls";
 import AutoReframeButton from "./AutoReframeButton";
 import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
@@ -72,6 +73,7 @@ export default function PropertiesPanel() {
   const selectedIds = useEditorStore((s) => s.selectedSegmentIds);
   const groupSelected = useEditorStore((s) => s.groupSelected);
   const ungroupSelected = useEditorStore((s) => s.ungroupSelected);
+  const renameGroup = useEditorStore((s) => s.renameGroup);
   const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
   const multiCount =
     selectedIds.length + (seg && !selectedIds.includes(seg.id) ? 1 : 0);
@@ -579,7 +581,7 @@ export default function PropertiesPanel() {
         </p>
         <div className="grid grid-cols-2 gap-1.5">
           <button
-            onClick={groupSelected}
+            onClick={() => groupSelected()}
             className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
           >
             Group
@@ -604,6 +606,15 @@ export default function PropertiesPanel() {
             Delete
           </button>
         </div>
+        {selectedIds.some(
+          (id) => timeline.find((x) => x.id === id)?.groupId
+        ) && (
+          <input
+            placeholder="Group name (compound clip)"
+            onChange={(e) => renameGroup(e.target.value)}
+            className="w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs"
+          />
+        )}
         <p className="text-xs leading-snug text-neutral-500">
           Shift-click clips on the timeline to add them. Grouped clips select,
           duplicate and delete together.
@@ -675,6 +686,7 @@ export default function PropertiesPanel() {
           >
             {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
           </button>
+          <PenMaskControls segId={seg.id} />
           <MaskControls
             value={seg.mask}
             localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}

@@ -31,6 +31,7 @@ import { getSpeechEnvelope } from "./ducking";
 import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
 import { buildVoiceChain } from "../lib/voiceEq";
 import { activeAt, adjustmentActive } from "../lib/adjust";
+import { tracePen } from "../lib/pen";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
@@ -482,6 +483,13 @@ async function drawSegFrame(
     if (mapped) source = mapped;
   }
 
+  const pen = seg.pen && seg.pen.length >= 3 ? seg.pen : null;
+  if (pen) {
+    ctx.save();
+    tracePen(ctx, W, H, pen);
+    ctx.clip();
+  }
+
   ctx.save();
   ctx.translate(W / 2 + (xf.x / 100) * W, H / 2 + (xf.y / 100) * H);
   ctx.rotate((xf.rotation * Math.PI) / 180);
@@ -489,6 +497,7 @@ async function drawSegFrame(
   ctx.filter = fxToCss(seg.fx, H);
   ctx.drawImage(source, -sw / 2, -sh / 2, sw, sh);
   ctx.restore();
+  if (pen) ctx.restore();
   ctx.filter = "none";
   drawVignette(ctx, W, H, seg.fx);
 }

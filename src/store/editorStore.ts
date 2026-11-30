@@ -15,6 +15,7 @@ import {
   sourceTimeAt,
 } from "../lib/speed";
 import { sliceMask, splitMask, type Mask } from "../lib/mask";
+import { normalizePoint, type PenPoint } from "../lib/pen";
 import {
   inRanges,
   mapTime,
@@ -105,12 +106,16 @@ export type Segment = {
   cutout?: boolean;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
   mask?: Mask;
+  /** Freeform pen mask: a closed polygon in percent of the output frame. */
+  pen?: PenPoint[];
   /** Plays this clip backwards (audio is muted). */
   reverse?: boolean;
   /** Imported .cube LUT applied to this clip. */
   lutId?: string;
   /** Segments sharing a group id select and delete together. */
   groupId?: string;
+  /** Optional name shown on the compound clip bar. */
+  groupName?: string;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
@@ -285,6 +290,8 @@ type EditorState = {
   selectedSegmentId: string | null;
   /** Extra selected clips for multi-select and groups. */
   selectedSegmentIds: string[];
+  /** Segment whose pen mask is being drawn right now. */
+  penEditId: string | null;
   selectedTextId: string | null;
   selectedAudioId: string | null;
   selectedOverlayId: string | null;
@@ -299,8 +306,15 @@ type EditorState = {
   removeClip: (id: string) => void;
   selectSegment: (id: string | null, additive?: boolean) => void;
   /** Links the current selection into one group. */
-  groupSelected: () => void;
+  setPenEdit: (id: string | null) => void;
+  addPenPoint: (id: string, point: PenPoint) => void;
+  undoPenPoint: (id: string) => void;
+  clearPen: (id: string) => void;
+  groupSelected: (name?: string) => void;
   ungroupSelected: () => void;
+  renameGroup: (name: string) => void;
+  /** Moves a clip to another index — timeline drag and drop. */
+  moveSegment: (id: string, toIndex: number) => void;
   selectText: (id: string | null) => void;
   selectAudio: (id: string | null) => void;
   selectOverlay: (id: string | null) => void;
@@ -407,6 +421,7 @@ const restore = (s: EditorState, p: Snapshot) => ({
 const noSel = {
   selectedSegmentId: null,
   selectedSegmentIds: [] as string[],
+  penEditId: null,
   selectedTextId: null,
   selectedAudioId: null,
   selectedOverlayId: null,
@@ -542,7 +557,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       };
     }),
 
-  groupSelected: () =>
+  groupSelected: (name) =>
     set((s) => {
       const ids = new Set(s.selectedSegmentIds);
       if (s.selectedSegmentId) ids.add(s.selectedSegmentId);
@@ -551,10 +566,36 @@ export const useEditorStore = create<EditorState>((set) => ({
       return {
         ...withHistory(s),
         timeline: s.timeline.map((x) =>
-          ids.has(x.id) ? { ...x, groupId } : x
+          ids.has(x.id) ? { ...x, groupId, groupName: name } : x
         ),
         selectedSegmentIds: [...ids],
       };
+    }),
+
+  renameGroup: (name) =>
+    set((s) => {
+      const ids = new Set(s.selectedSegmentIds);
+      const gids = new Set(
+        s.timeline.filter((x) => ids.has(x.id) && x.groupId).map((x) => x.groupId!)
+      );
+      if (gids.size === 0) return {};
+      return {
+        timeline: s.timeline.map((x) =>
+          x.groupId && gids.has(x.groupId) ? { ...x, groupName: name } : x
+        ),
+      };
+    }),
+
+  moveSegment: (id, toIndex) =>
+    set((s) => {
+      const from = s.timeline.findIndex((x) => x.id === id);
+      if (from < 0) return {};
+      const to = Math.max(0, Math.min(s.timeline.length - 1, toIndex));
+      if (from === to) return {};
+      const timeline = [...s.timeline];
+      const [moved] = timeline.splice(from, 1);
+      timeline.splice(to, 0, moved);
+      return { ...withHistory(s), timeline };
     }),
 
   ungroupSelected: () =>
@@ -973,6 +1014,35 @@ export const useEditorStore = create<EditorState>((set) => ({
       timeline: s.timeline.map((x) =>
         x.id === id ? { ...x, fx: { ...DEFAULT_FX, ...x.fx, ...patch } } : x
       ),
+    })),
+
+  setPenEdit: (id) => set({ penEditId: id }),
+
+  addPenPoint: (id, point) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) =>
+        x.id === id
+          ? { ...x, pen: [...(x.pen ?? []), normalizePoint(point)] }
+          : x
+      ),
+    })),
+
+  undoPenPoint: (id) =>
+    set((s) => ({
+      timeline: s.timeline.map((x) =>
+        x.id === id && x.pen?.length
+          ? { ...x, pen: x.pen.slice(0, -1) }
+          : x
+      ),
+    })),
+
+  clearPen: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, pen: undefined } : x
+      ),
+      penEditId: s.penEditId === id ? null : s.penEditId,
     })),
 
   addAdjustment: (opts) =>
