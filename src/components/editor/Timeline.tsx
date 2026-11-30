@@ -20,6 +20,7 @@ import {
   speedAtSource,
   totalDuration,
 } from "../../lib/timeline";
+import { curvePath } from "../../lib/volumeCurve";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
 import { useProjectStore } from "../../store/projectStore";
@@ -789,6 +790,21 @@ export default function Timeline() {
                     } ${dropAt === index ? "ring-2 ring-inset ring-amber-400" : ""}`}
                     style={{ width: w }}
                   >
+                    {seg.volumeKeys && seg.volumeKeys.length > 0 && (
+                      <svg
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-5 w-full opacity-80"
+                      >
+                        <path
+                          d={curvePath(seg.volumeKeys, seg.volume ?? 1)}
+                          fill="none"
+                          stroke="#4ade80"
+                          strokeWidth="1.5"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                    )}
                     {(seg.audioLead ?? 0) > 0 && (
                       <span
                         className="pointer-events-none absolute bottom-0.5 left-0.5 z-20 rounded bg-cyan-500/80 px-0.5 text-[9px] leading-3 font-bold text-black"
