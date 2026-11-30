@@ -300,7 +300,8 @@ export default function Timeline() {
   const beats = useProjectStore((s) => s.beats);
   const bpm = useProjectStore((s) => s.bpm);
   const beatSnap = useProjectStore((s) => s.beatSnap);
-  const snapBeatList = beatSnap ? beats : [];
+  const markers = useProjectStore((s) => s.markers);
+  const snapBeatList = [...(beatSnap ? beats : []), ...markers];
 
   function startTrim(
     e: ReactPointerEvent,
@@ -501,6 +502,11 @@ export default function Timeline() {
             {bpm > 0 ? `${bpm} BPM` : "beats"}
           </span>
         )}
+        {markers.length > 0 && (
+          <span className="shrink-0 rounded bg-fuchsia-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-fuchsia-300">
+            {markers.length} scenes
+          </span>
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button onClick={() => setPps((p) => Math.max(5, p / 1.3))} className={btn}>
             −
@@ -550,6 +556,13 @@ export default function Timeline() {
                   key={`b${b}`}
                   className="pointer-events-none absolute bottom-0 h-2 w-px bg-amber-400/80"
                   style={{ left: b * pps }}
+                />
+              ))}
+              {markers.map((m) => (
+                <span
+                  key={`m${m}`}
+                  className="pointer-events-none absolute bottom-0 h-3 w-px bg-fuchsia-400"
+                  style={{ left: m * pps }}
                 />
               ))}
             </div>

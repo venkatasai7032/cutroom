@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Scene detection** — frame-difference scanning drops scene markers on
+      the ruler and can cut the timeline at every shot.
 - [x] **LUT import** — `.cube` (1D / 3D) looks applied per clip with a WebGL2
       pass in both preview and export, stored in the browser library.
 - [x] **Auto ducking** — on-device speech envelope lowers music under

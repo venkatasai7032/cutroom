@@ -17,6 +17,7 @@ import TextEditButton from "./TextEditButton";
 import BrandTemplatePanel from "./BrandTemplatePanel";
 import AudioMixTools from "./AudioMixTools";
 import LutPanel from "./LutPanel";
+import ScenePanel from "./ScenePanel";
 import ProjectBackup from "./ProjectBackup";
 
 type Meta = { duration: number; width: number; height: number };
@@ -115,6 +116,7 @@ export default function MediaPanel() {
       <BrandTemplatePanel />
       <AudioMixTools />
       <LutPanel />
+      <ScenePanel />
       <StickerPanel />
       <FreezeFrameButton />
       <SubtitleTools />

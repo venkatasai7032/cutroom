@@ -8,6 +8,10 @@ type ProjectState = {
   beats: number[];
   bpm: number;
   beatSnap: boolean;
+  /** Scene markers (output seconds) from scene detection. */
+  markers: number[];
+  setMarkers: (markers: number[]) => void;
+  clearMarkers: () => void;
   /** Lower the music automatically while the main track has speech. */
   duckMusic: boolean;
   setDuckMusic: (v: boolean) => void;
@@ -22,6 +26,9 @@ export const useProjectStore = create<ProjectState>((set) => ({
   beats: [],
   bpm: 0,
   beatSnap: true,
+  markers: [],
+  setMarkers: (markers) => set({ markers }),
+  clearMarkers: () => set({ markers: [] }),
   duckMusic: false,
   setDuckMusic: (duckMusic) => set({ duckMusic }),
   setBeats: (beats, bpm) => set({ beats, bpm }),
