@@ -85,6 +85,7 @@ export default function HelpButton() {
                     "⛓ లింక్డ్ సీక్వెన్స్: చేర్చిన రన్ మూల ప్రాజెక్ట్‌ను గుర్తుపెట్టుకుంటుంది — ⟳ నొక్కితే అక్కడే నవీకరణ.",
                     "⏩ పాజ్‌ల వేగం: మౌనాన్ని కత్తిరించకుండా 2×/3×/4× వేగంతో దాటించండి — లుక్, ట్రాన్సిషన్, వాల్యూమ్ అలాగే ఉంటాయి.",
                     "📦 టార్గెట్ సైజు: ఎక్స్‌పోర్ట్‌ను 8/16/25/50 MB లోపు కట్టడి చేయండి — బిట్‌రేట్ దానికి తగ్గట్టు లెక్కిస్తుంది.",
+                    "⚡ కట్‌లకు పంచ్: ప్రతి కట్‌కు చిన్న జూమ్ — మీ కెమెరా మూవ్‌లు అలాగే ఉంటాయి.",
                   ]
                 : [
                     "🎙 Multicam: sync the angles, press 1-9 to cut, ⚡ auto-cut when the speaker changes.",
@@ -97,6 +98,7 @@ export default function HelpButton() {
                     "⛓ Linked sequences: an inserted run remembers its project — press ⟳ to pull the source edits in, in place.",
                     "⏩ Speed up pauses: race through the quiet gaps at 2×/3×/4× without cutting them — looks, transitions and volume stay.",
                     "📦 Target size: cap an export at 8 / 16 / 25 / 50 MB and the bitrate is worked out to fit.",
+                    "⚡ Punch every cut: a short zoom on each new shot, while your own camera moves stay untouched.",
                   ]
               ).map((line) => (
                 <li key={line}>{line}</li>

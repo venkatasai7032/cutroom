@@ -25,10 +25,12 @@ speed. This is the plan.
 - [x] **Speed curves / speed ramps.** Draggable curve editor, source ⇄ output
       time mapping through a cached LUT, per-frame `playbackRate` in the preview
       and a `setValueCurveAtTime` envelope in the export audio graph.
-- [ ] **Freeze frame** — hold any frame for N seconds, exported as real frames.
+- [x] **Freeze frame** — hold any frame for N seconds, exported as real frames
+      (`FreezeFrameButton` + `engine/freeze.ts`).
 - [x] **Motion keyframe curve types** — smooth / ease in / ease out / linear
       per keyframe (custom bezier handles still to come).
-- [ ] **Adjustment layer** — one look that affects every clip below it.
+- [x] **Adjustment layer** — one look that affects every clip below it
+      (`AdjustmentPanel`, `lib/adjust.ts`, drawn by the preview and the export).
 
 ## v0.4 — edit by transcript
 
@@ -109,20 +111,37 @@ speed. This is the plan.
 - [x] **Background removal** — on-device MODNet segmentation
       (`@huggingface/transformers`) for clips, images and video layers; the
       mask is applied in the preview and re-applied for every exported frame.
-- [ ] **Auto reframe** — track the subject and keep it centred when switching
-      from 16:9 to 9:16.
+- [x] **Auto reframe** — track the subject and keep it centred when switching
+      from 16:9 to 9:16 (`AutoReframeButton` + `engine/reframe.ts`).
 - [x] **Beat detection** — markers on the timeline, snap cuts to the beat and
       “cut timeline at beats” (BPM shown, persists with the project).
-- [ ] **Auto ducking** — music automatically dips under the voice.
+- [x] **Auto ducking** — music automatically dips under the voice
+      (`AutoDuckButton`, `lib/duck.ts`; also available as an editable volume
+      line in `lib/duckLine.ts`).
 
 ## Later (v1.0 — platform)
 
-- [ ] Template gallery (“start from a reel template”).
-- [ ] Project manager with thumbnails, duplicate and rename.
-- [ ] Shareable project files (`.cutroom`) with linked media.
-- [ ] Subtitles: import / export SRT, burn-in and sidecar tracks.
-- [ ] Multi-select, grouping and track locking.
-- [ ] Team review links with timecoded comments.
+- [x] Template gallery (“start from a reel template”): `RecipePanel`,
+      `BrandTemplatePanel`, `LookLibrary` and `StickerPanel`.
+- [x] Project manager with thumbnails, duplicate and rename
+      (`src/app/projects`, `engine/projectThumbs.ts`, `duplicateProject`).
+- [x] Shareable project files (`.cutroom`) with linked media
+      (`ProjectBackup`, `exportProjectFile` / `importProjectFile`; media that a
+      backup cannot carry survives as an offline placeholder, see relinking).
+- [x] Subtitles: import / export SRT, burn-in and sidecar tracks
+      (`lib/srt.ts`, `SubtitleTools`).
+- [x] Multi-select, grouping and track locking (`selectedSegmentIds`,
+      `groupId`, `locks` in `projectStore`).
+- [ ] ~~Team review links with timecoded comments~~ — needs a server, so it is
+      out of scope for the on-device app (see “Not possible offline”).
+
+## Not possible offline
+
+These are the only things this app will not do, because they need somebody
+else's server: team review links with timecoded comments, cloud collaboration,
+downloading stock clips and music from a library, direct upload to a platform,
+and cloud speech/LLM APIs. Everything else — cutout, captions, translation,
+TTS, scene detection, reframing, silence detection — runs on the device.
 
 ## Product principles
 
@@ -402,3 +421,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       refused with the resolution that would fit instead of quietly rendering a
       blurred file (28 cases). The dialog offers 8 / 16 / 25 / 50 MB, shows the
       bitrate it settled on, and applies a suggested smaller side in one tap.
+- [x] **Punch every cut** — `src/lib/punchPlan.ts` zooms each new shot (normal
+      → tight → normal, or every shot tightening) and settles in 0.18 s, keeping
+      the user's base scale, pan and rotation and never touching a shot that
+      already has a camera move (24 cases). One `applyXfPlan` action writes every
+      cut in a single undo step, and the panel offers 6 / 10 / 16 %.

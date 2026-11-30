@@ -19,6 +19,7 @@ import StoryboardPanel from "./StoryboardPanel";
 import SequencePanel from "./SequencePanel";
 import SnapCutsPanel from "./SnapCutsPanel";
 import FitLengthPanel from "./FitLengthPanel";
+import PunchCutsPanel from "./PunchCutsPanel";
 import HealthPanel from "./HealthPanel";
 import BackgroundPanel from "./BackgroundPanel";
 import MulticamPanel from "./MulticamPanel";
@@ -170,6 +171,7 @@ export default function MediaPanel() {
       <SequencePanel />
       <SnapCutsPanel />
       <FitLengthPanel />
+      <PunchCutsPanel />
       <HealthPanel />
       <StoryboardPanel />
       <HistoryPanel />

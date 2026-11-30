@@ -436,6 +436,8 @@ type EditorState = {
   removeXfKey: (id: string, index: number) => void;
   clearXfKeys: (id: string) => void;
   setXfKeys: (id: string, keys: XfKey[]) => void;
+  /** Camera moves for many clips at once (punch every cut) — one undo step. */
+  applyXfPlan: (pairs: { id: string; keys: XfKey[] }[]) => void;
   setXfEase: (id: string, index: number, ease: Easing) => void;
   resetXf: (id: string) => void;
   addText: () => void;
@@ -1210,6 +1212,28 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ...withHistory(s),
         timeline,
         playhead: Math.min(s.playhead, total(timeline)),
+      };
+    }),
+
+  applyXfPlan: (pairs) =>
+    set((s) => {
+      const byId = new Map(pairs.map((p) => [p.id, p.keys]));
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) => {
+          const keys = byId.get(x.id);
+          if (!keys) return x;
+          return {
+            ...x,
+            xf: {
+              scale: x.xf?.scale ?? 1,
+              x: x.xf?.x ?? 0,
+              y: x.xf?.y ?? 0,
+              rotation: x.xf?.rotation ?? 0,
+              keys,
+            },
+          };
+        }),
       };
     }),
 

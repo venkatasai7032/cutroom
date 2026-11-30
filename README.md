@@ -75,6 +75,8 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Punch every cut: a quick zoom into each new shot (normal / tight / normal, or
+  every shot) with the size, pan and rotation of your own camera moves kept
 - Target size: cap the export at 8 / 16 / 25 / 50 MB (a WhatsApp status, an
   email attachment) and the bitrate is worked backwards from the length — with a
   warning and a one-tap smaller resolution when the cap is too tight
