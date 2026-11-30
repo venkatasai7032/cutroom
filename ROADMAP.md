@@ -263,3 +263,9 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       camera preview; the text is DOM only, so it never lands in the capture.
 - [x] **Storyboard** — `src/engine/thumbs.ts` caches poster frames and
       `StoryboardPanel` arranges them as draggable cards wired to `moveSegment`.
+
+- [x] **Templates at project creation** — `projectStore.recipeId` persists with
+      the project; imports call `styleLatestSegment()` so new clips inherit the
+      look, speed and transitions, and the library offers “Start from a template”.
+- [x] **Background colour** — `bgKind` / `bgColor` on the project paints the
+      letterbox area in the preview and in the export.

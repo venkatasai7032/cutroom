@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatClock, pickMimeType } from "../../lib/recorder";
 import { useEditorStore } from "../../store/editorStore";
+import { styleLatestSegment } from "../../engine/recipes";
 import { useUiStore } from "../../store/uiStore";
 
 type Mode = "camera" | "screen";
@@ -124,6 +125,7 @@ export default function RecordMediaButton() {
               height: v.videoHeight || 720,
               duration,
             });
+            styleLatestSegment();
             setMsg(
               te
                 ? `రికార్డింగ్ ${formatClock(duration)} జోడించబడింది.`

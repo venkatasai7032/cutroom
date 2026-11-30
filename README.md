@@ -128,6 +128,9 @@ Open `/editor` and import a video. That's it.
 - Help drawer: four-step tour, live shortcut cheat sheet and the privacy note
 - Teleprompter: paste a script and it scrolls over the camera while recording
   (never in the exported video), speed and size adjustable
+- Templates from the project library: pick one when creating a project and
+  every clip you import afterwards inherits the look, speed and transitions
+- Background colour: fill the bars of a vertical export instead of black
 - Storyboard: frame strip of the timeline with drag-to-reorder thumbnails
 - Preview guides: rule-of-thirds and title-safe overlays, remembered per browser
 - History panel: every undo step with a plain-language name, click to jump back

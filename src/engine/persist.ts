@@ -67,6 +67,9 @@ type SavedProject = {
   targetLufs?: number;
   denoise?: "off" | "mild" | "strong";
   markers?: number[];
+  recipeId?: string | null;
+  bgKind?: "black" | "colour";
+  bgColor?: string;
   bookmarks?: import("../store/projectStore").Bookmark[];
 };
 
@@ -438,6 +441,9 @@ async function applyRecord(proj: SavedProject): Promise<boolean> {
     targetLufs: proj.targetLufs ?? -14,
     denoise: proj.denoise ?? "off",
     markers: proj.markers ?? [],
+    recipeId: proj.recipeId ?? null,
+    bgKind: proj.bgKind ?? "black",
+    bgColor: proj.bgColor ?? "#101014",
     bookmarks: proj.bookmarks ?? [],
   });
   return clips.length > 0 || audioClips.length > 0;
@@ -523,6 +529,9 @@ export function initPersistence(): Promise<boolean> {
           s.targetLufs !== prev.targetLufs ||
           s.denoise !== prev.denoise ||
           s.markers !== prev.markers ||
+          s.recipeId !== prev.recipeId ||
+          s.bgKind !== prev.bgKind ||
+          s.bgColor !== prev.bgColor ||
           s.bookmarks !== prev.bookmarks
         ) {
           schedule();
@@ -572,6 +581,9 @@ function resetStores() {
     targetLufs: -14,
     denoise: "off",
     markers: [],
+    recipeId: null,
+    bgKind: "black",
+    bgColor: "#101014",
     bookmarks: [],
   });
 }

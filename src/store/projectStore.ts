@@ -28,6 +28,13 @@ type ProjectState = {
   addBookmark: (t: number, color?: string, label?: string) => void;
   removeBookmark: (id: string) => void;
   renameBookmark: (id: string, label: string) => void;
+  /** What fills the frame outside the video (letterbox / pillarbox). */
+  bgKind: "black" | "colour";
+  bgColor: string;
+  setBackground: (kind: "black" | "colour", color?: string) => void;
+  /** Template (`RECIPES` id) that new clips inherit; null when off. */
+  recipeId: string | null;
+  setRecipe: (id: string | null) => void;
   /** Lower the music automatically while the main track has speech. */
   duckMusic: boolean;
   voiceEnhance: boolean;
@@ -82,6 +89,12 @@ export const useProjectStore = create<ProjectState>((set) => ({
     set((s) => ({
       bookmarks: s.bookmarks.map((b) => (b.id === id ? { ...b, label } : b)),
     })),
+  bgKind: "black",
+  bgColor: "#101014",
+  setBackground: (bgKind, color) =>
+    set((s) => ({ bgKind, bgColor: color ?? s.bgColor })),
+  recipeId: null,
+  setRecipe: (recipeId) => set({ recipeId }),
   duckMusic: false,
   voiceEnhance: false,
   fastPreview: false,

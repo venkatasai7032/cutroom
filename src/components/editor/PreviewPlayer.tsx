@@ -40,6 +40,8 @@ export default function PreviewPlayer() {
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const aspect = useProjectStore((s) => s.aspect);
+  const bgKind = useProjectStore((s) => s.bgKind);
+  const bgColor = useProjectStore((s) => s.bgColor);
   const luts = useLutStore((s) => s.luts);
   const proxyUrls = useProxyStore((s) => s.urls);
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
@@ -241,7 +243,11 @@ export default function PreviewPlayer() {
     >
       <div
         className="relative overflow-hidden bg-black ring-1 ring-neutral-800"
-        style={{ width: stageW, height: stageH }}
+        style={{
+          width: stageW,
+          height: stageH,
+          background: bgKind === "colour" ? bgColor : "#000",
+        }}
       >
         <ScopesPanel videoRef={videoRef} />
         <PreviewGuideLines />

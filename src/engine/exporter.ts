@@ -703,7 +703,8 @@ async function renderFrame(
   texts: TextOverlay[],
   rt: OverlayRuntime
 ) {
-  ctx.fillStyle = "#000";
+  const bg = useProjectStore.getState();
+  ctx.fillStyle = bg.bgKind === "colour" ? bg.bgColor : "#000";
   ctx.fillRect(0, 0, W, H);
 
   const tr = transitionAt(timeline, t);

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useEditorStore, type AudioClip, type Clip } from "../../store/editorStore";
+import { styleLatestSegment } from "../../engine/recipes";
 
 function videoMeta(url: string): Promise<Clip> {
   return new Promise((resolve) => {
@@ -86,6 +87,7 @@ export default function DropImport() {
           const clip = await videoMeta(url);
           if (clip.duration <= 0) continue;
           useEditorStore.getState().addClip({ ...clip, name: file.name });
+          styleLatestSegment();
           added++;
         } else if (file.type.startsWith("audio/")) {
           const clip = await audioMeta(url, file.name);

@@ -11,6 +11,29 @@ export type RecipeResult = { ok: boolean; message: string };
  * caption style and the audio defaults. One undo step, and it never removes
  * anything the user made.
  */
+/** Styles a single (usually just-imported) segment with the active template. */
+export function styleSegmentFromRecipe(segId: string): boolean {
+  const id = useProjectStore.getState().recipeId;
+  if (!id) return false;
+  const recipe = recipeById(id);
+  if (!recipe) return false;
+  const st = useEditorStore.getState();
+  const index = st.timeline.findIndex((s) => s.id === segId);
+  if (index < 0) return false;
+  const look = recipeLook(recipe);
+  st.beginEdit();
+  if (Object.keys(look).length > 0) st.setFx(segId, look);
+  if (recipe.speed) st.updateSegment(segId, { speed: recipe.speed });
+  if (recipe.transition && index > 0) st.setTransition(segId, { ...recipe.transition });
+  return true;
+}
+
+/** Convenience for import paths: styles whatever segment was added last. */
+export function styleLatestSegment(): boolean {
+  const last = useEditorStore.getState().timeline.at(-1);
+  return last ? styleSegmentFromRecipe(last.id) : false;
+}
+
 export function applyRecipe(id: string): RecipeResult {
   const recipe = recipeById(id);
   if (!recipe) return { ok: false, message: "That template does not exist." };
@@ -21,6 +44,7 @@ export function applyRecipe(id: string): RecipeResult {
 
   st.beginEdit();
   project.setAspect(recipe.aspect);
+  project.setRecipe(recipe.id);
 
   const look = recipeLook(recipe);
   const hasLook = Object.keys(look).length > 0;

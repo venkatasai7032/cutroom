@@ -19,6 +19,8 @@ import {
   type ProjectSummary,
 } from "../../lib/projects";
 import { useUiStore } from "../../store/uiStore";
+import { RECIPES } from "../../lib/recipes";
+import { applyRecipe } from "../../engine/recipes";
 
 /** Deterministic tint so a project keeps the same colour every visit. */
 function hueOf(id: string): number {
@@ -82,6 +84,17 @@ export default function ProjectLibrary() {
       await createProject();
       router.push("/editor");
     });
+
+  const createFromRecipe = (recipeId: string) => {
+    const recipe = RECIPES.find((r) => r.id === recipeId);
+    if (!recipe) return;
+    guard(async () => {
+      await createProject(recipe.label);
+      // Sets the aspect, audio defaults and the "style new clips" flag.
+      applyRecipe(recipe.id);
+      router.push("/editor");
+    });
+  };
 
   const duplicate = (id: string) =>
     guard(async () => {
@@ -175,6 +188,39 @@ export default function ProjectLibrary() {
             {error}
           </p>
         )}
+
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-3">
+          <h2 className="text-sm font-semibold text-neutral-200">
+            {te ? "టెంప్లేట్‌తో ప్రారంభించండి" : "Start from a template"}
+          </h2>
+          <p className="mt-0.5 text-[11px] text-neutral-500">
+            {te
+              ? "ఎంచుకున్న టెంప్లేట్ తర్వాత ఇంపోర్ట్ చేసే క్లిప్‌లకు ఆటోమేటిక్‌గా అప్లై అవుతుంది."
+              : "The template styles every clip you import into the new project."}
+          </p>
+          <div className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            {RECIPES.map((r) => (
+              <button
+                key={r.id}
+                onClick={() => createFromRecipe(r.id)}
+                disabled={busy}
+                className="rounded-lg border border-neutral-800 px-2.5 py-2 text-left hover:border-cyan-400 disabled:opacity-50"
+                title={te ? r.blurbTe : r.blurb}
+              >
+                <span className="flex items-center gap-1.5 text-xs font-semibold">
+                  <span aria-hidden>{r.icon}</span>
+                  {te ? r.labelTe : r.label}
+                  <span className="ml-auto rounded bg-neutral-800 px-1 text-[10px] font-normal text-neutral-400">
+                    {r.aspect === "original" ? "AUTO" : r.aspect}
+                  </span>
+                </span>
+                <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-neutral-500">
+                  {te ? r.blurbTe : r.blurb}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {loading ? (
           <p className="py-16 text-center text-sm text-neutral-500">

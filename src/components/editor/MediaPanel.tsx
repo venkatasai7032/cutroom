@@ -14,7 +14,9 @@ import LicensePanel from "./LicensePanel";
 import BatchExportPanel from "./BatchExportPanel";
 import RecordMediaButton from "./RecordMediaButton";
 import HistoryPanel from "./HistoryPanel";
+import { styleLatestSegment } from "../../engine/recipes";
 import StoryboardPanel from "./StoryboardPanel";
+import BackgroundPanel from "./BackgroundPanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
@@ -84,6 +86,7 @@ export default function MediaPanel() {
       const url = URL.createObjectURL(file);
       const meta = await readMeta(url);
       addClip({ id: crypto.randomUUID(), name: file.name, url, ...meta });
+      styleLatestSegment();
     }
     e.target.value = "";
   }
@@ -157,6 +160,7 @@ export default function MediaPanel() {
       <AutoTools />
       <BeatTools />
       <CollabPanel />
+      <BackgroundPanel />
       <StoryboardPanel />
       <HistoryPanel />
       <VersionPanel />
