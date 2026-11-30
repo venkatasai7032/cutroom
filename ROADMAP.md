@@ -382,3 +382,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       Project check lists every lost file with a 🔗 button, a single picker
       writes the blob back under the same id, and "relink all by name" matches a
       whole folder of files in one go.
+- [x] **Linked sequences** — an inserted run is tagged with the project it came
+      from (`Segment.seqFrom`), so `refreshSequence` can read that project again
+      and swap the run back in where it stands, as one undo step. `seqGroups`
+      and `replaceRun` in `src/lib/sequenceLink.ts` place the new run, and
+      `pruneClips` drops media that only served the old run (27 cases). The
+      media is still reused by key, so refreshing costs no extra storage, and
+      the panel marks linked runs with ⛓ and refreshes them with ⟳.

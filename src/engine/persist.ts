@@ -13,6 +13,7 @@ import { useProjectStore } from "../store/projectStore";
 import { useUiStore } from "../store/uiStore";
 import type { AspectId } from "../lib/aspect";
 import { extractSequence, planSequence } from "../lib/sequencePlan";
+import { seqGroups } from "../lib/sequenceLink";
 import { cleanMaster, type MasterAudio } from "../lib/masterAudio";
 import { dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
 import {
@@ -824,31 +825,77 @@ export async function insertProjectSequence(sourceId: string): Promise<{
     return { ok: false, clips: 0, duration: 0, error: "That project could not be read." };
   }
   const st = useEditorStore.getState();
+  const run = await readRun(rec, {
+    name: rec.name ?? "Sequence",
+    groupId: undefined,
+    sourceId: sourceId,
+    takenClipIds: st.clips.map((c) => c.id),
+    have: new Set(st.clips.map((c) => c.id)),
+  });
+  if (!run.ok) {
+    return { ok: false, clips: 0, duration: 0, error: run.error };
+  }
+
+  useEditorStore
+    .getState()
+    .insertSequence(run.clips, run.segments);
+  schedule();
+  return {
+    ok: true,
+    name: rec.name ?? "Sequence",
+    clips: run.segments.length,
+    duration: run.duration,
+  };
+}
+
+/** A run read out of a project record, ready to be placed on the timeline. */
+type RunRead =
+  | { ok: true; clips: Clip[]; segments: Segment[]; duration: number }
+  | { ok: false; error: string };
+
+/**
+ * Copies a project's timeline into the open one: fresh clip ids for everything
+ * that would clash (media is reused by key when the id is free), and every
+ * segment tagged with the project it came from so the run stays linked.
+ */
+async function readRun(
+  rec: SavedProject,
+  opts: {
+    name: string;
+    /** Keep this group when re-reading a linked run (undefined = new group). */
+    groupId?: string;
+    sourceId: string;
+    takenClipIds: string[];
+    /** Clips the editor already has, so their media is not read twice. */
+    have: Set<string>;
+  }
+): Promise<RunRead> {
   const plan = planSequence({
     timeline: rec.timeline,
     clips: rec.clips,
-    takenClipIds: st.clips.map((c) => c.id),
+    takenClipIds: opts.takenClipIds,
     makeId: newId,
-    name: rec.name ?? "Sequence",
+    name: opts.name,
+    groupId: opts.groupId,
   });
   if (!plan) {
     return {
       ok: false,
-      clips: 0,
-      duration: 0,
-      error: rec.timeline.length === 0 ? "That project is empty." : "Its media is missing.",
+      error:
+        rec.timeline.length === 0 ? "That project is empty." : "Its media is missing.",
     };
   }
 
-  // Reuse the original clip id when it is free, so nothing is copied at all.
-  const existing = new Set(st.clips.map((c) => c.id));
+  // Reuse the source clip id whenever it is free, so nothing is copied at all.
+  const existing = new Set(opts.takenClipIds);
   const reuse = new Map<string, string>();
   for (const pair of plan.clipMap) {
     if (!existing.has(pair.from)) reuse.set(pair.to, pair.from);
   }
-  const segments = plan.segments.map((seg) => ({
+  const segments: Segment[] = plan.segments.map((seg) => ({
     ...seg,
     clipId: reuse.get(seg.clipId) ?? seg.clipId,
+    seqFrom: opts.sourceId,
   }));
   const clipMap = plan.clipMap.map((pair) => ({
     from: pair.from,
@@ -857,46 +904,85 @@ export async function insertProjectSequence(sourceId: string): Promise<{
 
   const clips: Clip[] = [];
   for (const pair of clipMap) {
+    if (opts.have.has(pair.to)) continue;
     const meta = rec.clips.find((c) => c.id === pair.from);
     if (!meta) continue;
-    if (pair.from !== pair.to) {
-      const blob = await dbGet<Blob>(`blob:${pair.from}`);
-      if (!blob) {
-        return { ok: false, clips: 0, duration: 0, error: "A clip file is missing." };
-      }
+    const own = await dbGet<Blob>(`blob:${pair.to}`);
+    const blob = own ?? (pair.from !== pair.to ? await dbGet<Blob>(`blob:${pair.from}`) : null);
+    if (!blob) {
+      return { ok: false, error: "A clip file is missing." };
+    }
+    if (!own) {
       await dbSet(`blob:${pair.to}`, blob);
       stored.add(`blob:${pair.to}`);
-      clips.push({
-        id: pair.to,
-        name: meta.name,
-        url: URL.createObjectURL(blob),
-        width: meta.width,
-        height: meta.height,
-        duration: meta.duration,
-      });
-    } else {
-      const blob = await dbGet<Blob>(`blob:${pair.to}`);
-      if (!blob) {
-        return { ok: false, clips: 0, duration: 0, error: "A clip file is missing." };
-      }
-      clips.push({
-        id: pair.to,
-        name: meta.name,
-        url: URL.createObjectURL(blob),
-        width: meta.width,
-        height: meta.height,
-        duration: meta.duration,
-      });
     }
+    clips.push({
+      id: pair.to,
+      name: meta.name,
+      url: URL.createObjectURL(blob),
+      width: meta.width,
+      height: meta.height,
+      duration: meta.duration,
+    });
   }
+  return { ok: true, clips, segments, duration: plan.duration };
+}
 
-  useEditorStore.getState().insertSequence(clips, segments);
+/**
+ * Re-reads a linked sequence from its source project and swaps it in where it
+ * stands. The rest of the edit keeps its order, and one undo brings the old run
+ * back — so a sequence really behaves like a nested project.
+ */
+export async function refreshSequence(groupId: string): Promise<{
+  ok: boolean;
+  name?: string;
+  added?: number;
+  removed?: number;
+  dropped?: number;
+  duration?: number;
+  error?: string;
+}> {
+  const st = useEditorStore.getState();
+  const group = seqGroups(st.timeline).find((g) => g.id === groupId);
+  if (!group) {
+    return { ok: false, error: "That sequence is not on the timeline any more." };
+  }
+  if (!group.seqFrom) {
+    return { ok: false, error: "This sequence is not linked to a project." };
+  }
+  if (group.seqFrom === activeId) {
+    return { ok: false, error: "A project cannot contain itself." };
+  }
+  const rec = await dbGet<SavedProject>(projectKey(group.seqFrom));
+  if (!rec || rec.version !== 1) {
+    return { ok: false, error: "The source project could not be read." };
+  }
+  const oldIds = new Set(
+    st.timeline.filter((x) => x.groupId === groupId).map((x) => x.clipId)
+  );
+  // The old run is about to be replaced, so its media ids are free to reuse.
+  const taken = st.clips.filter((c) => !oldIds.has(c.id)).map((c) => c.id);
+  const run = await readRun(rec, {
+    name: group.name,
+    groupId,
+    sourceId: group.seqFrom,
+    takenClipIds: taken,
+    have: new Set(st.clips.filter((c) => !oldIds.has(c.id)).map((c) => c.id)),
+  });
+  if (!run.ok) {
+    return { ok: false, error: run.error };
+  }
+  const counts = useEditorStore.getState().applySequenceRun({
+    groupId,
+    segments: run.segments,
+    clips: run.clips,
+  });
   schedule();
   return {
     ok: true,
-    name: rec.name ?? "Sequence",
-    clips: segments.length,
-    duration: plan.duration,
+    name: rec.name ?? group.name,
+    duration: run.duration,
+    ...counts,
   };
 }
 

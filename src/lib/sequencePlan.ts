@@ -93,6 +93,7 @@ export function extractSequence(
       const copy = { ...seg } as Segment;
       delete copy.groupId;
       delete copy.groupName;
+      delete copy.seqFrom;
       return copy;
     });
   if (segments.length === 0) return null;

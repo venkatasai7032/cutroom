@@ -37,6 +37,7 @@ import {
   type TimeRange,
 } from "../lib/ranges";
 import { clampAudio, clampOverlays, clampTimeline } from "../lib/relink";
+import { pruneClips, replaceRun } from "../lib/sequenceLink";
 
 export type Clip = {
   id: string;
@@ -139,6 +140,8 @@ export type Segment = {
   groupId?: string;
   /** Optional name shown on the compound clip bar. */
   groupName?: string;
+  /** Project this run was inserted from, so it can be refreshed in place. */
+  seqFrom?: string;
   /** Hand-drawn volume line inside this clip (see lib/volumeCurve). */
   volumeKeys?: VolumeKey[];
   /** J cut: this clip's sound starts this many output seconds before its picture. */
@@ -458,6 +461,15 @@ type EditorState = {
   replaceTimeline: (timeline: Segment[]) => void;
   /** Appends a copied sequence (clips + segments) as one undoable step. */
   insertSequence: (clips: Clip[], segments: Segment[]) => void;
+  /**
+   * Swaps a linked sequence for a freshly read run, in the same place and as
+   * one undo step. Clips that only served the old run go with it.
+   */
+  applySequenceRun: (opts: {
+    groupId: string;
+    segments: Segment[];
+    clips: Clip[];
+  }) => { removed: number; added: number; dropped: number };
   /** Nudges cuts into the nearest pause (see lib/cutSnap). */
   snapCuts: (moves: { from: number; to: number }[]) => void;
   /** Retimes the edit (or the picked clips) to a target length, one undo step. */
@@ -1925,6 +1937,41 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       selectedSegmentId: segments[0]?.id ?? s.selectedSegmentId,
       playhead: s.playhead,
     })),
+
+  applySequenceRun: (opts) => {
+    let counts = { removed: 0, added: 0, dropped: 0 };
+    set((s) => {
+      const oldClipIds = s.timeline
+        .filter((x) => x.groupId === opts.groupId)
+        .map((x) => x.clipId);
+      const run = replaceRun(s.timeline, opts.groupId, opts.segments);
+      const withNew = [...s.clips];
+      for (const clip of opts.clips) {
+        if (!withNew.some((c) => c.id === clip.id)) withNew.push(clip);
+      }
+      const pruned = pruneClips(withNew, run.timeline, oldClipIds);
+      counts = {
+        removed: run.removed.length,
+        added: opts.segments.length,
+        dropped: pruned.removed.length,
+      };
+      const t = total(run.timeline);
+      return {
+        ...withHistory(s),
+        clips: pruned.clips,
+        timeline: run.timeline,
+        selectedSegmentId: run.timeline.some((x) => x.id === s.selectedSegmentId)
+          ? s.selectedSegmentId
+          : null,
+        selectedSegmentIds: s.selectedSegmentIds.filter((id) =>
+          run.timeline.some((x) => x.id === id)
+        ),
+        isPlaying: t === 0 ? false : s.isPlaying,
+        playhead: Math.min(s.playhead, t),
+      };
+    });
+    return counts;
+  },
 
   replaceTimeline: (timeline) =>
     set((s) => ({
