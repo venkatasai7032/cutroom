@@ -84,6 +84,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
             ? await exportGif({
                 width: 440,
                 fps: 12,
+                range: req.range ?? null,
                 onProgress,
                 isCancelled: () => cancelled,
                 isPaused: () => paused,

@@ -1077,6 +1077,8 @@ export type GifOptions = {
   /** Target width in pixels; height follows the project aspect. */
   width: number;
   fps: number;
+  /** Only this portion of the timeline, in seconds. */
+  range?: Range | null;
   onProgress: (done: number, total: number, phase: string) => void;
   isCancelled?: () => boolean;
   isPaused?: () => boolean;
@@ -1087,11 +1089,26 @@ export type GifOptions = {
  * 3-3-2 palette, so the frame count is capped to keep memory sane.
  */
 export async function exportGif(opts: GifOptions): Promise<Blob | null> {
-  const { timeline, clips, texts, overlays, overlayAssets } =
-    useEditorStore.getState();
-  const total = totalDuration(timeline);
+  const stored = useEditorStore.getState();
+  const { clips, overlayAssets, adjustments } = stored;
+  let { timeline, texts, overlays } = stored;
+  let total = totalDuration(timeline);
   if (timeline.length === 0 || total <= 0) {
     throw new Error("The timeline is empty. Import a video first.");
+  }
+  const range = cleanRange(opts.range, total);
+  if (range) {
+    const sliced = sliceProject(
+      { timeline, texts, audio: stored.audio, overlays, adjustments, total },
+      range
+    );
+    if (sliced.timeline.length === 0) {
+      throw new Error("That range has no video in it.");
+    }
+    timeline = sliced.timeline;
+    texts = sliced.texts;
+    overlays = sliced.overlays;
+    total = sliced.duration;
   }
 
   const videos = new Map<string, HTMLVideoElement>();
@@ -1145,7 +1162,7 @@ export async function exportGif(opts: GifOptions): Promise<Blob | null> {
       }
       if (opts.isCancelled?.()) return null;
       const t = Math.min(i / fps, total - 0.001);
-      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt);
+      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt, adjustments);
       const img = ctx.getImageData(0, 0, W, H);
       list.push({
         indices: quantizeFrame(img.data, W * H),
