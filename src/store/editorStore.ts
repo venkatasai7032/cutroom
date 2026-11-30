@@ -9,6 +9,7 @@ import {
 } from "../lib/xform";
 import { segDur } from "../lib/timeline";
 import { applyEverywhere, clampOverlap } from "../lib/jlCut";
+import { applySnaps } from "../lib/cutSnap";
 import { rollEdit } from "../lib/roll";
 import {
   normalizeKeys,
@@ -417,6 +418,8 @@ type EditorState = {
   replaceTimeline: (timeline: Segment[]) => void;
   /** Appends a copied sequence (clips + segments) as one undoable step. */
   insertSequence: (clips: Clip[], segments: Segment[]) => void;
+  /** Nudges cuts into the nearest pause (see lib/cutSnap). */
+  snapCuts: (moves: { from: number; to: number }[]) => void;
   undo: () => void;
   redo: () => void;
   /** Jumps to a point in the undo stack (0 = oldest step, past.length = now). */
@@ -1688,6 +1691,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         selectedSegmentIds: copies.length > 1 ? copies.map((c) => c.id) : [],
       };
     }),
+
+  snapCuts: (moves) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: applySnaps(s.timeline, s.clips, moves),
+    })),
 
   insertSequence: (clips, segments) =>
     set((s) => ({

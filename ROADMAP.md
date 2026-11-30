@@ -308,3 +308,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       the run as one named group (14 cases); `insertProjectSequence` reuses clip
       ids and blobs when they are free, so inserting costs no extra storage in
       the common case.
+- [x] **Cuts on the pause** — `src/lib/cutSnap.ts` reads the on-device speech
+      envelope around each boundary and moves the cut only when the pause is at
+      most 55 % as loud, keeping order, minimum gaps and the media handles
+      (18 cases).
