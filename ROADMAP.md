@@ -320,3 +320,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       a clip (0 - 1 across its length), interpolates between them, samples a
       curve for Web Audio and the exporter and re-bases it when a clip is split
       (25 cases); `VolumeCurveEditor` is a small SVG you can drag on.
+- [x] **Folded compound clips** — a group can be folded into one bar showing
+      its name and clip count; unfolding brings the individual clips back. Pure
+      view state, so playback, export and undo are untouched.

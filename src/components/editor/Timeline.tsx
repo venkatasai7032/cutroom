@@ -335,6 +335,8 @@ export default function Timeline() {
   const moveSegment = useEditorStore((s) => s.moveSegment);
 
   const [dropAt, setDropAt] = useState<number | null>(null);
+  /** Folded compound clips: one bar instead of five. */
+  const [folded, setFolded] = useState<Record<string, true>>({});
   const [menu, setMenu] = useState<{ x: number; y: number; segId: string } | null>(
     null
   );
@@ -737,15 +739,35 @@ export default function Timeline() {
               return (
                 <div className="relative mt-1 h-4">
                   {spans.map((g) => (
-                    <button
+                    <div
                       key={g.key}
-                      onClick={() => selectSegment(g.ids[0])}
-                      className="absolute top-0 h-4 truncate rounded-sm border border-cyan-400/50 bg-cyan-500/20 px-1 text-left text-[10px] leading-4 text-cyan-200"
-                      style={{ left: g.left, width: Math.max(8, g.width) }}
-                      title="Compound clip — click to select the whole group"
+                      className="absolute top-0 flex h-4 items-center rounded-sm border border-cyan-400/50 bg-cyan-500/20 text-[10px] leading-4 text-cyan-200"
+                      style={{ left: g.left, width: Math.max(24, g.width) }}
                     >
-                      {g.name?.trim() || `${g.ids.length} clips`}
-                    </button>
+                      <button
+                        onClick={() => selectSegment(g.ids[0])}
+                        className="min-w-0 flex-1 truncate px-1 text-left"
+                        title="Compound clip — click to select the whole group"
+                      >
+                        {g.name?.trim() || `${g.ids.length} clips`}
+                      </button>
+                      {g.ids.length > 1 && (
+                        <button
+                          onClick={() =>
+                            setFolded((f) => {
+                              const next = { ...f };
+                              if (next[g.key]) delete next[g.key];
+                              else next[g.key] = true;
+                              return next;
+                            })
+                          }
+                          className="shrink-0 px-1 hover:text-white"
+                          title={folded[g.key] ? "Unfold" : "Fold into one bar"}
+                        >
+                          {folded[g.key] ? "▸" : "▾"}
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               );
@@ -754,6 +776,56 @@ export default function Timeline() {
             <div className="mt-3 flex h-16">
               {timeline.map((seg, index) => {
                 const clip = clips.find((c) => c.id === seg.clipId);
+                if (seg.groupId && folded[seg.groupId]) {
+                  const runStart =
+                    index === 0 || timeline[index - 1].groupId !== seg.groupId;
+                  if (!runStart) return null;
+                  const run = timeline.filter(
+                    (x, i) => i >= index && x.groupId === seg.groupId
+                  );
+                  const totalW = run.reduce((a, x) => a + segDur(x) * pps, 0);
+                  return (
+                    <button
+                      key={`fold-${seg.groupId}`}
+                      onClick={() => selectSegment(run[0].id)}
+                      className="relative h-full shrink-0 overflow-hidden rounded border border-cyan-400/60 bg-cyan-950/60 text-left"
+                      style={{ width: Math.max(24, totalW) }}
+                      title="Compound clip — click to open it again"
+                    >
+                      <span className="block truncate px-2 py-1 text-[11px] font-semibold text-cyan-200">
+                        ▸ {seg.groupName?.trim() || `${run.length} clips`}
+                      </span>
+                      <span className="block truncate px-2 text-[10px] text-cyan-400/70">
+                        {run.length} clips · folded
+                      </span>
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFolded((f) => {
+                            const next = { ...f };
+                            delete next[seg.groupId as string];
+                            return next;
+                          });
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.stopPropagation();
+                            setFolded((f) => {
+                              const next = { ...f };
+                              delete next[seg.groupId as string];
+                              return next;
+                            });
+                          }
+                        }}
+                        className="absolute right-1 top-1 z-20 rounded bg-black/50 px-1 text-[10px] text-cyan-200"
+                      >
+                        ▾
+                      </span>
+                    </button>
+                  );
+                }
                 const selected =
                   seg.id === selectedId || selectedIds.includes(seg.id);
                 const w = segDur(seg) * pps;
