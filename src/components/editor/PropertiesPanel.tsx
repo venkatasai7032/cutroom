@@ -12,7 +12,7 @@ import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
-import VolumeCurveEditor from "./VolumeCurveEditor";
+import VolumeCurveEditor, { VolumeCurve } from "./VolumeCurveEditor";
 import CutoutControl from "./CutoutControl";
 import TrackButton from "./TrackButton";
 import SyncAudioButton from "./SyncAudioButton";
@@ -380,6 +380,15 @@ export default function PropertiesPanel() {
             className="w-full accent-cyan-400"
           />
         </div>
+        <VolumeCurve
+          keys={a.volumeKeys}
+          level={a.volume ?? 1}
+          label="Music level line"
+          onChange={(keys) => {
+            beginEdit();
+            updateAudio(a.id, { volumeKeys: keys });
+          }}
+        />
         <div className="grid grid-cols-2 gap-2">
           <div>
             <p className={label}>

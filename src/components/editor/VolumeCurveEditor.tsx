@@ -17,20 +17,27 @@ import {
 
 /**
  * Draw the level straight onto the clip: drag anywhere to add a point, drag a
- * point to move it, double-click it to delete. Works with the same values the
- * preview and the export use, so what you draw is what you hear.
+ * point to move it, double-click it to delete. The preview, the mixer and the
+ * export read the same points, so what you draw is what you hear.
  */
-export default function VolumeCurveEditor({ segId }: { segId: string }) {
-  const seg = useEditorStore((s) => s.timeline.find((x) => x.id === segId));
-  const setVolumeKeys = useEditorStore((s) => s.setVolumeKeys);
-  const setVolumeKeysAll = useEditorStore((s) => s.setVolumeKeysAll);
+export function VolumeCurve({
+  keys,
+  level,
+  onChange,
+  onAll,
+  label = "Volume line",
+}: {
+  keys: VolumeKey[] | undefined;
+  level: number;
+  onChange: (keys: VolumeKey[] | undefined) => void;
+  /** Optional "put this shape on every clip" action. */
+  onAll?: (keys: VolumeKey[] | undefined) => void;
+  label?: string;
+}) {
   const te = useUiStore((s) => s.lang) === "te";
   const box = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
-
-  if (!seg) return null;
-  const keys = normalizeVolumeKeys(seg.volumeKeys);
-  const level = seg.volume ?? 1;
+  const clean = normalizeVolumeKeys(keys);
 
   const point = (e: { clientX: number; clientY: number }) => {
     const r = box.current?.getBoundingClientRect();
@@ -44,14 +51,14 @@ export default function VolumeCurveEditor({ segId }: { segId: string }) {
   return (
     <div>
       <p className="mb-1 flex items-center justify-between text-[11px] text-neutral-500">
-        <span>Volume line</span>
+        <span>{label}</span>
         <span className="flex items-center gap-1">
           <span className="font-mono text-[10px]">
-            {keys?.length ? `${keys.length} points` : "flat"}
+            {clean?.length ? `${clean.length} points` : "flat"}
           </span>
-          {keys && (
+          {clean && (
             <button
-              onClick={() => setVolumeKeys(segId, undefined)}
+              onClick={() => onChange(undefined)}
               className="rounded bg-neutral-800 px-1 text-[10px] hover:bg-neutral-700"
               title="Back to a flat level"
             >
@@ -68,12 +75,12 @@ export default function VolumeCurveEditor({ segId }: { segId: string }) {
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           const { u, gain } = point(e);
-          const hit = nearestKey(keys, u);
-          if (hit >= 0 && keys && Math.abs(keys[hit].u - u) < 0.06) {
+          const hit = nearestKey(clean, u);
+          if (hit >= 0 && clean && Math.abs(clean[hit].u - u) < 0.06) {
             setDrag(hit);
           } else {
-            const next = addVolumeKey(keys, u, gain);
-            setVolumeKeys(segId, next);
+            const next = addVolumeKey(clean, u, gain);
+            onChange(next);
             setDrag(nearestKey(next, u));
           }
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -81,27 +88,35 @@ export default function VolumeCurveEditor({ segId }: { segId: string }) {
         onPointerMove={(e) => {
           if (drag === null) return;
           const { u, gain } = point(e);
-          const next = moveVolumeKey(keys, drag, u, gain);
-          setVolumeKeys(segId, next);
+          const next = moveVolumeKey(clean, drag, u, gain);
+          onChange(next);
           setDrag(nearestKey(next, u));
         }}
         onPointerUp={() => setDrag(null)}
         onPointerCancel={() => setDrag(null)}
         onDoubleClick={(e) => {
           const { u } = point(e);
-          const hit = nearestKey(keys, u);
-          if (hit >= 0) setVolumeKeys(segId, removeVolumeKey(keys, hit));
+          const hit = nearestKey(clean, u);
+          if (hit >= 0) onChange(removeVolumeKey(clean, hit));
         }}
       >
-        <line x1="0" y1="50" x2="100" y2="50" stroke="#27272a" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <line
+          x1="0"
+          y1="50"
+          x2="100"
+          y2="50"
+          stroke="#27272a"
+          strokeWidth="1"
+          vectorEffect="non-scaling-stroke"
+        />
         <path
-          d={curvePath(keys, level)}
+          d={curvePath(clean, level)}
           fill="none"
           stroke="#22d3ee"
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
         />
-        {(keys ?? []).map((k: VolumeKey, i) => (
+        {(clean ?? []).map((k, i) => (
           <circle
             key={`${k.u}-${i}`}
             cx={k.u * 100}
@@ -116,24 +131,42 @@ export default function VolumeCurveEditor({ segId }: { segId: string }) {
         {VOLUME_PRESETS.map((p) => (
           <button
             key={p.id}
-            onClick={() => setVolumeKeys(segId, presetKeys(p.id))}
+            onClick={() => onChange(presetKeys(p.id))}
             className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
           >
             {te ? p.labelTe : p.label}
           </button>
         ))}
-        <button
-          onClick={() => setVolumeKeysAll(keys)}
-          className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
-          title="Put this shape on every clip"
-        >
-          {te ? "⇄ అన్ని క్లిప్‌లకి" : "⇄ All clips"}
-        </button>
+        {onAll && (
+          <button
+            onClick={() => onAll(clean)}
+            className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
+            title="Put this shape on every clip"
+          >
+            {te ? "⇄ అన్ని క్లిప్‌లకి" : "⇄ All clips"}
+          </button>
+        )}
       </div>
       <p className="mt-0.5 text-[10px] leading-snug text-neutral-500">
         Drag to add · double-click a point to remove · level{" "}
-        {Math.round(gainAt(keys, 0, level) * 100)}%
+        {Math.round(gainAt(clean, 0, level) * 100)}%
       </p>
     </div>
+  );
+}
+
+/** Volume line for a timeline segment, wired to the editor store. */
+export default function VolumeCurveEditor({ segId }: { segId: string }) {
+  const seg = useEditorStore((s) => s.timeline.find((x) => x.id === segId));
+  const setVolumeKeys = useEditorStore((s) => s.setVolumeKeys);
+  const setVolumeKeysAll = useEditorStore((s) => s.setVolumeKeysAll);
+  if (!seg) return null;
+  return (
+    <VolumeCurve
+      keys={seg.volumeKeys}
+      level={seg.volume ?? 1}
+      onChange={(keys) => setVolumeKeys(segId, keys)}
+      onAll={(keys) => setVolumeKeysAll(keys)}
+    />
   );
 }

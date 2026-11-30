@@ -19,7 +19,7 @@ import {
 } from "../lib/timeline";
 import { audioWindow, needsMixer } from "../lib/jlCut";
 import { masterWindow } from "../lib/masterAudio";
-import { curveSamples } from "../lib/volumeCurve";
+import { curveSamples, gainAt } from "../lib/volumeCurve";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
@@ -387,12 +387,16 @@ async function renderAudio(
     const src = off.createBufferSource();
     src.buffer = buf;
     const gain = off.createGain();
-    if (duckCurve) {
+    const autoKeys = item.volumeKeys && item.volumeKeys.length > 1 ? item.volumeKeys : null;
+    if (duckCurve || autoKeys) {
       const pts = 96;
       const mix = new Float32Array(pts);
       for (let i = 0; i < pts; i++) {
         const t = item.start + (dur * i) / (pts - 1);
-        mix[i] = duckAtTime(duckCurve, duckHop, t) *
+        const local = dur > 0 ? (t - item.start) / dur : 0;
+        mix[i] =
+          (duckCurve ? duckAtTime(duckCurve, duckHop, t) : 1) *
+          gainAt(autoKeys ?? undefined, local, 1) *
           item.volume *
           fadeGain(t - item.start, dur, item.fadeIn, item.fadeOut);
       }

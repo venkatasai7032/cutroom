@@ -5,6 +5,7 @@ import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { fadeGain } from "../../lib/audio";
 import { buildDuckCurve, duckAt } from "../../lib/duck";
+import { gainAt } from "../../lib/volumeCurve";
 import { getSpeechEnvelope } from "../../engine/ducking";
 
 export default function AudioPlayback() {
@@ -61,6 +62,13 @@ export default function AudioPlayback() {
             Math.min(
               1,
               item.volume *
+                gainAt(
+                  item.volumeKeys,
+                  item.duration > 0
+                    ? (st.playhead - item.start) / item.duration
+                    : 0,
+                  1
+                ) *
                 fadeGain(
                   st.playhead - item.start,
                   item.duration,

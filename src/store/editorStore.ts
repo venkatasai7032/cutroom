@@ -203,6 +203,8 @@ export type AudioItem = {
   volume: number;
   fadeIn?: number;
   fadeOut?: number;
+  /** Hand-drawn level line for this music / voice-over item. */
+  volumeKeys?: VolumeKey[];
 };
 
 export type OverlayAsset = {

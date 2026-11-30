@@ -330,3 +330,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       timeline with its group markings dropped (6 cases); the media is shared by
       key, so saving a sequence as a project costs no extra storage and leaves
       the open project untouched.
+- [x] **Music automation** — the volume line also lives on music and voice-over
+      items; the preview multiplies it into the element volume and the exporter
+      folds it into the same gain curve as ducking, so both stack cleanly.
