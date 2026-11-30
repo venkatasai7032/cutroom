@@ -290,3 +290,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       saved recipes in localStorage (16 cases); `captureRecipe` reads the look,
       transition, speed and audio defaults from the open project, and both the
       editor and the project library list them.
+
+- [x] **Recording countdown and pause** — the capture starts after a 3-2-1
+      countdown and can be paused; the timer only counts recorded time.

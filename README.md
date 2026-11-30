@@ -141,7 +141,8 @@ Open `/editor` and import a video. That's it.
 - Colour match: grade a shot to match the one before it, sampled on-device
 - Batch export: render the same edit for Reels, feed, portrait and YouTube in
   one run, with per-format progress and downloads
-- Record: camera or screen capture straight into the timeline, and drop video /
+- Record: camera or screen capture straight into the timeline, with a 3-2-1
+  countdown and pause / resume, and drop video /
   audio / images anywhere in the editor to import
 - Your own templates: save the open project as a template and it shows up in
   every project's library

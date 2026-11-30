@@ -16,9 +16,13 @@ export default function RecordMediaButton() {
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const startedAt = useRef(0);
+  const elapsed = useRef(0);
+  const lastTick = useRef(0);
+  const pausedRef = useRef(false);
   const [mode, setMode] = useState<Mode | null>(null);
   const [seconds, setSeconds] = useState(0);
+  const [countdown, setCountdown] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [script, setScript] = useState("");
@@ -54,10 +58,15 @@ export default function RecordMediaButton() {
 
   useEffect(() => {
     if (!mode) return;
-    const timer = window.setInterval(
-      () => setSeconds((performance.now() - startedAt.current) / 1000),
-      250
-    );
+    lastTick.current = performance.now();
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      if (!pausedRef.current) {
+        elapsed.current += (now - lastTick.current) / 1000;
+        setSeconds(elapsed.current);
+      }
+      lastTick.current = now;
+    }, 200);
     return () => window.clearInterval(timer);
   }, [mode]);
 
@@ -75,6 +84,10 @@ export default function RecordMediaButton() {
     chunksRef.current = [];
     setMode(null);
     setSeconds(0);
+    setCountdown(0);
+    setPaused(false);
+    pausedRef.current = false;
+    elapsed.current = 0;
   }
 
   async function start(kind: Mode) {
@@ -147,10 +160,16 @@ export default function RecordMediaButton() {
         };
       }
 
-      startedAt.current = performance.now();
+      // Count the user in so the first line is never clipped.
+      for (let i = 3; i > 0; i--) {
+        setCountdown(i);
+        await new Promise((r) => window.setTimeout(r, 800));
+      }
+      setCountdown(0);
+      elapsed.current = 0;
+      setSeconds(0);
       rec.start(1000);
       setMode(kind);
-      setSeconds(0);
     } catch (e) {
       cleanup();
       setMsg(
@@ -171,6 +190,20 @@ export default function RecordMediaButton() {
     else cleanup();
   }
 
+  function togglePause() {
+    const rec = recorderRef.current;
+    if (!rec) return;
+    if (rec.state === "recording") {
+      rec.pause();
+      pausedRef.current = true;
+      setPaused(true);
+    } else if (rec.state === "paused") {
+      rec.resume();
+      pausedRef.current = false;
+      setPaused(false);
+    }
+  }
+
   return (
     <details className="rounded border border-neutral-800 p-2">
       <summary className="cursor-pointer font-semibold">
@@ -186,6 +219,11 @@ export default function RecordMediaButton() {
                 muted
                 className="h-32 w-full object-contain"
               />
+              {countdown > 0 && (
+                <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40 text-4xl font-black text-white">
+                  {countdown}
+                </span>
+              )}
               {script.trim() && (
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                   <div
@@ -203,14 +241,29 @@ export default function RecordMediaButton() {
               )}
             </div>
             <p className="text-center text-[11px] text-red-300">
-              ● {formatClock(seconds)} — {te ? "రికార్డ్ అవుతోంది" : "recording"}
+              {paused ? "❚❚" : "●"} {formatClock(seconds)} —{" "}
+              {paused
+                ? te
+                  ? "పాజ్ అయింది"
+                  : "paused"
+                : te
+                  ? "రికార్డ్ అవుతోంది"
+                  : "recording"}
             </p>
-            <button
-              onClick={stop}
-              className="w-full rounded bg-red-600 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-red-500"
-            >
-              {te ? "ఆపి జోడించండి" : "Stop and add"}
-            </button>
+            <div className="flex gap-1">
+              <button
+                onClick={togglePause}
+                className="flex-1 rounded bg-neutral-800 px-2 py-1.5 text-[11px] font-semibold hover:bg-neutral-700"
+              >
+                {paused ? (te ? "కొనసాగించు" : "Resume") : te ? "పాజ్" : "Pause"}
+              </button>
+              <button
+                onClick={stop}
+                className="flex-1 rounded bg-red-600 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-red-500"
+              >
+                {te ? "ఆపి జోడించండి" : "Stop and add"}
+              </button>
+            </div>
           </>
         ) : (
           <div className="grid grid-cols-2 gap-1">
