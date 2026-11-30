@@ -42,6 +42,10 @@ speed. This is the plan.
       BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
       safe-area insets and a proper mobile viewport.
+- [x] **Transition-time masking** — cutout and shape masks are composited on both
+      sides of a transition.
+- [x] **Look library + plugin hook** — saved grades in localStorage and a small
+      `window.Cutroom.registerLook` API.
 - [x] **Stabilisation** — 96px luma motion estimation, smoothed camera path and
       correction keyframes, with a Remove motion button.
 - [x] **Split-screen presets** — one click lays the clip and a layer out as

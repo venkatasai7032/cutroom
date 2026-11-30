@@ -60,6 +60,10 @@ Open `/editor` and import a video. That's it.
   sync over a BroadcastChannel and media comes from the local cache
 - Phone layout: bottom tab sheets, taller transport buttons, pinch-to-zoom on the
   timeline and safe-area spacing
+- Look library + plugin hook: save the current grade as a named look, or add one
+  from a script with `window.Cutroom.registerLook({ name, fx })`
+- Masks keep working through transitions (both sides are composited with cutout
+  and shape masks)
 - Stabilise: frame-to-frame motion is estimated at 96px and baked into transform
   keyframes with a small zoom, all on the device
 - Split-screen presets: side-by-side, stacked or picture-in-picture between a clip

@@ -504,6 +504,47 @@ async function drawSegFrame(
   ctx.filter = "none";
   drawVignette(ctx, W, H, seg.fx);
 }
+/**
+ * Draws one clip including AI cutout and shape masks. Used for the normal
+ * timeline path and for both sides of a transition, so masking keeps working
+ * while clips cross-fade.
+ */
+async function drawSegComposited(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  seg: Segment,
+  sourceTime: number,
+  videos: Map<string, HTMLVideoElement>
+) {
+  if (!seg.cutout && !seg.mask?.enabled) {
+    await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
+    return;
+  }
+  const sc = getCutoutScratch(W, H);
+  const sctx = sc.getContext("2d", { willReadFrequently: true });
+  if (!sctx) {
+    await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
+    return;
+  }
+  sctx.clearRect(0, 0, W, H);
+  await drawSegFrame(sctx, W, H, seg, sourceTime, videos);
+  if (seg.cutout) {
+    const mask = await maskFor(sc, 512);
+    applyMask(sctx, mask, W, H);
+  }
+  if (seg.mask?.enabled) {
+    applyShapeMask(
+      sctx,
+      W,
+      H,
+      seg.mask,
+      Math.max(0, outputLocalAtSource(seg, sourceTime))
+    );
+  }
+  ctx.drawImage(sc, 0, 0);
+}
+
 async function renderFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -530,7 +571,14 @@ async function renderFrame(
       ] as const) {
         c2.fillStyle = "#000";
         c2.fillRect(0, 0, W, H);
-        await drawSegFrame(c2, W, H, timeline[which.index], which.time, videos);
+        await drawSegComposited(
+          c2,
+          W,
+          H,
+          timeline[which.index],
+          which.time,
+          videos
+        );
       }
       const p = tr.progress;
       switch (tr.type) {
@@ -579,32 +627,7 @@ async function renderFrame(
     if (loc) {
       const seg = timeline[loc.index];
       const sourceTime = sourceTimeAt(seg, loc.offset);
-      if (seg.cutout || seg.mask?.enabled) {
-        const sc = getCutoutScratch(W, H);
-        const sctx = sc.getContext("2d", { willReadFrequently: true });
-        if (sctx) {
-          sctx.clearRect(0, 0, W, H);
-          await drawSegFrame(sctx, W, H, seg, sourceTime, videos);
-          if (seg.cutout) {
-            const mask = await maskFor(sc, 512);
-            applyMask(sctx, mask, W, H);
-          }
-          if (seg.mask?.enabled) {
-            applyShapeMask(
-              sctx,
-              W,
-              H,
-              seg.mask,
-              Math.max(0, outputLocalAtSource(seg, sourceTime))
-            );
-          }
-          ctx.drawImage(sc, 0, 0);
-        } else {
-          await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
-        }
-      } else {
-        await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
-      }
+      await drawSegComposited(ctx, W, H, seg, sourceTime, videos);
     }
   }
 
