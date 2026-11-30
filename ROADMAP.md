@@ -333,3 +333,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Music automation** — the volume line also lives on music and voice-over
       items; the preview multiplies it into the element volume and the exporter
       folds it into the same gain curve as ducking, so both stack cleanly.
+- [x] **Auto duck line** — `src/lib/duckLine.ts` turns the speech envelope into
+      a music volume line (relative threshold, attack 0.18 s, release 0.35 s,
+      at most 32 points — 13 cases); the same auto ducking maths as the mixer,
+      but as hand-editable automation.

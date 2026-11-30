@@ -13,6 +13,7 @@ import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
 import VolumeCurveEditor, { VolumeCurve } from "./VolumeCurveEditor";
+import AutoDuckButton from "./AutoDuckButton";
 import CutoutControl from "./CutoutControl";
 import TrackButton from "./TrackButton";
 import SyncAudioButton from "./SyncAudioButton";
@@ -380,6 +381,14 @@ export default function PropertiesPanel() {
             className="w-full accent-cyan-400"
           />
         </div>
+        <AutoDuckButton
+          start={a.start}
+          duration={a.duration}
+          onKeys={(keys) => {
+            beginEdit();
+            updateAudio(a.id, { volumeKeys: keys });
+          }}
+        />
         <VolumeCurve
           keys={a.volumeKeys}
           level={a.volume ?? 1}

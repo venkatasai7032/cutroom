@@ -56,6 +56,8 @@ Open `/editor` and import a video. That's it.
   start from a preset (fade in / out / both, dip, swell, punch) and copy it to
   every clip in one step —
   the preview and the export follow the same curve, and a split keeps it intact
+- Auto duck line: writes the dip under speech straight onto the music track as
+  editable automation (attack and release included) instead of a fixed setting
 - Multicam audio lock: keep one camera's sound under every angle change, so
   cutting speakers never doubles or drops the room audio
 - Cuts on the pause: one tap nudges every cut into the nearest silence, so
