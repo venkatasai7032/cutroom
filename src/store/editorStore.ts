@@ -8,6 +8,7 @@ import {
   splitXf,
 } from "../lib/xform";
 import { segDur } from "../lib/timeline";
+import { rollEdit } from "../lib/roll";
 import {
   normalizeKeys,
   sliceSpeedKeys,
@@ -347,6 +348,8 @@ type EditorState = {
   deleteSelected: () => void;
   beginEdit: () => void;
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;
+  /** Roll edit: moves the shared edge with the neighbour clip. */
+  rollTrimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
   updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
   toggleCutout: (id: string) => void;
@@ -740,6 +743,9 @@ export const useEditorStore = create<EditorState>((set) => ({
     }),
 
   beginEdit: () => set((s) => withHistory(s)),
+
+  rollTrimSegment: (id, edge, value) =>
+    set((s) => ({ timeline: rollEdit(s.timeline, id, edge, value) })),
 
   trimSegment: (id, edge, value) =>
     set((s) => {

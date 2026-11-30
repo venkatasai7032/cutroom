@@ -108,6 +108,11 @@ Open `/editor` and import a video. That's it.
   template matching frame to frame on the device and writing keyframes
 - Media search: type “dog on a beach” and CLIP ranks your clips by what is in
   the picture; falls back to filename matching when the model is unavailable
+- Roll edits: hold Alt while dragging a clip edge to move the shared cut point
+  between two clips without changing the length of the sequence
+- Bookmarks: colour-coded markers on the ruler that snap, seek on click and
+  delete with Alt-click; right-click a clip for split, duplicate, copy and
+  delete
 - Background export: the render lives in a store, so the dialog can be closed
   while a floating monitor keeps the progress, pause and cancel controls
 - Editing proxies: 480p WebCodecs copies of each clip keep scrubbing smooth on

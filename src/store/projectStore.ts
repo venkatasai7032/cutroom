@@ -1,6 +1,17 @@
 import { create } from "zustand";
 import type { AspectId } from "../lib/aspect";
 
+export type Bookmark = {
+  id: string;
+  /** Output time in seconds. */
+  t: number;
+  color: string;
+  label?: string;
+};
+
+/** Marker colours offered by the timeline. */
+export const BOOKMARK_COLORS = ["#f472b6", "#22d3ee", "#facc15", "#4ade80", "#a78bfa"] as const;
+
 type ProjectState = {
   aspect: AspectId;
   setAspect: (a: AspectId) => void;
@@ -12,6 +23,11 @@ type ProjectState = {
   markers: number[];
   setMarkers: (markers: number[]) => void;
   clearMarkers: () => void;
+  /** User bookmark markers with colours, snapped to like scenes. */
+  bookmarks: Bookmark[];
+  addBookmark: (t: number, color?: string, label?: string) => void;
+  removeBookmark: (id: string) => void;
+  renameBookmark: (id: string, label: string) => void;
   /** Lower the music automatically while the main track has speech. */
   duckMusic: boolean;
   voiceEnhance: boolean;
@@ -47,6 +63,25 @@ export const useProjectStore = create<ProjectState>((set) => ({
   markers: [],
   setMarkers: (markers) => set({ markers }),
   clearMarkers: () => set({ markers: [] }),
+  bookmarks: [],
+  addBookmark: (t, color, label) =>
+    set((s) => ({
+      bookmarks: [
+        ...s.bookmarks.filter((b) => Math.abs(b.t - t) > 0.05),
+        {
+          id: `bm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          t: Math.max(0, t),
+          color: color ?? BOOKMARK_COLORS[s.bookmarks.length % BOOKMARK_COLORS.length]!,
+          label,
+        },
+      ].sort((a, b) => a.t - b.t),
+    })),
+  removeBookmark: (id) =>
+    set((s) => ({ bookmarks: s.bookmarks.filter((b) => b.id !== id) })),
+  renameBookmark: (id, label) =>
+    set((s) => ({
+      bookmarks: s.bookmarks.map((b) => (b.id === id ? { ...b, label } : b)),
+    })),
   duckMusic: false,
   voiceEnhance: false,
   fastPreview: false,

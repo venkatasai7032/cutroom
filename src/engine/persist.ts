@@ -47,6 +47,7 @@ type SavedProject = {
   targetLufs?: number;
   denoise?: "off" | "mild" | "strong";
   markers?: number[];
+  bookmarks?: import("../store/projectStore").Bookmark[];
 };
 
 const stored = new Set<string>();
@@ -127,6 +128,7 @@ export async function exportProjectFile(): Promise<Blob> {
     targetLufs: p.targetLufs,
     denoise: p.denoise,
     markers: p.markers,
+    bookmarks: p.bookmarks,
     media,
   };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
@@ -208,6 +210,7 @@ export async function importProjectFile(file: File): Promise<string> {
     targetLufs: data.targetLufs ?? -14,
     denoise: data.denoise ?? "off",
     markers: data.markers ?? [],
+    bookmarks: data.bookmarks ?? [],
   });
 
   // Keep the IndexedDB cache in sync with the restored media.
@@ -282,6 +285,7 @@ async function saveProject() {
       targetLufs: p.targetLufs,
       denoise: p.denoise,
       markers: p.markers,
+      bookmarks: p.bookmarks,
     };
     await dbSet("project", data);
   }
@@ -378,6 +382,7 @@ async function restoreProject(): Promise<boolean> {
     targetLufs: proj.targetLufs ?? -14,
     denoise: proj.denoise ?? "off",
     markers: proj.markers ?? [],
+    bookmarks: proj.bookmarks ?? [],
   });
   return true;
 }
@@ -419,7 +424,8 @@ export function initPersistence(): Promise<boolean> {
           s.normalizeAudio !== prev.normalizeAudio ||
           s.targetLufs !== prev.targetLufs ||
           s.denoise !== prev.denoise ||
-          s.markers !== prev.markers
+          s.markers !== prev.markers ||
+          s.bookmarks !== prev.bookmarks
         ) {
           schedule();
         }
@@ -468,6 +474,7 @@ export async function newProject() {
     targetLufs: -14,
     denoise: "off",
     markers: [],
+    bookmarks: [],
   });
   stored.clear();
   try {

@@ -326,11 +326,21 @@ export default function Timeline() {
   const bpm = useProjectStore((s) => s.bpm);
   const beatSnap = useProjectStore((s) => s.beatSnap);
   const markers = useProjectStore((s) => s.markers);
+  const bookmarks = useProjectStore((s) => s.bookmarks);
+  const addBookmark = useProjectStore((s) => s.addBookmark);
+  const removeBookmark = useProjectStore((s) => s.removeBookmark);
   const adjustments = useEditorStore((s) => s.adjustments);
   const moveSegment = useEditorStore((s) => s.moveSegment);
 
   const [dropAt, setDropAt] = useState<number | null>(null);
-  const snapBeatList = [...(beatSnap ? beats : []), ...markers];
+  const [menu, setMenu] = useState<{ x: number; y: number; segId: string } | null>(
+    null
+  );
+  const snapBeatList = [
+    ...(beatSnap ? beats : []),
+    ...markers,
+    ...bookmarks.map((b) => b.t),
+  ];
 
   function startTrim(
     e: ReactPointerEvent,
@@ -362,7 +372,8 @@ export default function Timeline() {
       } else {
         setSnapAt(null);
       }
-      st2.trimSegment(seg.id, edge, value);
+      if (ev.altKey) st2.rollTrimSegment(seg.id, edge, value);
+      else st2.trimSegment(seg.id, edge, value);
     });
   }
 
@@ -536,6 +547,13 @@ export default function Timeline() {
             {markers.length} {tr(lang, "scenes")}
           </span>
         )}
+        <button
+          onClick={() => addBookmark(playhead)}
+          className="shrink-0 rounded bg-neutral-800 px-1.5 py-0.5 text-[11px] text-neutral-300 hover:text-pink-300"
+          title="Add a coloured bookmark at the playhead"
+        >
+          🔖 {bookmarks.length > 0 ? bookmarks.length : ""}
+        </button>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button onClick={() => setPps((p) => Math.max(5, p / 1.3))} className={btn}>
             −
@@ -592,6 +610,19 @@ export default function Timeline() {
                   key={`m${m}`}
                   className="pointer-events-none absolute bottom-0 h-3 w-px bg-fuchsia-400"
                   style={{ left: m * pps }}
+                />
+              ))}
+              {bookmarks.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (e.altKey) removeBookmark(b.id);
+                    else useEditorStore.getState().setPlayhead(b.t);
+                  }}
+                  title={`${b.label || "Bookmark"} · ${b.t.toFixed(2)}s (Alt-click to remove)`}
+                  className="absolute bottom-0 z-20 h-3 w-1.5 -translate-x-1/2 rounded-sm"
+                  style={{ left: b.t * pps, background: b.color }}
                 />
               ))}
             </div>
@@ -728,6 +759,11 @@ export default function Timeline() {
                         e.shiftKey || e.metaKey || e.ctrlKey
                       )
                     }
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      selectSegment(seg.id);
+                      setMenu({ x: e.clientX, y: e.clientY, segId: seg.id });
+                    }}
                     onDragOver={(e) => {
                       e.preventDefault();
                       e.dataTransfer.dropEffect = "move";
@@ -770,6 +806,7 @@ export default function Timeline() {
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "start")}
                       onClick={(e) => e.stopPropagation()}
+                      title="Trim · hold Alt to roll the edit point"
                       className="absolute top-0 left-0 z-20 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                     <span className="relative block truncate px-3 py-1">
@@ -806,6 +843,7 @@ export default function Timeline() {
                     <div
                       onPointerDown={(e) => startTrim(e, seg, "end")}
                       onClick={(e) => e.stopPropagation()}
+                      title="Trim · hold Alt to roll the edit point"
                       className="absolute top-0 right-0 z-20 h-full w-3 cursor-ew-resize touch-none bg-cyan-400/50 hover:bg-cyan-300 md:w-2"
                     />
                   </div>
@@ -886,6 +924,68 @@ export default function Timeline() {
           </div>
         )}
       </div>
+
+      {menu && (
+        <div
+          className="fixed inset-0 z-[70]"
+          onClick={() => setMenu(null)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu(null);
+          }}
+          role="presentation"
+        >
+          <div
+            className="absolute w-44 overflow-hidden rounded border border-neutral-700 bg-neutral-950 text-xs shadow-xl"
+            style={{
+              left: Math.min(menu.x, (globalThis.innerWidth ?? 360) - 190),
+              top: Math.min(menu.y, (globalThis.innerHeight ?? 400) - 200),
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {[
+              {
+                label: "Split at playhead",
+                run: () => useEditorStore.getState().splitAtPlayhead(),
+              },
+              {
+                label: "Duplicate",
+                run: () => useEditorStore.getState().duplicateSelected(),
+              },
+              {
+                label: "Copy",
+                run: () => useEditorStore.getState().copySelected(),
+              },
+              {
+                label: "Add bookmark here",
+                run: () => addBookmark(playhead),
+              },
+              {
+                label: "Delete",
+                danger: true,
+                run: () => useEditorStore.getState().deleteSelected(),
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                onClick={() => {
+                  setMenu(null);
+                  try {
+                    item.run();
+                  } catch {
+                    // not every project can run every action
+                  }
+                }}
+                className={`block w-full px-3 py-1.5 text-left hover:bg-neutral-800 ${
+                  item.danger ? "text-red-400" : "text-neutral-200"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

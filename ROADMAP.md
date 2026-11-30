@@ -186,3 +186,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Background export** — the render moved into `src/store/exportStore.ts`,
       so closing the export dialog no longer stops it; `ExportMonitor` keeps a
       floating progress pill with pause, cancel and download.
+
+- [x] **Roll edits and ripple maths** — `src/lib/roll.ts` moves the shared edge
+      between two clips (Alt-drag), keeps the sequence length, respects speeds
+      and minimum durations, and exposes `rippleGap` for range deletes.
+- [x] **Colour bookmarks and clip context menu** — bookmarks snap, seek and
+      delete; right-clicking a clip opens split / duplicate / copy / bookmark /
+      delete.
