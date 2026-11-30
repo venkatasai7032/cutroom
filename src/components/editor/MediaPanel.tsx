@@ -18,6 +18,7 @@ import { styleLatestSegment } from "../../engine/recipes";
 import StoryboardPanel from "./StoryboardPanel";
 import SequencePanel from "./SequencePanel";
 import SnapCutsPanel from "./SnapCutsPanel";
+import FitLengthPanel from "./FitLengthPanel";
 import BackgroundPanel from "./BackgroundPanel";
 import MulticamPanel from "./MulticamPanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
@@ -167,6 +168,7 @@ export default function MediaPanel() {
       <BackgroundPanel />
       <SequencePanel />
       <SnapCutsPanel />
+      <FitLengthPanel />
       <StoryboardPanel />
       <HistoryPanel />
       <VersionPanel />

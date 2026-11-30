@@ -12,6 +12,7 @@ import {
 import { segDur } from "../lib/timeline";
 import { applyEverywhere, clampOverlap } from "../lib/jlCut";
 import { applySnaps } from "../lib/cutSnap";
+import { applyFit, planFit } from "../lib/fitDuration";
 import {
   normalizeVolumeKeys,
   splitVolumeKeys,
@@ -436,6 +437,8 @@ type EditorState = {
   insertSequence: (clips: Clip[], segments: Segment[]) => void;
   /** Nudges cuts into the nearest pause (see lib/cutSnap). */
   snapCuts: (moves: { from: number; to: number }[]) => void;
+  /** Retimes the edit (or the picked clips) to a target length, one undo step. */
+  fitToLength: (target: number) => { ok: boolean; speed?: number; duration?: number };
   undo: () => void;
   redo: () => void;
   /** Jumps to a point in the undo stack (0 = oldest step, past.length = now). */
@@ -1772,6 +1775,24 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         selectedSegmentIds: copies.length > 1 ? copies.map((c) => c.id) : [],
       };
     }),
+
+  fitToLength: (target) => {
+    const st = get();
+    const picked =
+      st.selectedSegmentIds.length > 0
+        ? st.selectedSegmentIds
+        : st.selectedSegmentId
+          ? [st.selectedSegmentId]
+          : undefined;
+    const plan = planFit(st.timeline, target, picked);
+    if (!plan) return { ok: false };
+    set((s) => ({
+      ...withHistory(s),
+      timeline: applyFit(s.timeline, plan, plan.applyTo),
+      playhead: Math.min(s.playhead, plan.duration),
+    }));
+    return { ok: true, speed: plan.speed, duration: plan.duration };
+  },
 
   snapCuts: (moves) =>
     set((s) => ({

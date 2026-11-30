@@ -357,3 +357,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Platform presets** — six shapes with the size and frame rate each
       platform expects (10 cases); picking one sets the project aspect too, so
       the preview shows the frame the export will have.
+- [x] **Fit to a length** — `src/lib/fitDuration.ts` works out one speed factor
+      for the picked clips (0.25× – 4×, whole timeline or a selection) and keeps
+      speed ramps proportional (15 cases); the panel offers 15 / 30 / 60 / 90 s.
+- [x] **Active preset** — the export dialog highlights the platform preset that
+      matches the current aspect and size.

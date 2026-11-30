@@ -42,6 +42,7 @@ export default function ExportButton() {
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
   const setAspect = useProjectStore((s) => s.setAspect);
+  const aspect = useProjectStore((s) => s.aspect);
   const te = lang === "te";
   const normalizeAudio = useProjectStore((s) => s.normalizeAudio);
   const targetLufs = useProjectStore((s) => s.targetLufs);
@@ -175,7 +176,11 @@ export default function ExportButton() {
                           setFps(p.fps);
                           pickResolution(p.shortSide);
                         }}
-                        className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
+                        className={`rounded px-2 py-1 text-[11px] disabled:opacity-50 ${
+                          aspect === p.aspect && shortSide === p.shortSide
+                            ? "bg-cyan-400 font-semibold text-black"
+                            : "bg-neutral-800 hover:bg-neutral-700"
+                        }`}
                         title={`${p.aspect} · ${p.shortSide}px · ${p.fps} fps`}
                       >
                         {te ? p.labelTe : p.label}

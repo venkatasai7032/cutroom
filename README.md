@@ -67,8 +67,11 @@ Open `/editor` and import a video. That's it.
   every cut at once — the preview mixes it with Web Audio and the export matches
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Fit to a length: retime the whole edit (or just the picked clips) to 15 / 30 /
+  60 / 90 seconds — content is never cut, only sped up or slowed down
 - Platform presets: Reels / Shorts, YouTube 4K or 1080p, square, 4:5 and 21:9
-  set the frame shape, size and frame rate in one click
+  set the frame shape, size and frame rate in one click (the active preset is
+  highlighted)
 - Track locks: V / A / T chips lock the picture, music or text track against
   trims, moves, splits and deletes — a refused edit says so in a toast instead
   of silently doing nothing
