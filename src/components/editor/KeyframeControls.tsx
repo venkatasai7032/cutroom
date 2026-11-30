@@ -12,6 +12,9 @@ export default function KeyframeControls({ overlayId }: { overlayId: string }) {
   const clearKeyframes = useEditorStore((s) => s.clearKeyframes);
   const setKeyframes = useEditorStore((s) => s.setKeyframes);
   const setKeyEase = useEditorStore((s) => s.setKeyEase);
+  const copyKeys = useEditorStore((s) => s.copyOverlayKeys);
+  const pasteKeys = useEditorStore((s) => s.pasteOverlayKeys);
+  const clipboard = useEditorStore((s) => s.animClipboard);
   const setPlayhead = useEditorStore((s) => s.setPlayhead);
   const setPlaying = useEditorStore((s) => s.setPlaying);
 
@@ -54,6 +57,26 @@ export default function KeyframeControls({ overlayId }: { overlayId: string }) {
               Clear animation
             </button>
           )}
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            disabled={keys.length === 0}
+            onClick={() => copyKeys(o.id)}
+            className={btn}
+            title="Copy this animation"
+          >
+            Copy keys
+          </button>
+          <button
+            disabled={clipboard?.kind !== "overlay"}
+            onClick={() => pasteKeys(o.id)}
+            className={btn}
+            title="Paste a copied animation, stretched to this layer's length"
+          >
+            Paste keys
+            {clipboard?.kind === "overlay" ? ` (${clipboard.keys.length})` : ""}
+          </button>
         </div>
 
         {keys.length === 0 ? (

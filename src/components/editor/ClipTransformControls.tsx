@@ -67,6 +67,9 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
   const removeXfKey = useEditorStore((s) => s.removeXfKey);
   const clearXfKeys = useEditorStore((s) => s.clearXfKeys);
   const setXfKeys = useEditorStore((s) => s.setXfKeys);
+  const copyKeys = useEditorStore((s) => s.copyClipKeys);
+  const pasteKeys = useEditorStore((s) => s.pasteClipKeys);
+  const clipboard = useEditorStore((s) => s.animClipboard);
   const setXfEase = useEditorStore((s) => s.setXfEase);
   const resetXf = useEditorStore((s) => s.resetXf);
   const beginEdit = useEditorStore((s) => s.beginEdit);
@@ -131,6 +134,22 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
             className={btn}
           >
             {"\u25C6"} Add keyframe
+          </button>
+          <button
+            disabled={keys.length === 0}
+            onClick={() => copyKeys(segId)}
+            className={btn}
+            title="Copy this camera move"
+          >
+            Copy
+          </button>
+          <button
+            disabled={clipboard?.kind !== "clip"}
+            onClick={() => pasteKeys(segId)}
+            className={btn}
+            title="Paste the copied camera move, fitted to this clip"
+          >
+            Paste
           </button>
           {keys.length > 0 && (
             <button onClick={() => clearXfKeys(segId)} className={btn}>

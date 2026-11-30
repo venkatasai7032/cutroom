@@ -51,6 +51,9 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Export pause/resume: hold a long render and pick it up where it stopped
+- Animation copy/paste: copy camera moves or overlay keyframes and paste them
+  onto another clip, stretched to its length
 - Version history: snapshots every three minutes, on tab hide, or on demand, with
   one-click restore of the edit list and project settings
 - Live session: co-edit the same project from another tab on the device; edits

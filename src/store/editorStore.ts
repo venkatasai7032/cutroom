@@ -15,6 +15,7 @@ import {
   sourceTimeAt,
 } from "../lib/speed";
 import { sliceMask, splitMask, type Mask } from "../lib/mask";
+import { rescaleKeys } from "../lib/keyframeClip";
 import { normalizePoint, type PenPoint } from "../lib/pen";
 import {
   inRanges,
@@ -294,6 +295,11 @@ type EditorState = {
   selectedSegmentIds: string[];
   /** Segment whose pen mask is being drawn right now. */
   penEditId: string | null;
+  /** Copied animation, reusable on other clips and layers. */
+  animClipboard:
+    | { kind: "overlay"; keys: Keyframe[]; duration: number }
+    | { kind: "clip"; keys: XfKey[]; duration: number }
+    | null;
   selectedTextId: string | null;
   selectedAudioId: string | null;
   selectedOverlayId: string | null;
@@ -308,6 +314,10 @@ type EditorState = {
   removeClip: (id: string) => void;
   selectSegment: (id: string | null, additive?: boolean) => void;
   /** Links the current selection into one group. */
+  copyOverlayKeys: (id: string) => void;
+  pasteOverlayKeys: (id: string) => void;
+  copyClipKeys: (id: string) => void;
+  pasteClipKeys: (id: string) => void;
   setPenEdit: (id: string | null) => void;
   addPenPoint: (id: string, point: PenPoint) => void;
   undoPenPoint: (id: string) => void;
@@ -424,6 +434,7 @@ const noSel = {
   selectedSegmentId: null,
   selectedSegmentIds: [] as string[],
   penEditId: null,
+  animClipboard: null,
   selectedTextId: null,
   selectedAudioId: null,
   selectedOverlayId: null,
@@ -1017,6 +1028,70 @@ export const useEditorStore = create<EditorState>((set) => ({
         x.id === id ? { ...x, fx: { ...DEFAULT_FX, ...x.fx, ...patch } } : x
       ),
     })),
+
+  copyOverlayKeys: (id) =>
+    set((s) => {
+      const o = s.overlays.find((x) => x.id === id);
+      if (!o?.keys?.length) return {};
+      return {
+        animClipboard: {
+          kind: "overlay",
+          keys: o.keys.map((k) => ({ ...k })),
+          duration: o.duration,
+        },
+      };
+    }),
+
+  pasteOverlayKeys: (id) =>
+    set((s) => {
+      const clip = s.animClipboard;
+      const o = s.overlays.find((x) => x.id === id);
+      if (!clip || clip.kind !== "overlay" || !o) return {};
+      const keys: Keyframe[] = rescaleKeys(clip.keys, clip.duration, o.duration);
+      return {
+        ...withHistory(s),
+        overlays: s.overlays.map((x) => (x.id === id ? { ...x, keys } : x)),
+      };
+    }),
+
+  copyClipKeys: (id) =>
+    set((s) => {
+      const seg = s.timeline.find((x) => x.id === id);
+      if (!seg?.xf?.keys?.length) return {};
+      return {
+        animClipboard: {
+          kind: "clip",
+          keys: seg.xf.keys.map((k) => ({ ...k })),
+          duration: segDur(seg),
+        },
+      };
+    }),
+
+  pasteClipKeys: (id) =>
+    set((s) => {
+      const clip = s.animClipboard;
+      const seg = s.timeline.find((x) => x.id === id);
+      if (!clip || clip.kind !== "clip" || !seg) return {};
+      const keys: XfKey[] = rescaleKeys(clip.keys, clip.duration, segDur(seg));
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) =>
+          x.id === id
+            ? {
+                ...x,
+                xf: {
+                  scale: x.xf?.scale ?? 1,
+                  x: x.xf?.x ?? 0,
+                  y: x.xf?.y ?? 0,
+                  rotation: x.xf?.rotation ?? 0,
+                  ...x.xf,
+                  keys,
+                },
+              }
+            : x
+        ),
+      };
+    }),
 
   setPenEdit: (id) => set({ penEditId: id }),
 

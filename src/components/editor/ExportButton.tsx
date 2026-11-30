@@ -40,6 +40,8 @@ export default function ExportButton() {
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioMsg, setAudioMsg] = useState("");
   const cancelRef = useRef(false);
+  const pauseRef = useRef(false);
+  const [paused, setPaused] = useState(false);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
   const timeline = useEditorStore((s) => s.timeline);
@@ -77,6 +79,8 @@ export default function ExportButton() {
     setPhase("");
     setBusy(true);
     cancelRef.current = false;
+    pauseRef.current = false;
+    setPaused(false);
     useEditorStore.getState().setPlaying(false);
     try {
       const blob = await exportProject({
@@ -89,6 +93,7 @@ export default function ExportButton() {
           setPhase(p);
         },
         isCancelled: () => cancelRef.current,
+        isPaused: () => pauseRef.current,
       });
       if (blob) {
         const url = URL.createObjectURL(blob);
@@ -267,14 +272,26 @@ export default function ExportButton() {
 
             <div className="flex justify-end gap-2">
               {busy ? (
-                <button
-                  onClick={() => {
-                    cancelRef.current = true;
-                  }}
-                  className="rounded bg-neutral-800 px-4 py-1.5 hover:bg-neutral-700"
-                >
-                  Cancel
-                </button>
+                <>
+                  <button
+                    onClick={() => {
+                      pauseRef.current = !pauseRef.current;
+                      setPaused(pauseRef.current);
+                      setPhase(pauseRef.current ? "Paused" : "Rendering frames");
+                    }}
+                    className="rounded bg-neutral-800 px-4 py-1.5 hover:bg-neutral-700"
+                  >
+                    {paused ? "Resume" : "Pause"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      cancelRef.current = true;
+                    }}
+                    className="rounded bg-neutral-800 px-4 py-1.5 hover:bg-neutral-700"
+                  >
+                    Cancel
+                  </button>
+                </>
               ) : (
                 <>
                   <button

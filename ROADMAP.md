@@ -32,6 +32,10 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Export pause/resume** — pause a render between frames and resume without
+      starting over.
+- [x] **Keyframe copy/paste** — copy camera moves and overlay animations between
+      clips, rescaled to the target length.
 - [x] **Version history** — auto and manual snapshots in IndexedDB, restore any
       of the last 12.
 - [x] **Collaboration (local live session)** — tabs share the edit list over

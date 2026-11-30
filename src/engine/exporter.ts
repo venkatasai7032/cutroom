@@ -47,6 +47,8 @@ export type ExportOptions = {
   /** Target video bitrate in bits per second. */
   bitrate?: number;
   onProgress: (done: number, total: number, phase: string) => void;
+  /** Lets the UI hold the render between frames without losing progress. */
+  isPaused?: () => boolean;
   isCancelled: () => boolean;
 };
 
@@ -761,6 +763,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
 
     const frames = Math.max(1, Math.round(total * opts.fps));
     for (let i = 0; i < frames; i++) {
+      while (!opts.isCancelled() && opts.isPaused?.()) {
+        await new Promise((r) => setTimeout(r, 120));
+      }
       if (opts.isCancelled()) {
         await output.cancel();
         return null;
