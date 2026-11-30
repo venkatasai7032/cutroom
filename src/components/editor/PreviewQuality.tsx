@@ -1,6 +1,7 @@
 "use client";
 
 import { useProjectStore } from "../../store/projectStore";
+import ProxyPanel from "./ProxyPanel";
 
 export default function PreviewQuality() {
   const fast = useProjectStore((s) => s.fastPreview);
@@ -24,6 +25,9 @@ export default function PreviewQuality() {
           </span>
         </span>
       </label>
+      <div className="mt-2 border-t border-neutral-800 pt-2">
+        <ProxyPanel />
+      </div>
       <label className="mt-2 block border-t border-neutral-800 pt-2 text-xs">
         <span className="flex justify-between text-neutral-500">
           <span>Preview softness</span>

@@ -104,6 +104,12 @@ Open `/editor` and import a video. That's it.
   fades, so dialogue joins no longer click
 - Stems: export dialogue (clip sound, voice-over, voice enhance) and
   music/effects as separate files that keep the mix balance
+- Motion tracking: pins an image or video layer to whatever sits under it,
+  template matching frame to frame on the device and writing keyframes
+- Media search: type “dog on a beach” and CLIP ranks your clips by what is in
+  the picture; falls back to filename matching when the model is unavailable
+- Editing proxies: 480p WebCodecs copies of each clip keep scrubbing smooth on
+  phones, while exports always read the originals
 - Colour scopes: live waveform plus RGB histogram over the preview, a WB
   eyedropper that fixes casts from one click, and a LUT strength slider
 - Portrait mode: the on-device matte keeps the subject sharp and blurs the

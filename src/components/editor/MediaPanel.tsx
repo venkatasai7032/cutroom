@@ -29,6 +29,7 @@ import HighlightButton from "./HighlightButton";
 import ProjectBackup from "./ProjectBackup";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
+import MediaSearch from "./MediaSearch";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -145,6 +146,7 @@ export default function MediaPanel() {
       <VersionPanel />
       <ProjectBackup />
       <NewProjectButton />
+      <MediaSearch />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (
           <li

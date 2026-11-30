@@ -11,6 +11,7 @@ import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
 import CutoutControl from "./CutoutControl";
+import TrackButton from "./TrackButton";
 import MaskControls from "./MaskControls";
 import PenMaskControls from "./PenMaskControls";
 import SplitScreenControls from "./SplitScreenControls";
@@ -110,6 +111,7 @@ export default function PropertiesPanel() {
           onChange={(on) => updateOverlay(o.id, { cutout: on })}
           note="Cuts the subject out of this layer on your device. Great for product shots, stickers and full-frame video layers."
         />
+        <TrackButton overlayId={o.id} />
         <div>
           <p className={label}>Frame</p>
           <div className="grid grid-cols-4 gap-1">

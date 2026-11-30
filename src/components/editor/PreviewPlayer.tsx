@@ -5,6 +5,7 @@ import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { useLutStore } from "../../store/lutStore";
 import ScopesPanel from "./ScopesPanel";
+import { useProxyStore } from "../../store/proxyStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
 import { vignetteCss } from "../../lib/grade";
@@ -39,6 +40,7 @@ export default function PreviewPlayer() {
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const aspect = useProjectStore((s) => s.aspect);
   const luts = useLutStore((s) => s.luts);
+  const proxyUrls = useProxyStore((s) => s.urls);
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
   const fastPreview = useProjectStore((s) => s.fastPreview);
   const softness = useProjectStore((s) => s.previewSoftness);
@@ -128,15 +130,16 @@ export default function PreviewPlayer() {
       );
       if (st.isPlaying && !s.reverse) v.play().catch(() => {});
     };
-    if (v.getAttribute("data-url") !== clip.url) {
-      v.setAttribute("data-url", clip.url);
-      v.src = clip.url;
+    const src = proxyUrls[clip.id] ?? clip.url;
+    if (v.getAttribute("data-url") !== src) {
+      v.setAttribute("data-url", src);
+      v.src = src;
       v.addEventListener("loadedmetadata", go, { once: true });
     } else {
       go();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seg?.id, clip?.url]);
+  }, [seg?.id, clip?.url, proxyUrls]);
 
   // Transition lo "other" clip frozen frame
   useEffect(() => {
@@ -145,15 +148,16 @@ export default function PreviewPlayer() {
     const apply = () => {
       if (Math.abs(v.currentTime - otherTime) > 0.03) v.currentTime = otherTime;
     };
-    if (v.getAttribute("data-url") !== otherClip.url) {
-      v.setAttribute("data-url", otherClip.url);
-      v.src = otherClip.url;
+    const otherSrc = proxyUrls[otherClip.id] ?? otherClip.url;
+    if (v.getAttribute("data-url") !== otherSrc) {
+      v.setAttribute("data-url", otherSrc);
+      v.src = otherSrc;
       v.addEventListener("loadedmetadata", apply, { once: true });
     } else {
       apply();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [otherClip?.url, otherTime]);
+  }, [otherClip?.url, otherTime, proxyUrls]);
 
   // Segment volume (+ fade in / out) and speed
   useEffect(() => {
