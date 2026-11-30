@@ -477,6 +477,23 @@ export default function Timeline() {
     });
   }
 
+  /** Drags one edge of the export range along the timeline. */
+  function startRangeEdge(e: ReactPointerEvent, edge: "in" | "out") {
+    e.stopPropagation();
+    e.preventDefault();
+    const el = contentRef.current;
+    if (!el) return;
+    useEditorStore.getState().setPlaying(false);
+    const apply = (clientX: number) => {
+      const rect = el.getBoundingClientRect();
+      const t = Math.max(0, Math.min((clientX - rect.left) / pps, total));
+      if (edge === "in") markIn(Math.round(t * 100) / 100);
+      else markOut(Math.round(t * 100) / 100);
+    };
+    apply(e.clientX);
+    drag((ev) => apply(ev.clientX));
+  }
+
   function startScrub(e: ReactPointerEvent) {
     e.stopPropagation();
     e.preventDefault();
@@ -623,13 +640,19 @@ export default function Timeline() {
               )}
               {rangeIn !== null && (
                 <span
-                  className="pointer-events-none absolute inset-y-0 w-px bg-cyan-300"
+                  onPointerDown={(e) => startRangeEdge(e, "in")}
+                  onDoubleClick={() => clearRange()}
+                  title="In point — drag to move, double-click to clear"
+                  className="absolute inset-y-0 z-10 -ml-1 w-2 cursor-ew-resize touch-none bg-cyan-300/80"
                   style={{ left: rangeIn * pps }}
                 />
               )}
               {rangeOut !== null && (
                 <span
-                  className="pointer-events-none absolute inset-y-0 w-px bg-cyan-300"
+                  onPointerDown={(e) => startRangeEdge(e, "out")}
+                  onDoubleClick={() => clearRange()}
+                  title="Out point — drag to move, double-click to clear"
+                  className="absolute inset-y-0 z-10 -ml-1 w-2 cursor-ew-resize touch-none bg-cyan-300/80"
                   style={{ left: rangeOut * pps }}
                 />
               )}
