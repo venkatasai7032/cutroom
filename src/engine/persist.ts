@@ -74,6 +74,7 @@ type SavedProject = {
   bgKind?: "black" | "colour";
   bgColor?: string;
   masterAudio?: MasterAudio | null;
+  locks?: { video: boolean; music: boolean; text: boolean };
   bookmarks?: import("../store/projectStore").Bookmark[];
 };
 
@@ -345,6 +346,7 @@ async function saveProject() {
     markers: p.markers,
     bookmarks: p.bookmarks,
     masterAudio: p.masterAudio,
+    locks: p.locks,
   };
   if (!activeId) {
     activeId = newId();
@@ -451,6 +453,11 @@ async function applyRecord(proj: SavedProject): Promise<boolean> {
     bgKind: proj.bgKind ?? "black",
     bgColor: proj.bgColor ?? "#101014",
     masterAudio: cleanMaster(proj.masterAudio),
+    locks: {
+      video: !!proj.locks?.video,
+      music: !!proj.locks?.music,
+      text: !!proj.locks?.text,
+    },
     bookmarks: proj.bookmarks ?? [],
   });
   return clips.length > 0 || audioClips.length > 0;
@@ -540,6 +547,7 @@ export function initPersistence(): Promise<boolean> {
           s.bgKind !== prev.bgKind ||
           s.bgColor !== prev.bgColor ||
           s.masterAudio !== prev.masterAudio ||
+          s.locks !== prev.locks ||
           s.bookmarks !== prev.bookmarks
         ) {
           schedule();
@@ -593,6 +601,7 @@ function resetStores() {
     bgKind: "black",
     bgColor: "#101014",
     masterAudio: null,
+    locks: { video: false, music: false, text: false },
     bookmarks: [],
   });
 }

@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useProjectStore } from "./projectStore";
 import { resolveOverlay, type Pose } from "../lib/animation";
 import {
   DEFAULT_XF,
@@ -649,6 +650,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   moveSegment: (id, toIndex) =>
     set((s) => {
+      if (useProjectStore.getState().locks.video) return {};
       const from = s.timeline.findIndex((x) => x.id === id);
       if (from < 0) return {};
       const to = Math.max(0, Math.min(s.timeline.length - 1, toIndex));
@@ -690,6 +692,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   splitAtPlayhead: () =>
     set((s) => {
+      if (useProjectStore.getState().locks.video) return {};
       let acc = 0;
       for (let i = 0; i < s.timeline.length; i++) {
         const seg = s.timeline[i];
@@ -750,6 +753,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   deleteSelected: () =>
     set((s) => {
+      const locks = useProjectStore.getState().locks;
+      if (s.selectedTextId && locks.text) return {};
+      if (s.selectedAudioId && locks.music) return {};
+      if (
+        !s.selectedTextId &&
+        !s.selectedAudioId &&
+        !s.selectedOverlayId &&
+        locks.video
+      ) {
+        return {};
+      }
       if (s.selectedTextId) {
         return {
           ...withHistory(s),
@@ -786,11 +800,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   beginEdit: () => set((s) => withHistory(s)),
 
-  rollTrimSegment: (id, edge, value) =>
-    set((s) => ({ timeline: rollEdit(s.timeline, id, edge, value) })),
+  rollTrimSegment: (id, edge, value) => {
+    if (useProjectStore.getState().locks.video) return;
+    set((s) => ({ timeline: rollEdit(s.timeline, id, edge, value) }));
+  },
 
   trimSegment: (id, edge, value) =>
     set((s) => {
+      if (useProjectStore.getState().locks.video) return {};
       const seg = s.timeline.find((x) => x.id === id);
       if (!seg) return {};
       const clip = s.clips.find((c) => c.id === seg.clipId);

@@ -134,6 +134,8 @@ export default function Timeline() {
   }, []);
   const recStartRef = useRef(0);
   // In / out marks for the export portion, shared with the export dialog.
+  const locks = useProjectStore((s) => s.locks);
+  const toggleLock = useProjectStore((s) => s.toggleLock);
   const rangeIn = useExportStore((s) => s.rangeIn);
   const rangeOut = useExportStore((s) => s.rangeOut);
   const markIn = useExportStore((s) => s.markIn);
@@ -515,6 +517,19 @@ export default function Timeline() {
     const combo = formatCombo(bindings[action] ?? "");
     return combo ? `${label} (${combo})` : label;
   };
+  const lockChip = (kind: "video" | "music" | "text", label: string) => (
+    <button
+      onClick={() => toggleLock(kind)}
+      title={`${label} track: ${locks[kind] ? "locked — edits are refused" : "unlocked"}`}
+      className={`shrink-0 rounded px-2 py-1 text-[11px] ${
+        locks[kind]
+          ? "bg-amber-400 font-semibold text-black"
+          : "bg-neutral-800 text-neutral-400 hover:bg-neutral-700"
+      }`}
+    >
+      {locks[kind] ? "🔒" : "🔓"} {label}
+    </button>
+  );
   const recBtn =
     "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-500 md:px-2.5 md:py-1 md:text-sm";
 
@@ -573,6 +588,9 @@ export default function Timeline() {
         <button onClick={redo} disabled={!canRedo} className={btn} title={hint("Redo", "redo")}>
           {tr(lang, "redo")}
         </button>
+        {lockChip("video", "V")}
+        {lockChip("music", "A")}
+        {lockChip("text", "T")}
         <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-neutral-400">
           {fmtTime(playhead)} / {fmtTime(total)}
         </span>
@@ -831,7 +849,7 @@ export default function Timeline() {
               );
             })()}
 
-            <div className="mt-3 flex h-16">
+            <div className={`mt-3 flex h-16 ${locks.video ? "opacity-50" : ""}`}>
               {timeline.map((seg, index) => {
                 const clip = clips.find((c) => c.id === seg.clipId);
                 if (seg.groupId && folded[seg.groupId]) {

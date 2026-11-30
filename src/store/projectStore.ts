@@ -33,6 +33,9 @@ type ProjectState = {
   bgKind: "black" | "colour";
   bgColor: string;
   setBackground: (kind: "black" | "colour", color?: string) => void;
+  /** Tracks that refuse edits (a safety catch for finished work). */
+  locks: { video: boolean; music: boolean; text: boolean };
+  toggleLock: (kind: "video" | "music" | "text") => void;
   /** Multicam: keep one camera's sound while the picture cuts between angles. */
   masterAudio: MasterAudio | null;
   setMasterAudio: (v: MasterAudio | null) => void;
@@ -97,6 +100,9 @@ export const useProjectStore = create<ProjectState>((set) => ({
   bgColor: "#101014",
   setBackground: (bgKind, color) =>
     set((s) => ({ bgKind, bgColor: color ?? s.bgColor })),
+  locks: { video: false, music: false, text: false },
+  toggleLock: (kind) =>
+    set((s) => ({ locks: { ...s.locks, [kind]: !s.locks[kind] } })),
   masterAudio: null,
   setMasterAudio: (masterAudio) => set({ masterAudio }),
   recipeId: null,

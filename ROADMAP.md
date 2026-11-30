@@ -348,3 +348,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **In / out marks** — `i`, `o` and `shift+x` (remappable like every other
       shortcut) set and clear the export range, which is shaded on the ruler and
       shared by the export dialog through `exportStore`.
+- [x] **Track locks** — per-track locks stored with the project (V / A / T in the
+      timeline toolbar); the store refuses trims, rolls, moves, splits and
+      deletes while a track is locked, so shortcuts cannot sneak past it.
