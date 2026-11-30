@@ -98,7 +98,10 @@ export default function ExportButton() {
     setAudioMsg("");
     useEditorStore.getState().setPlaying(false);
     try {
-      const stems = await exportAudioStems((phase) => setAudioMsg(phase));
+      const stems = await exportAudioStems(
+        (phase) => setAudioMsg(phase),
+        markedRange(useExportStore.getState())
+      );
       if (!stems.length) throw new Error("There is nothing to split into stems yet.");
       for (const stem of stems) {
         const url = URL.createObjectURL(stem.blob);
@@ -123,7 +126,10 @@ export default function ExportButton() {
     setAudioMsg("");
     useEditorStore.getState().setPlaying(false);
     try {
-      const res = await exportAudioOnly((phase) => setAudioMsg(phase));
+      const res = await exportAudioOnly(
+        (phase) => setAudioMsg(phase),
+        markedRange(useExportStore.getState())
+      );
       const url = URL.createObjectURL(res.blob);
       const a = document.createElement("a");
       a.href = url;

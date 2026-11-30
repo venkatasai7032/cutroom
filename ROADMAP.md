@@ -362,3 +362,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       speed ramps proportional (15 cases); the panel offers 15 / 30 / 60 / 90 s.
 - [x] **Active preset** — the export dialog highlights the platform preset that
       matches the current aspect and size.
+- [x] **Range for audio exports** — `renderProjectAudio` takes the same in/out
+      range, so the WAV export and both stems match a range video export.
+- [x] **Any target length** — the fit panel also takes a typed length next to
+      the 15 / 30 / 60 / 90 s chips.

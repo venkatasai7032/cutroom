@@ -111,23 +111,53 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
   });
 }
 
-/** Mixes the whole timeline to one AudioBuffer (used by the audio export). */
+/**
+ * Mixes the timeline to one AudioBuffer (used by the audio export). When a range
+ * is given, only that portion is mixed, so the audio files match a range export.
+ */
 export async function renderProjectAudio(
-  opts: { only?: "all" | "dialogue" | "music"; normalize?: boolean } = {}
+  opts: {
+    only?: "all" | "dialogue" | "music";
+    normalize?: boolean;
+    range?: Range | null;
+  } = {}
 ): Promise<AudioBuffer | null> {
   const s = useEditorStore.getState();
-  const total = totalDuration(s.timeline);
-  if (total <= 0) return null;
+  const full = totalDuration(s.timeline);
+  if (full <= 0) return null;
+  let timeline = s.timeline;
+  let audio = s.audio;
+  let overlays = s.overlays;
+  let total = full;
+  const range = cleanRange(opts.range, full);
+  if (range) {
+    const sliced = sliceProject(
+      {
+        timeline: s.timeline,
+        texts: s.texts,
+        audio: s.audio,
+        overlays: s.overlays,
+        adjustments: s.adjustments,
+        total: full,
+      },
+      range
+    );
+    if (sliced.timeline.length === 0) return null;
+    timeline = sliced.timeline;
+    audio = sliced.audio;
+    overlays = sliced.overlays;
+    total = sliced.duration;
+  }
   const urlByClip = new Map(s.clips.map((c) => [c.id, c.url]));
   return renderAudio(
-    s.timeline,
+    timeline,
     urlByClip,
     total,
-    s.audio,
+    audio,
     s.audioClips,
-    s.overlays,
+    overlays,
     s.overlayAssets,
-    opts
+    { ...opts, shift: range?.start ?? 0 }
   );
 }
 

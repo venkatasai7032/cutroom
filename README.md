@@ -68,7 +68,8 @@ Open `/editor` and import a video. That's it.
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
 - Fit to a length: retime the whole edit (or just the picked clips) to 15 / 30 /
-  60 / 90 seconds — content is never cut, only sped up or slowed down
+  60 / 90 seconds or any length you type — content is never cut, only sped up or
+  slowed down
 - Platform presets: Reels / Shorts, YouTube 4K or 1080p, square, 4:5 and 21:9
   set the frame shape, size and frame rate in one click (the active preset is
   highlighted)
@@ -77,7 +78,8 @@ Open `/editor` and import a video. That's it.
   of silently doing nothing
 - Export portion: press I / O (or the buttons) to mark in/out at the playhead —
   drag the marks on the ruler to adjust them —
-  the range is shaded on the timeline and exports just that part (GIF too) —
+  the range is shaded on the timeline and exports just that part (GIF and the
+  audio / stem exports too) —
   captions, music, overlays and adjustment layers move with it
 - Export pause/resume: hold a long render and pick it up where it stopped
 - Animation copy/paste: copy camera moves or overlay keyframes and paste them

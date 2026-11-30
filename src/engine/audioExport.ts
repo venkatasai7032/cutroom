@@ -3,6 +3,7 @@
 import { useProjectStore } from "../store/projectStore";
 import { applyGain, normalizeGain } from "../lib/loudness";
 import { renderProjectAudio } from "./exporter";
+import type { Range } from "../lib/exportRange";
 
 export type AudioExportResult = {
   blob: Blob;
@@ -121,10 +122,11 @@ async function encodeBuffer(buffer: AudioBuffer): Promise<AudioExportResult> {
 }
 
 export async function exportAudioOnly(
-  onPhase?: (phase: string) => void
+  onPhase?: (phase: string) => void,
+  range?: Range | null
 ): Promise<AudioExportResult> {
   onPhase?.("Mixing audio…");
-  const buffer = await renderProjectAudio();
+  const buffer = await renderProjectAudio({ range });
   if (!buffer) throw new Error("There is no audio in this project yet.");
   onPhase?.("Encoding…");
   const res = await encodeBuffer(buffer);
@@ -144,11 +146,12 @@ function channelsOf(buffer: AudioBuffer): Float32Array[] {
  * measured on the full mix and applied to each stem.
  */
 export async function exportAudioStems(
-  onPhase?: (phase: string) => void
+  onPhase?: (phase: string) => void,
+  range?: Range | null
 ): Promise<StemResult[]> {
   const { normalizeAudio, targetLufs } = useProjectStore.getState();
   onPhase?.("Measuring the mix…");
-  const full = await renderProjectAudio({ normalize: false });
+  const full = await renderProjectAudio({ normalize: false, range });
   if (!full) throw new Error("There is no audio in this project yet.");
 
   let gain = 1;
@@ -163,7 +166,11 @@ export async function exportAudioStems(
   const out: StemResult[] = [];
   for (const part of parts) {
     onPhase?.(`Mixing ${part.name}…`);
-    const buffer = await renderProjectAudio({ only: part.only, normalize: false });
+    const buffer = await renderProjectAudio({
+      only: part.only,
+      normalize: false,
+      range,
+    });
     if (!buffer) continue;
     const loudest = channelsOf(buffer).reduce((max, c) => {
       for (let i = 0; i < c.length; i += 7) max = Math.max(max, Math.abs(c[i]));

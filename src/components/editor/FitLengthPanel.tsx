@@ -19,6 +19,7 @@ export default function FitLengthPanel() {
   );
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [custom, setCustom] = useState("");
 
   const run = (target: number) => {
     setBusy(true);
@@ -59,6 +60,22 @@ export default function FitLengthPanel() {
               {t}s
             </button>
           ))}
+        </div>
+        <div className="flex items-center gap-1">
+          <input
+            value={custom}
+            onChange={(e) => setCustom(e.target.value.replace(/[^0-9.]/g, ""))}
+            inputMode="decimal"
+            placeholder={te ? "సొంత సెకన్లు" : "seconds"}
+            className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px]"
+          />
+          <button
+            disabled={busy || !(Number(custom) > 0.5)}
+            onClick={() => run(Number(custom))}
+            className="shrink-0 rounded bg-cyan-500/20 px-2 py-1 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-40"
+          >
+            {te ? "సరిపెట్టు" : "Fit"}
+          </button>
         </div>
         <p className="text-[10px] leading-snug text-neutral-500">
           {pickedCount > 0
