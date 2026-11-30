@@ -182,3 +182,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **WebCodecs editing proxies** — `src/engine/proxy.ts` transcodes a 480p
       copy with mediabunny's `Conversion`, stores it in IndexedDB and the
       preview plays it while exports keep the original.
+
+- [x] **Background export** — the render moved into `src/store/exportStore.ts`,
+      so closing the export dialog no longer stops it; `ExportMonitor` keeps a
+      floating progress pill with pause, cancel and download.

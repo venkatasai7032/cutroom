@@ -1,9 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { exportProject } from "../../engine/exporter";
+import { useMemo, useState } from "react";
 import { exportAudioOnly, exportAudioStems } from "../../engine/audioExport";
-import { exportGif } from "../../engine/exporter";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
@@ -11,6 +9,7 @@ import { usePlanStore } from "../../store/planStore";
 import { useProjectStore } from "../../store/projectStore";
 import { PLAN_LIMITS } from "../../lib/plans";
 import { totalDuration } from "../../lib/timeline";
+import { useExportStore } from "../../store/exportStore";
 
 const RESOLUTIONS = [
   { value: 480, label: "480p · draft" },
@@ -34,16 +33,17 @@ export default function ExportButton() {
   const [fps, setFps] = useState(30);
   const [format, setFormat] = useState<"mp4" | "webm" | "gif">("mp4");
   const [quality, setQuality] = useState<(typeof QUALITIES)[number]["id"]>("high");
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState("");
-  const [error, setError] = useState("");
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioMsg, setAudioMsg] = useState("");
-  const cancelRef = useRef(false);
-  const pauseRef = useRef(false);
-  const [paused, setPaused] = useState(false);
+  const startExport = useExportStore((s) => s.start);
+  const cancelExport = useExportStore((s) => s.cancel);
+  const togglePause = useExportStore((s) => s.togglePause);
+  const busy = useExportStore((s) => s.running);
+  const progress = useExportStore((s) => s.progress);
+  const phase = useExportStore((s) => s.phase);
+  const error = useExportStore((s) => s.error);
+  const paused = useExportStore((s) => s.paused);
+  const resultUrl = useExportStore((s) => s.url);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
   const normalizeAudio = useProjectStore((s) => s.normalizeAudio);
@@ -76,94 +76,18 @@ export default function ExportButton() {
   const fileName =
     format === "gif" ? "cutroom-animation.gif" : `cutroom-${shortSide}p.${format}`;
 
-  async function startGif() {
-    setError("");
-    setProgress(0);
-    setPhase("Preparing GIF");
-    setBusy(true);
-    cancelRef.current = false;
-    pauseRef.current = false;
-    setPaused(false);
-    useEditorStore.getState().setPlaying(false);
-    try {
-      const blob = await exportGif({
-        width: 440,
-        fps: 12,
-        onProgress: (done, total, phase) => {
-          setProgress(total > 0 ? done / total : 0);
-          setPhase(phase);
-        },
-        isCancelled: () => cancelRef.current,
-        isPaused: () => pauseRef.current,
-      });
-      if (blob) {
-        const url = URL.createObjectURL(blob);
-        setResultUrl(url);
-        setProgress(1);
-        setPhase(`Done! GIF · ${(blob.size / 1_000_000).toFixed(1)} MB`);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.click();
-      } else {
-        setPhase("Cancelled");
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function start() {
-    if (format === "gif") {
-      await startGif();
-      return;
-    }
+  function start() {
     if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {
       openUpgrade("That resolution is a Premium feature.");
       return;
     }
-    if (resultUrl) URL.revokeObjectURL(resultUrl);
-    setResultUrl(null);
-    setError("");
-    setProgress(0);
-    setPhase("");
-    setBusy(true);
-    cancelRef.current = false;
-    pauseRef.current = false;
-    setPaused(false);
-    useEditorStore.getState().setPlaying(false);
-    try {
-      const blob = await exportProject({
-        shortSide,
-        fps,
-        format,
-        bitrate,
-        onProgress: (done, total, p) => {
-          setProgress(total > 0 ? done / total : 0);
-          setPhase(p);
-        },
-        isCancelled: () => cancelRef.current,
-        isPaused: () => pauseRef.current,
-      });
-      if (blob) {
-        const url = URL.createObjectURL(blob);
-        setResultUrl(url);
-        setProgress(1);
-        setPhase("Done!");
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.click();
-      } else {
-        setPhase("Cancelled");
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+    startExport({
+      shortSide,
+      fps,
+      format,
+      bitrate,
+      fileName,
+    });
   }
 
   async function exportStems() {
@@ -321,8 +245,9 @@ export default function ExportButton() {
 
                 {busy && (
                   <p className="text-xs text-neutral-500">
-                    Keep this tab open until the export finishes. Rendering
-                    happens on your device.
+                    Rendering happens on your device. You can close this window
+                    and keep editing — a small monitor at the bottom right shows
+                    the progress.
                   </p>
                 )}
                 <button
@@ -394,19 +319,13 @@ export default function ExportButton() {
               {busy ? (
                 <>
                   <button
-                    onClick={() => {
-                      pauseRef.current = !pauseRef.current;
-                      setPaused(pauseRef.current);
-                      setPhase(pauseRef.current ? "Paused" : "Rendering frames");
-                    }}
+                    onClick={togglePause}
                     className="rounded bg-neutral-800 px-4 py-1.5 hover:bg-neutral-700"
                   >
                     {paused ? "Resume" : "Pause"}
                   </button>
                   <button
-                    onClick={() => {
-                      cancelRef.current = true;
-                    }}
+                    onClick={cancelExport}
                     className="rounded bg-neutral-800 px-4 py-1.5 hover:bg-neutral-700"
                   >
                     Cancel

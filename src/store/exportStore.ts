@@ -1,0 +1,124 @@
+"use client";
+
+import { create } from "zustand";
+import { exportGif, exportProject } from "../engine/exporter";
+import { useEditorStore } from "./editorStore";
+
+export type ExportRequest = {
+  shortSide: number;
+  fps: number;
+  format: "mp4" | "webm" | "gif";
+  bitrate: number;
+  fileName: string;
+};
+
+type ExportState = {
+  running: boolean;
+  progress: number;
+  phase: string;
+  error: string;
+  url: string | null;
+  fileName: string;
+  paused: boolean;
+  start: (req: ExportRequest) => void;
+  cancel: () => void;
+  togglePause: () => void;
+  dismiss: () => void;
+};
+
+/** Flags live outside React so the render loop sees them instantly. */
+let cancelled = false;
+let paused = false;
+
+/**
+ * Export runs in this store rather than inside the dialog, so closing the
+ * dialog (or scrolling the editor) never stops the render. A float monitor
+ * shows progress until it finishes.
+ */
+export const useExportStore = create<ExportState>((set, get) => ({
+  running: false,
+  progress: 0,
+  phase: "",
+  error: "",
+  url: null,
+  fileName: "",
+  paused: false,
+
+  start: (req) => {
+    if (get().running) return;
+    const prev = get().url;
+    if (prev) URL.revokeObjectURL(prev);
+    cancelled = false;
+    paused = false;
+    set({
+      running: true,
+      progress: 0,
+      phase: req.format === "gif" ? "Preparing GIF" : "Preparing videos",
+      error: "",
+      url: null,
+      fileName: req.fileName,
+      paused: false,
+    });
+    useEditorStore.getState().setPlaying(false);
+
+    const onProgress = (done: number, total: number, phase: string) =>
+      set({ progress: total > 0 ? Math.min(1, done / total) : 0, phase });
+
+    const run = async () => {
+      try {
+        const blob =
+          req.format === "gif"
+            ? await exportGif({
+                width: 440,
+                fps: 12,
+                onProgress,
+                isCancelled: () => cancelled,
+                isPaused: () => paused,
+              })
+            : await exportProject({
+                shortSide: req.shortSide,
+                fps: req.fps,
+                format: req.format,
+                bitrate: req.bitrate,
+                onProgress,
+                isCancelled: () => cancelled,
+                isPaused: () => paused,
+              });
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          set({ url, progress: 1, phase: "Done" });
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = req.fileName;
+          a.click();
+        } else {
+          set({ phase: cancelled ? "Cancelled" : "Nothing to export" });
+        }
+      } catch (e) {
+        set({
+          error: e instanceof Error ? e.message : String(e),
+          phase: "Export failed",
+        });
+      } finally {
+        set({ running: false, paused: false });
+      }
+    };
+    void run();
+  },
+
+  cancel: () => {
+    cancelled = true;
+    set({ phase: "Cancelling…" });
+  },
+
+  togglePause: () => {
+    paused = !paused;
+    set({ paused });
+  },
+
+  dismiss: () => {
+    const url = get().url;
+    if (url) URL.revokeObjectURL(url);
+    set({ url: null, progress: 0, phase: "", error: "" });
+  },
+}));

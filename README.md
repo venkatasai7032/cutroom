@@ -108,6 +108,8 @@ Open `/editor` and import a video. That's it.
   template matching frame to frame on the device and writing keyframes
 - Media search: type “dog on a beach” and CLIP ranks your clips by what is in
   the picture; falls back to filename matching when the model is unavailable
+- Background export: the render lives in a store, so the dialog can be closed
+  while a floating monitor keeps the progress, pause and cancel controls
 - Editing proxies: 480p WebCodecs copies of each clip keep scrubbing smooth on
   phones, while exports always read the originals
 - Colour scopes: live waveform plus RGB histogram over the preview, a WB
