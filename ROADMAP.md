@@ -323,3 +323,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Folded compound clips** — a group can be folded into one bar showing
       its name and clip count; unfolding brings the individual clips back. Pure
       view state, so playback, export and undo are untouched.
+- [x] **Volume presets** — six shapes (13 cases) plus "all clips" in one undoable
+      step; the editor, the Web Audio mixer and the exporter all read the same
+      points, so a preset sounds identical everywhere.

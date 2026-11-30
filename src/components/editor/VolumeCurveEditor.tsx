@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { VOLUME_PRESETS, presetKeys } from "../../lib/volumePresets";
+import { useUiStore } from "../../store/uiStore";
 import {
   addVolumeKey,
   curvePath,
@@ -21,6 +23,8 @@ import {
 export default function VolumeCurveEditor({ segId }: { segId: string }) {
   const seg = useEditorStore((s) => s.timeline.find((x) => x.id === segId));
   const setVolumeKeys = useEditorStore((s) => s.setVolumeKeys);
+  const setVolumeKeysAll = useEditorStore((s) => s.setVolumeKeysAll);
+  const te = useUiStore((s) => s.lang) === "te";
   const box = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
 
@@ -108,6 +112,24 @@ export default function VolumeCurveEditor({ segId }: { segId: string }) {
           />
         ))}
       </svg>
+      <div className="mt-1 flex flex-wrap gap-1">
+        {VOLUME_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => setVolumeKeys(segId, presetKeys(p.id))}
+            className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
+          >
+            {te ? p.labelTe : p.label}
+          </button>
+        ))}
+        <button
+          onClick={() => setVolumeKeysAll(keys)}
+          className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
+          title="Put this shape on every clip"
+        >
+          {te ? "⇄ అన్ని క్లిప్‌లకి" : "⇄ All clips"}
+        </button>
+      </div>
       <p className="mt-0.5 text-[10px] leading-snug text-neutral-500">
         Drag to add · double-click a point to remove · level{" "}
         {Math.round(gainAt(keys, 0, level) * 100)}%

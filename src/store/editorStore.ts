@@ -370,6 +370,8 @@ type EditorState = {
   setVolume: (id: string, volume: number) => void;
   /** Replaces the clip's volume automation (null clears it). */
   setVolumeKeys: (id: string, keys: VolumeKey[] | undefined) => void;
+  /** Same volume line on every clip, in one undoable step. */
+  setVolumeKeysAll: (keys: VolumeKey[] | undefined) => void;
   /** J / L cut: shifts the clip's sound against its picture (0 - 2 s each way). */
   setAudioOverlap: (id: string, patch: { lead?: number; tail?: number }) => void;
   /** J / L preset over every cut in one undoable step. */
@@ -831,6 +833,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         x.id === id ? { ...x, volumeKeys: normalizeVolumeKeys(keys) } : x
       ),
     })),
+  setVolumeKeysAll: (keys) =>
+    set((s) => {
+      const clean = normalizeVolumeKeys(keys);
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) => ({ ...x, volumeKeys: clean })),
+      };
+    }),
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),
