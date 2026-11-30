@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { buildAngles, switchAngle } from "../../engine/multicam";
+import { autoCutMulticam, buildAngles, switchAngle } from "../../engine/multicam";
 import { useEditorStore } from "../../store/editorStore";
 import { useMulticamStore } from "../../store/multicamStore";
 import { useUiStore } from "../../store/uiStore";
@@ -20,6 +20,8 @@ export default function MulticamPanel() {
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [minShot, setMinShot] = useState(1.6);
+  const [autoBusy, setAutoBusy] = useState(false);
 
   // Number keys cut between angles while the panel has a multicam session.
   useEffect(() => {
@@ -163,6 +165,41 @@ export default function MulticamPanel() {
                 ? "ప్లే నొక్కి, తర్వాత 1-9 నొక్కుతూ కట్ చేయండి."
                 : "Hit play, then press 1-9 to cut between angles."}
           </p>
+          <div className="flex items-center gap-1">
+            <select
+              value={minShot}
+              onChange={(e) => setMinShot(Number(e.target.value))}
+              className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-900 px-1 py-1 text-[10px]"
+              aria-label="Shortest shot"
+            >
+              <option value={1}>{te ? "వేగమైన కట్స్" : "Fast cuts · 1s"}</option>
+              <option value={1.6}>{te ? "సాధారణం · 1.6s" : "Normal · 1.6s"}</option>
+              <option value={2.5}>{te ? "నెమ్మది · 2.5s" : "Calm · 2.5s"}</option>
+            </select>
+            <button
+              onClick={() => {
+                if (autoBusy) return;
+                setAutoBusy(true);
+                setMsg("");
+                autoCutMulticam({ minShot, onStatus: setMsg })
+                  .then((r) => setMsg(r.message))
+                  .catch((e) =>
+                    setMsg(e instanceof Error ? e.message : "Auto cut failed.")
+                  )
+                  .finally(() => setAutoBusy(false));
+              }}
+              disabled={autoBusy}
+              className="rounded bg-violet-500 px-2 py-1 text-[10px] font-semibold text-white hover:bg-violet-400 disabled:opacity-50"
+            >
+              {autoBusy
+                ? te
+                  ? "కట్ చేస్తోంది…"
+                  : "Cutting…"
+                : te
+                  ? "⚡ స్పీకర్ ప్రకారం ఆటో కట్"
+                  : "⚡ Auto cut on speaker"}
+            </button>
+          </div>
           <button
             onClick={() => {
               clear();

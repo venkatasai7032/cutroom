@@ -280,3 +280,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 
 - [x] **Project search and sort** — filter by name with recent / oldest / A-Z
       ordering in the library.
+
+- [x] **Auto cut on speaker change** — `src/lib/speakerCut.ts` normalises and
+      smooths each angle's loudness envelope, picks the dominant camera with
+      hysteresis and a minimum shot length (12 cases); `autoCutMulticam` maps
+      those master-time cuts onto the timeline and applies them as undoable edits.
