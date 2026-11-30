@@ -118,6 +118,8 @@ Open `/editor` and import a video. That's it.
   import them on another device
 - Crash recovery: the session marker survives a crash and the work comes back
   from the one-minute autosnapshot
+- Magic edit: one button cuts the dead air, adds karaoke captions (Pro step)
+  and applies the right template — all on the device
 - Templates: six one-tap recipes (talking head, karaoke reel, product promo,
   podcast clip, travel vlog, beat montage) set the format, look, transitions
   and audio defaults

@@ -227,3 +227,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       `navigator.share`, so no upload or server is involved.
 - [x] **Storage guard** — `StorageMeter` shows usage from 75 % and links to the
       project list; a quota failure during autosave says what to do.
+
+- [x] **Magic edit** — `src/engine/magicEdit.ts` chains silence removal,
+      transcription, captions and the matching recipe, reporting each step and
+      skipping what the plan does not include.
