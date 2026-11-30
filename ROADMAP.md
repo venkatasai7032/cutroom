@@ -293,3 +293,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 
 - [x] **Recording countdown and pause** — the capture starts after a 3-2-1
       countdown and can be paused; the timer only counts recorded time.
+- [x] **Template thumbnails** — a saved template keeps a 320 px poster of the
+      project it came from (`cleanPoster` only accepts inline JPEG/PNG/WebP
+      under 400 kB, so storage can never hold an SVG or a `javascript:` URL).

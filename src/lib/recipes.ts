@@ -37,6 +37,8 @@ export type Recipe = {
   /** `CAPTION_PRESETS` id applied to existing captions. */
   captionPreset?: string;
   settings?: RecipeSettings;
+  /** Small JPEG data URL captured from the project the template came from. */
+  poster?: string;
 };
 
 export const RECIPES: Recipe[] = [

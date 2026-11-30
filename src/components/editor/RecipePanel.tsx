@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { RECIPES } from "../../lib/recipes";
-import { applyRecipe, captureRecipe } from "../../engine/recipes";
+import { applyRecipe, captureRecipe, captureRecipePoster } from "../../engine/recipes";
 import { isCustomRecipe } from "../../lib/customRecipes";
 import { useUiStore } from "../../store/uiStore";
 import { useProjectStore } from "../../store/projectStore";
@@ -58,6 +58,14 @@ export default function RecipePanel() {
             }`}
             title={r.blurb}
           >
+            {r.poster && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={r.poster}
+                alt=""
+                className="mb-1 h-12 w-full rounded object-cover opacity-90"
+              />
+            )}
             <span className="flex items-center gap-1.5 text-xs font-semibold">
               <span aria-hidden>{r.icon}</span>
               {te ? r.labelTe : r.label}
@@ -93,7 +101,7 @@ export default function RecipePanel() {
         ))}
       </div>
       <button
-        onClick={() => {
+        onClick={async () => {
           const name = window.prompt(
             te ? "టెంప్లేట్ పేరు?" : "Name this template?",
             suggestName(te ? "నా టెంప్లేట్" : "My template")
@@ -104,7 +112,9 @@ export default function RecipePanel() {
             setMsg(te ? "మొదట ఒక క్లిప్ జోడించండి." : "Add a clip first.");
             return;
           }
-          addRecipe(recipe);
+          setMsg(te ? "థంబ్‌నెయిల్ తయారవుతోంది…" : "Making a thumbnail…");
+          const poster = await captureRecipePoster().catch(() => null);
+          addRecipe({ ...recipe, poster: poster ?? undefined });
           setMsg(
             te
               ? "టెంప్లేట్ సేవ్ అయింది — ఇప్పుడు అన్ని ప్రాజెక్ట్‌లలో కనిపిస్తుంది."

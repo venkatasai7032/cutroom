@@ -239,6 +239,10 @@ export default function ProjectLibrary() {
                 className="rounded-lg border border-neutral-800 px-2.5 py-2 text-left hover:border-cyan-400 disabled:opacity-50"
                 title={te ? r.blurbTe : r.blurb}
               >
+                {r.poster && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={r.poster} alt="" className="mb-1 h-16 w-full rounded object-cover opacity-90" />
+                )}
                 <span className="flex items-center gap-1.5 text-xs font-semibold">
                   <span aria-hidden>{r.icon}</span>
                   {te ? r.labelTe : r.label}

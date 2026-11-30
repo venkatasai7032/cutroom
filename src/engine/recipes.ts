@@ -2,6 +2,8 @@
 
 import { recipeById, recipeCaptionPatch, recipeLook } from "../lib/recipes";
 import { newCustomRecipeId } from "../lib/customRecipes";
+import { projectPoster } from "./projectThumbs";
+import { currentProject } from "./persist";
 import type { Recipe } from "../lib/recipes";
 import { useEditorStore } from "../store/editorStore";
 import { useProjectStore } from "../store/projectStore";
@@ -118,4 +120,11 @@ export function captureRecipe(name: string): Recipe | null {
     },
   };
   return recipe;
+}
+
+/** Thumbnail for a template saved from the open project (null if no media). */
+export async function captureRecipePoster(): Promise<string | null> {
+  const { id } = currentProject();
+  if (!id) return null;
+  return projectPoster(id, 320);
 }

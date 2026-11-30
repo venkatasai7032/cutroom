@@ -8,6 +8,16 @@ import { sanitizeFx } from "./plugins";
 
 export const MAX_CUSTOM = 20;
 
+export const MAX_POSTER = 400_000;
+
+/** Only inline JPEG/PNG/WebP posters are kept; anything else is dropped. */
+export function cleanPoster(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  if (value.length > MAX_POSTER) return undefined;
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)) return undefined;
+  return value;
+}
+
 export function isCustomRecipe(r: Recipe): boolean {
   return r.id.startsWith("custom-");
 }
@@ -48,6 +58,7 @@ export function parseCustomRecipes(raw: string | null): Recipe[] {
         r.settings && typeof r.settings === "object"
           ? (r.settings as Recipe["settings"])
           : undefined,
+      poster: cleanPoster(r.poster),
     });
   }
   return out;

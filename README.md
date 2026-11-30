@@ -144,8 +144,8 @@ Open `/editor` and import a video. That's it.
 - Record: camera or screen capture straight into the timeline, with a 3-2-1
   countdown and pause / resume, and drop video /
   audio / images anywhere in the editor to import
-- Your own templates: save the open project as a template and it shows up in
-  every project's library
+- Your own templates: save the open project as a template — with a thumbnail
+  straight from the clip — and it shows up in every project's library
 - Templates: six one-tap recipes (talking head, karaoke reel, product promo,
   podcast clip, travel vlog, beat montage) set the format, look, transitions
   and audio defaults
