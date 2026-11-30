@@ -70,6 +70,10 @@ export default function UpgradeModal() {
         )}
 
         <p className="text-xs text-neutral-500">
+          Already have a licence key? Open <span className="text-amber-300">🔑 Licence</span> in
+          the media panel and paste it — it is checked on your device.
+        </p>
+        <p className="text-xs text-neutral-500">
           Free plan: the full editor, 1080p export, no watermark, no signup
           needed. Everything you edit stays on your device.
         </p>

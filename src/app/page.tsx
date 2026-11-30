@@ -133,6 +133,67 @@ export default function Home() {
           ))}
         </section>
 
+        <section className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+            <h2 className="text-sm font-semibold text-neutral-300">Free forever</h2>
+            <p className="mt-1 text-2xl font-black">₹0</p>
+            <ul className="mt-2 space-y-1 text-sm text-neutral-400">
+              <li>· The whole editor, unlimited projects</li>
+              <li>· 1080p export, no watermark</li>
+              <li>· Silence cut, beat sync, reframe, templates</li>
+              <li>· Everything runs on your device</li>
+            </ul>
+            <Link
+              href="/editor"
+              className="mt-3 inline-block rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
+            >
+              Start editing
+            </Link>
+          </div>
+          <div className="rounded-xl border border-amber-400/40 bg-amber-400/5 p-5">
+            <h2 className="text-sm font-semibold text-amber-300">Pro — ₹999 / year</h2>
+            <p className="mt-1 text-2xl font-black text-amber-200">Buy once, key offline</p>
+            <ul className="mt-2 space-y-1 text-sm text-neutral-400">
+              <li>· 4K and 2K export</li>
+              <li>· AI auto captions with word timing</li>
+              <li>· Brand kit + style packs</li>
+              <li>· A licence key that works with no account</li>
+            </ul>
+            <p className="mt-3 text-xs text-neutral-500">
+              The key is checked on your device — no server, no subscription login.
+            </p>
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+          <h2 className="text-lg font-semibold">Questions</h2>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            {[
+              {
+                q: "Where do my videos go?",
+                a: "Nowhere. Import, edit and export all happen in the browser tab; the files sit in this browser's storage.",
+              },
+              {
+                q: "Do I need an account?",
+                a: "No. There is no login at all. Your projects are listed at /projects on this device.",
+              },
+              {
+                q: "What happens if I clear my browser data?",
+                a: "Projects are removed with it — export a Project backup (.json) or your videos to keep them.",
+              },
+              {
+                q: "Can I use it offline?",
+                a: "Yes. Install it from the browser (Add to home screen) and the editor opens without a network.",
+              },
+            ].map((f) => (
+              <div key={f.q}>
+                <dt className="text-sm font-semibold text-neutral-200">{f.q}</dt>
+                <dd className="mt-0.5 text-sm leading-snug text-neutral-400">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
         <section className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
           <h2 className="text-lg font-semibold">Why it can beat CapCut</h2>
           <ul className="mt-3 grid gap-2 text-sm text-neutral-300 sm:grid-cols-2">

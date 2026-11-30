@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ACTION_LABELS, formatCombo } from "../../lib/shortcuts";
+import { useUiStore } from "../../store/uiStore";
+
+/** Floating help: the four-step tour, shortcuts and the privacy promise. */
+export default function HelpButton() {
+  const lang = useUiStore((s) => s.lang);
+  const bindings = useUiStore((s) => s.bindings);
+  const te = lang === "te";
+  const [open, setOpen] = useState(false);
+
+  const steps = te
+    ? [
+        "మీడియా ప్యానెల్‌లో “+ వీడియో” నొక్కి క్లిప్‌లు జోడించండి.",
+        "క్లిప్‌ను టైమ్‌లైన్‌లో లాగి క్రమం మార్చండి; అంచులను లాగి ట్రిమ్ చేయండి (Alt = రోల్).",
+        "✨ టెంప్లేట్స్ లేదా ⚡ మ్యాజిక్ ఎడిట్ తో లుక్, క్యాప్షన్లు ఒక క్లిక్‌లో.",
+        "Export నొక్కి 9:16 / 1:1 / 4K ఫైల్ డౌన్‌లోడ్ చేయండి.",
+      ]
+    : [
+        "Press “+ Video” in the media panel and pick your clips.",
+        "Drag clips on the timeline to reorder, drag their edges to trim (hold Alt to roll the edit).",
+        "Style it fast with ✨ Templates or ⚡ Magic edit — look, captions and audio in one pass.",
+        "Hit Export, choose 9:16 / 1:1 / 4K and the file is saved on your device.",
+      ];
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        aria-label={te ? "సహాయం" : "Help"}
+        className="fixed bottom-3 left-3 z-40 h-9 w-9 rounded-full border border-neutral-700 bg-neutral-900/90 text-sm font-bold text-neutral-300 shadow-lg hover:border-cyan-400 hover:text-cyan-300"
+      >
+        ?
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-3 sm:items-center"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-xl border border-neutral-700 bg-neutral-950 p-4 text-sm text-neutral-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-base font-bold">
+                {te ? "కట్‌రూమ్ సహాయం" : "Cutroom help"}
+              </h2>
+              <button
+                onClick={() => setOpen(false)}
+                className="text-neutral-500 hover:text-neutral-200"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-cyan-300">
+              {te ? "మొదటి 4 స్టెప్స్" : "Four steps"}
+            </h3>
+            <ol className="mt-1 list-decimal space-y-1 pl-4 text-neutral-300">
+              {steps.map((s) => (
+                <li key={s} className="text-[13px] leading-snug">
+                  {s}
+                </li>
+              ))}
+            </ol>
+
+            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-cyan-300">
+              {te ? "షార్ట్‌కట్స్" : "Shortcuts"}
+            </h3>
+            <dl className="mt-1 grid grid-cols-2 gap-1">
+              {Object.entries(ACTION_LABELS).map(([action, label]) => (
+                <div key={action} className="flex items-center justify-between gap-2 rounded bg-neutral-900 px-2 py-1 text-[11px]">
+                  <dt className="truncate text-neutral-400">{label}</dt>
+                  <dd className="font-mono text-neutral-200">
+                    {formatCombo(bindings[action as keyof typeof bindings] ?? "")}
+                  </dd>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-2 rounded bg-neutral-900 px-2 py-1 text-[11px]">
+                <dt className="text-neutral-400">{te ? "కమాండ్ ప్యాలెట్" : "Command palette"}</dt>
+                <dd className="font-mono text-neutral-200">⌘K / Ctrl+K</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2 rounded bg-neutral-900 px-2 py-1 text-[11px]">
+                <dt className="text-neutral-400">{te ? "రోల్ ఎడిట్" : "Roll edit"}</dt>
+                <dd className="font-mono text-neutral-200">Alt + drag</dd>
+              </div>
+            </dl>
+            <p className="mt-1 text-[11px] text-neutral-500">
+              {te
+                ? "మీరు షార్ట్‌కట్స్ మార్చుకోవచ్చు — మీడియా ప్యానెల్‌లో Keyboard తెరవండి."
+                : "You can remap them — open “Keyboard” in the media panel."}
+            </p>
+
+            <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-cyan-300">
+              {te ? "మీ డేటా" : "Your data"}
+            </h3>
+            <p className="mt-1 text-[13px] leading-snug text-neutral-300">
+              {te
+                ? "వీడియో ఎక్కడికీ అప్‌లోడ్ అవ్వదు. ప్రాజెక్ట్‌లు మీ బ్రౌజర్ IndexedDB లో ఉంటాయి; బ్యాకప్ కోసం Project backup (.json) వాడండి."
+                : "Nothing is uploaded. Projects live in this browser's IndexedDB — use Project backup (.json) to keep a copy on disk."}
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              <Link
+                href="/projects"
+                className="rounded bg-neutral-800 px-3 py-1.5 hover:bg-neutral-700"
+              >
+                {te ? "ప్రాజెక్ట్‌లు" : "Your projects"}
+              </Link>
+              <Link href="/" className="rounded bg-neutral-800 px-3 py-1.5 hover:bg-neutral-700">
+                {te ? "ముఖ్య పేజీ" : "Home"}
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

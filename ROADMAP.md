@@ -231,3 +231,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Magic edit** — `src/engine/magicEdit.ts` chains silence removal,
       transcription, captions and the matching recipe, reporting each step and
       skipping what the plan does not include.
+
+- [x] **Offline Pro licence** — `src/lib/license.ts` parses and verifies an
+      ECDSA P-256 signed key with WebCrypto; `scripts/license.mjs` does keygen /
+      sign / verify; `LicensePanel` activates it and flips the plan to premium.
+      24/24 harness cases including tampering, expiry and foreign signatures.
+- [x] **Help drawer + pricing/FAQ on the landing page** — `HelpButton` shows
+      the tour, the live bindings cheat sheet and where the data lives.

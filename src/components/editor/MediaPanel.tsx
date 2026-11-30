@@ -10,6 +10,7 @@ import OnboardingCard from "./OnboardingCard";
 import RecipePanel from "./RecipePanel";
 import StorageMeter from "./StorageMeter";
 import MagicEditButton from "./MagicEditButton";
+import LicensePanel from "./LicensePanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
@@ -152,6 +153,7 @@ export default function MediaPanel() {
       <BeatTools />
       <CollabPanel />
       <VersionPanel />
+      <LicensePanel />
       <ProjectBackup />
       <NewProjectButton />
       <MediaSearch />

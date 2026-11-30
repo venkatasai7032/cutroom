@@ -5,6 +5,7 @@ import ProjectPersistence from "../../components/editor/ProjectPersistence";
 import PwaRegister from "../../components/editor/PwaRegister";
 import PluginBridge from "../../components/editor/PluginBridge";
 import UpgradeModal from "../../components/editor/UpgradeModal";
+import HelpButton from "../../components/editor/HelpButton";
 
 export default function EditorPage() {
   return (
@@ -16,6 +17,7 @@ export default function EditorPage() {
       <PluginBridge />
       <EditorLayout />
       <UpgradeModal />
+      <HelpButton />
     </>
   );
 }

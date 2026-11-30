@@ -5,6 +5,7 @@ import { initPersistence, onSaveError } from "../../engine/persist";
 import { autoVersion } from "../../engine/versions";
 import { useLutStore } from "../../store/lutStore";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { useLicenseStore } from "../../store/licenseStore";
 import {
   parseMarker,
   shouldRecover,
@@ -24,6 +25,7 @@ export default function ProjectPersistence() {
     };
     onSaveError(show);
     useOnboardingStore.getState().hydrate();
+    void useLicenseStore.getState().hydrate();
     void useLutStore.getState().load();
 
     // Crash recovery: a marker survives an unclean exit. If it is recent, the

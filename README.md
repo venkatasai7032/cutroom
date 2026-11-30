@@ -120,6 +120,10 @@ Open `/editor` and import a video. That's it.
   from the one-minute autosnapshot
 - Magic edit: one button cuts the dead air, adds karaoke captions (Pro step)
   and applies the right template — all on the device
+- Offline Pro licence: a signed `CR1.…` key is verified on the device with an
+  embedded ECDSA public key (`node scripts/license.mjs sign`) — no account and
+  no server; the sample keypair is for testing only
+- Help drawer: four-step tour, live shortcut cheat sheet and the privacy note
 - Templates: six one-tap recipes (talking head, karaoke reel, product promo,
   podcast clip, travel vlog, beat montage) set the format, look, transitions
   and audio defaults
