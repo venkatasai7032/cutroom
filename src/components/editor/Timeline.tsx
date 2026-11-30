@@ -23,6 +23,9 @@ import {
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
 import { useProjectStore } from "../../store/projectStore";
+import { useUiStore } from "../../store/uiStore";
+import { t as tr } from "../../lib/i18n";
+import { findAction } from "../../lib/shortcuts";
 
 const ROW_H = 36;
 
@@ -82,10 +85,50 @@ function nearestSnap(
 }
 
 export default function Timeline() {
+  const lang = useUiStore((s) => s.lang);
+  const bindings = useUiStore((s) => s.bindings);
   const [pps, setPps] = useState(60);
   const [snapAt, setSnapAt] = useState<number | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const ppsRef = useRef(pps);
+
+  useEffect(() => {
+    ppsRef.current = pps;
+  }, [pps]);
+
+  // Two-finger pinch zooms the timeline on touch devices.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    let pinch: { dist: number; pps: number } | null = null;
+    const spread = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinch = { dist: Math.max(1, spread(e.touches)), pps: ppsRef.current };
+      }
+    };
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length !== 2 || !pinch) return;
+      e.preventDefault();
+      const ratio = spread(e.touches) / pinch.dist;
+      setPps(Math.max(5, Math.min(400, pinch.pps * ratio)));
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    el.addEventListener("touchcancel", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+      el.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
   const recStartRef = useRef(0);
 
   const timeline = useEditorStore((s) => s.timeline);
@@ -142,46 +185,26 @@ export default function Timeline() {
       const tag = el?.tagName;
       if (tag === "TEXTAREA" || tag === "SELECT") return;
       if (tag === "INPUT" && el?.type !== "range") return;
-      const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
-      if (mod && key === "z") {
+      // Ctrl/Cmd shortcuts no longer hard-coded: they come from the editor.
+      const action = findAction(e, bindings);
+      if (action) {
         e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
+        if (action === "play") {
+          (document.activeElement as HTMLElement | null)?.blur();
+          togglePlay();
+        } else if (action === "split") splitAtPlayhead();
+        else if (action === "text") addText();
+        else if (action === "delete") deleteSelected();
+        else if (action === "undo") undo();
+        else if (action === "redo") redo();
+        else if (action === "copy") copySelected();
+        else if (action === "paste") pasteClipboard();
+        else if (action === "duplicate") duplicateSelected();
         return;
       }
-      if (mod && key === "y") {
-        e.preventDefault();
-        redo();
-        return;
-      }
-      if (mod && key === "c") {
-        e.preventDefault();
-        copySelected();
-        return;
-      }
-      if (mod && key === "v") {
-        e.preventDefault();
-        pasteClipboard();
-        return;
-      }
-      if (mod && key === "d") {
-        e.preventDefault();
-        duplicateSelected();
-        return;
-      }
-      if (mod) return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        (document.activeElement as HTMLElement | null)?.blur();
-        togglePlay();
-      } else if (key === "s") {
-        splitAtPlayhead();
-      } else if (key === "t") {
-        addText();
-      } else if (key === "Delete" || key === "Backspace") {
-        deleteSelected();
-      } else if (key === "ArrowLeft" || key === "ArrowRight") {
+      if (e.ctrlKey || e.metaKey) return;
+      if (key === "ArrowLeft" || key === "ArrowRight") {
         e.preventDefault();
         const st = useEditorStore.getState();
         const d = (e.shiftKey ? 1 : 0.1) * (key === "ArrowLeft" ? -1 : 1);
@@ -211,6 +234,7 @@ export default function Timeline() {
     copySelected,
     pasteClipboard,
     duplicateSelected,
+    bindings,
   ]);
 
   // Ctrl / Cmd + wheel zooms the timeline, like Premiere and CapCut.
@@ -304,6 +328,7 @@ export default function Timeline() {
   const markers = useProjectStore((s) => s.markers);
   const adjustments = useEditorStore((s) => s.adjustments);
   const moveSegment = useEditorStore((s) => s.moveSegment);
+
   const [dropAt, setDropAt] = useState<number | null>(null);
   const snapBeatList = [...(beatSnap ? beats : []), ...markers];
 
@@ -440,24 +465,24 @@ export default function Timeline() {
   }
 
   const btn =
-    "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-2.5 py-1 hover:bg-neutral-700 disabled:opacity-40";
+    "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-2 text-xs font-medium hover:bg-neutral-700 disabled:opacity-40 md:px-2.5 md:py-1 md:text-sm";
   const recBtn =
-    "shrink-0 whitespace-nowrap rounded bg-red-600 px-2.5 py-1 text-white hover:bg-red-500";
+    "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-500 md:px-2.5 md:py-1 md:text-sm";
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-800 px-2 py-2 text-sm">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-800 px-2 py-1.5 text-sm md:py-2">
         <button onClick={togglePlay} className={btn}>
-          {isPlaying ? "Pause" : "Play"}
+          {isPlaying ? tr(lang, "pause") : tr(lang, "play")}
         </button>
         <button onClick={splitAtPlayhead} className={btn} title="Split at playhead (S)">
-          Split
+          {tr(lang, "split")}
         </button>
         <button onClick={addText} disabled={total === 0} className={btn} title="Add text (T)">
-          + Text
+          + {tr(lang, "text")}
         </button>
         <button onClick={toggleRecord} className={isRecording ? recBtn : btn}>
-          {isRecording ? "Stop rec" : "Voice"}
+          {isRecording ? tr(lang, "stopRec") : tr(lang, "voice")}
         </button>
         <button
           onClick={duplicateSelected}
@@ -470,7 +495,7 @@ export default function Timeline() {
           className={btn}
           title="Duplicate (Ctrl+D)"
         >
-          Duplicate
+          {tr(lang, "duplicate")}
         </button>
         <button onClick={copySelected} className={btn} title="Copy (Ctrl+C)">
           Copy
@@ -490,13 +515,13 @@ export default function Timeline() {
           }
           className={btn}
         >
-          Delete
+          {tr(lang, "del")}
         </button>
         <button onClick={undo} disabled={!canUndo} className={btn}>
-          Undo
+          {tr(lang, "undo")}
         </button>
         <button onClick={redo} disabled={!canRedo} className={btn}>
-          Redo
+          {tr(lang, "redo")}
         </button>
         <span className="ml-2 shrink-0 whitespace-nowrap font-mono text-neutral-400">
           {fmtTime(playhead)} / {fmtTime(total)}
@@ -508,7 +533,7 @@ export default function Timeline() {
         )}
         {markers.length > 0 && (
           <span className="shrink-0 rounded bg-fuchsia-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-fuchsia-300">
-            {markers.length} scenes
+            {markers.length} {tr(lang, "scenes")}
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -516,7 +541,7 @@ export default function Timeline() {
             −
           </button>
           <button onClick={fitToWindow} className={btn} title="Fit whole timeline">
-            Fit
+            {tr(lang, "fit")}
           </button>
           <button onClick={() => setPps((p) => Math.min(400, p * 1.3))} className={btn}>
             +
@@ -527,7 +552,7 @@ export default function Timeline() {
       <div ref={scrollRef} className="flex-1 overflow-x-auto overflow-y-auto">
         {timeline.length === 0 ? (
           <p className="p-4 text-sm text-neutral-500">
-            Import a video to start editing
+            {tr(lang, "importFirst")}
           </p>
         ) : (
           <div

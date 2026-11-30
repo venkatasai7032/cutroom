@@ -3,6 +3,8 @@
 import { useMemo, useRef, useState } from "react";
 import { exportProject } from "../../engine/exporter";
 import { exportAudioOnly } from "../../engine/audioExport";
+import { useUiStore } from "../../store/uiStore";
+import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
 import { PLAN_LIMITS } from "../../lib/plans";
@@ -24,6 +26,7 @@ const QUALITIES = [
 ] as const;
 
 export default function ExportButton() {
+  const lang = useUiStore((s) => s.lang);
   const [open, setOpen] = useState(false);
   const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
@@ -136,7 +139,7 @@ export default function ExportButton() {
         onClick={() => setOpen(true)}
         className="rounded bg-cyan-400 px-3 py-1.5 text-sm font-semibold text-black hover:bg-cyan-300 md:px-4"
       >
-        Export
+        {t(lang, "export")}
       </button>
 
       {open && (

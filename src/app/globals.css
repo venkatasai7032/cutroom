@@ -6,3 +6,19 @@ body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Phones: no 300ms delay, no accidental text selection while dragging clips. */
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.touch-none {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Keep the mobile sheet clear of the home indicator / notch. */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

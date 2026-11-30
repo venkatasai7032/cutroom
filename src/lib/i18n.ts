@@ -1,0 +1,76 @@
+export type Lang = "en" | "te";
+
+const en = {
+  export: "Export",
+  media: "Media",
+  properties: "Properties",
+  play: "Play",
+  pause: "Pause",
+  split: "Split",
+  text: "Text",
+  voice: "Voice",
+  stopRec: "Stop rec",
+  duplicate: "Duplicate",
+  del: "Delete",
+  undo: "Undo",
+  redo: "Redo",
+  fit: "Fit",
+  importVideo: "Import video",
+  addMusic: "Add music",
+  addToTimeline: "Add to timeline",
+  remove: "Remove",
+  selectHint: "Select a clip, text or audio on the timeline",
+  importFirst: "Import a video to start editing",
+  language: "Language",
+  scenes: "Scenes",
+  narrate: "Narrate",
+  translate: "Translate",
+  detectScenes: "Detect scenes",
+  cutAtScenes: "Cut at scenes",
+  markers: "markers",
+  fastPreview: "Fast proxy preview",
+};
+
+const te: typeof en = {
+  export: "ఎగుమతి",
+  media: "మీడియా",
+  properties: "లక్షణాలు",
+  play: "ప్లే",
+  pause: "ఆపు",
+  split: "కత్తిరించు",
+  text: "టెక్స్ట్",
+  voice: "వాయిస్",
+  stopRec: "రికార్డింగ్ ఆపు",
+  duplicate: "నకిలీ",
+  del: "తొలగించు",
+  undo: "వెనక్కి",
+  redo: "ముందుకి",
+  fit: "సరిపోయేలా",
+  importVideo: "వీడియో జోడించు",
+  addMusic: "సంగీతం జోడించు",
+  addToTimeline: "టైమ్‌లైన్‌కు జోడించు",
+  remove: "తీసివేయు",
+  selectHint: "టైమ్‌లైన్‌లో క్లిప్, టెక్స్ట్ లేదా ఆడియో ఎంచుకోండి",
+  importFirst: "ఎడిటింగ్ ప్రారంభించడానికి వీడియో జోడించండి",
+  language: "భాష",
+  scenes: "సీన్లు",
+  narrate: "వాయిస్ చేయి",
+  translate: "అనువదించు",
+  detectScenes: "సీన్లు గుర్తించు",
+  cutAtScenes: "సీన్ల వద్ద కత్తిరించు",
+  markers: "గుర్తులు",
+  fastPreview: "వేగవంతమైన ప్రివ్యూ",
+};
+
+export type UiKey = keyof typeof en;
+
+export const DICT: Record<Lang, typeof en> = { en, te };
+
+export function t(lang: Lang, key: UiKey): string {
+  return DICT[lang]?.[key] ?? en[key];
+}
+
+export const UI_LANGS: { id: Lang; label: string }[] = [
+  { id: "en", label: "English" },
+  { id: "te", label: "తెలుగు" },
+];

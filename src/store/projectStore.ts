@@ -15,9 +15,12 @@ type ProjectState = {
   /** Lower the music automatically while the main track has speech. */
   duckMusic: boolean;
   voiceEnhance: boolean;
+  /** Low-resolution preview that skips heavy effects, export stays full quality. */
+  fastPreview: boolean;
   setDuckMusic: (v: boolean) => void;
   /** Broadcast-style dialogue EQ and levelling on clip and overlay audio. */
   setVoiceEnhance: (v: boolean) => void;
+  setFastPreview: (v: boolean) => void;
   setBeats: (beats: number[], bpm: number) => void;
   clearBeats: () => void;
   setBeatSnap: (v: boolean) => void;
@@ -34,8 +37,10 @@ export const useProjectStore = create<ProjectState>((set) => ({
   clearMarkers: () => set({ markers: [] }),
   duckMusic: false,
   voiceEnhance: false,
+  fastPreview: false,
   setDuckMusic: (duckMusic) => set({ duckMusic }),
   setVoiceEnhance: (voiceEnhance) => set({ voiceEnhance }),
+  setFastPreview: (fastPreview) => set({ fastPreview }),
   setBeats: (beats, bpm) => set({ beats, bpm }),
   clearBeats: () => set({ beats: [], bpm: 0 }),
   setBeatSnap: (beatSnap) => set({ beatSnap }),

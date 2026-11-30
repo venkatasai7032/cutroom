@@ -39,6 +39,7 @@ export default function PreviewPlayer() {
   const aspect = useProjectStore((s) => s.aspect);
   const luts = useLutStore((s) => s.luts);
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
+  const fastPreview = useProjectStore((s) => s.fastPreview);
   const adjustments = useEditorStore((s) => s.adjustments);
   const penEditId = useEditorStore((s) => s.penEditId);
   const addPenPoint = useEditorStore((s) => s.addPenPoint);
@@ -60,8 +61,11 @@ export default function PreviewPlayer() {
 
   const firstClip = clips.find((c) => c.id === timeline[0]?.clipId) ?? null;
   const ratio = resolveRatio(aspect, firstClip);
-  const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
+  const fitW = Math.max(0, Math.min(box.w, box.h * ratio));
+  // Proxy preview: render the stage smaller so the GPU has far less to do.
+  const stageW = fastPreview ? Math.min(fitW, 854) : fitW;
   const stageH = stageW / ratio;
+  const heavyFx = !fastPreview;
   const fxCss = fxToPreviewCss(seg?.fx, stageH, seg?.id);
   const lutFor = (id?: string) => luts.find((l) => l.id === id) ?? null;
 
@@ -246,7 +250,7 @@ export default function PreviewPlayer() {
             ...otherStyle,
           }}
         />
-        {tr && otherSeg && (otherSeg.cutout || otherSeg.mask?.enabled || otherSeg.lutId) && (
+        {heavyFx && tr && otherSeg && (otherSeg.cutout || otherSeg.mask?.enabled || otherSeg.lutId) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
@@ -274,10 +278,12 @@ export default function PreviewPlayer() {
             zIndex: mainTop ? 2 : 1,
             ...mainStyle,
             clipPath: penClipPath(seg?.pen),
-            ...(seg?.cutout || seg?.mask?.enabled || seg?.lutId ? { opacity: 0 } : null),
+            ...(heavyFx && (seg?.cutout || seg?.mask?.enabled || seg?.lutId)
+              ? { opacity: 0 }
+              : null),
           }}
         />
-        {seg && (seg.cutout || seg.mask?.enabled || seg.lutId) && (
+        {heavyFx && seg && (seg.cutout || seg.mask?.enabled || seg.lutId) && (
           <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
@@ -379,6 +385,11 @@ export default function PreviewPlayer() {
           </div>
         )}
         {clip && <TextLayer width={stageW} height={stageH} />}
+        {fastPreview && (
+          <span className="pointer-events-none absolute right-1 top-1 z-40 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-amber-300">
+            proxy preview · effects simplified
+          </span>
+        )}
       </div>
     </div>
   );

@@ -16,6 +16,8 @@ import PenMaskControls from "./PenMaskControls";
 import AutoReframeButton from "./AutoReframeButton";
 import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
+import { useUiStore } from "../../store/uiStore";
+import { t } from "../../lib/i18n";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -75,6 +77,7 @@ export default function PropertiesPanel() {
   const ungroupSelected = useEditorStore((s) => s.ungroupSelected);
   const renameGroup = useEditorStore((s) => s.renameGroup);
   const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
+  const lang = useUiStore((s) => s.lang);
   const multiCount =
     selectedIds.length + (seg && !selectedIds.includes(seg.id) ? 1 : 0);
 
@@ -633,9 +636,7 @@ export default function PropertiesPanel() {
     <div className="space-y-4 text-sm">
       <h2 className="font-semibold">Properties</h2>
       {!seg ? (
-        <p className="text-neutral-500">
-          Select a clip, text or audio on the timeline
-        </p>
+        <p className="text-neutral-500">{t(lang, "selectHint")}</p>
       ) : (
         <>
           <div>

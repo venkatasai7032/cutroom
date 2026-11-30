@@ -9,6 +9,9 @@ import PreviewPlayer from "./PreviewPlayer";
 import PropertiesPanel from "./PropertiesPanel";
 import Timeline from "./Timeline";
 import { useIsMobile } from "../../lib/useIsMobile";
+import { useUiStore } from "../../store/uiStore";
+import { t } from "../../lib/i18n";
+import LangToggle from "./LangToggle";
 
 type Sheet = "media" | "props" | null;
 
@@ -22,6 +25,7 @@ function Logo() {
 
 export default function EditorLayout() {
   const isMobile = useIsMobile();
+  const lang = useUiStore((s) => s.lang);
   const [sheet, setSheet] = useState<Sheet>(null);
 
   if (!isMobile) {
@@ -30,6 +34,7 @@ export default function EditorLayout() {
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />
           <div className="flex items-center gap-3">
+            <LangToggle />
             <PlanBadge />
             <AspectSelect />
             <ExportButton />
@@ -58,7 +63,7 @@ export default function EditorLayout() {
   const tab = (id: "media" | "props", label: string) => (
     <button
       onClick={() => setSheet(sheet === id ? null : id)}
-      className={`flex-1 text-sm font-medium ${
+      className={`h-full flex-1 touch-manipulation text-sm font-medium ${
         sheet === id ? "text-cyan-400" : "text-neutral-400"
       }`}
     >
@@ -71,6 +76,7 @@ export default function EditorLayout() {
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3">
         <Logo />
         <div className="flex items-center gap-2">
+          <LangToggle />
           <PlanBadge />
             <AspectSelect />
           <ExportButton />
@@ -81,20 +87,20 @@ export default function EditorLayout() {
         <PreviewPlayer />
       </section>
 
-      <div className="h-[220px] shrink-0 border-t border-neutral-800">
+      <div className="h-[30dvh] max-h-[320px] min-h-[180px] shrink-0 border-t border-neutral-800">
         <Timeline />
       </div>
 
-      <nav className="flex h-12 shrink-0 border-t border-neutral-800 bg-neutral-950">
-        {tab("media", "Media")}
-        {tab("props", "Properties")}
+      <nav className="safe-bottom flex h-14 shrink-0 border-t border-neutral-800 bg-neutral-950">
+        {tab("media", t(lang, "media"))}
+        {tab("props", t(lang, "properties"))}
       </nav>
 
       {sheet && (
-        <div className="absolute inset-x-0 bottom-12 z-30 h-[42dvh] overflow-y-auto rounded-t-xl border-t border-neutral-700 bg-neutral-950 p-3 shadow-2xl">
+        <div className="safe-bottom absolute inset-x-0 bottom-14 z-30 h-[46dvh] overflow-y-auto rounded-t-xl border-t border-neutral-700 bg-neutral-950 p-3 shadow-2xl">
           <button
             onClick={() => setSheet(null)}
-            className="absolute top-2 right-3 z-10 text-neutral-400"
+            className="absolute top-1 right-2 z-10 rounded bg-neutral-800 px-3 py-1.5 text-xs text-neutral-300"
           >
             Close
           </button>

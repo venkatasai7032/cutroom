@@ -51,6 +51,13 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Phone layout: bottom tab sheets, taller transport buttons, pinch-to-zoom on the
+  timeline and safe-area spacing
+- Fast proxy preview: edit at up to 854px wide with heavy effects skipped, then
+  export at full quality
+- Telugu UI: switch the editor between English and తెలుగు; the choice is remembered
+- Editable shortcuts: rebind play, split, text, delete, undo, redo, copy, paste
+  and duplicate
 - Speed curve easing: linear, smooth, ease-in or ease-out between ramp keys
 - Compound clips: a named group shows as one bar on the timeline and selects
   together

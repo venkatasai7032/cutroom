@@ -32,6 +32,14 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
+      safe-area insets and a proper mobile viewport.
+- [x] **Proxy preview** — a fast low-resolution preview that skips heavy effects
+      while the export stays full quality.
+- [x] **Telugu UI** — English ⇄ తెలుగు switch for the editor chrome, remembered
+      between sessions.
+- [x] **Shortcut editor** — record new key combos for the main editing actions,
+      stored locally.
 - [x] **Speed bezier curves** — per-ramp easing handles (linear / smooth /
       ease-in / ease-out) that survive splits and slicing.
 - [x] **Compound clips (nesting)** — grouped clips show as one named bar and act
