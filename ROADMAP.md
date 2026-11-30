@@ -337,3 +337,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       a music volume line (relative threshold, attack 0.18 s, release 0.35 s,
       at most 32 points — 13 cases); the same auto ducking maths as the mixer,
       but as hand-editable automation.
+- [x] **Trim-safe automation** — `trimVolumeKeys` re-bases a drawn line onto the
+      shortened clip, pins the new edges to the level that was there and drops
+      the points that were trimmed off (10 cases); `splitAtPlayhead` already
+      re-bases both halves.

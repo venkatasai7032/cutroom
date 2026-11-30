@@ -13,6 +13,7 @@ import { applySnaps } from "../lib/cutSnap";
 import {
   normalizeVolumeKeys,
   splitVolumeKeys,
+  trimVolumeKeys,
   type VolumeKey,
 } from "../lib/volumeCurve";
 import { rollEdit } from "../lib/roll";
@@ -801,8 +802,17 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       } else {
         end = Math.min(clip.duration, Math.max(value, seg.start + MIN_SEG));
       }
+      // A drawn volume line stays where it was drawn, even after a trim.
+      const rate = seg.speed ?? 1;
+      const oldDur = segDur(seg);
+      const trimStart = Math.max(0, (start - seg.start) / rate);
+      const trimEnd = Math.max(0, (seg.end - end) / rate);
+      const volumeKeys =
+        trimStart > 1e-4 || trimEnd > 1e-4
+          ? trimVolumeKeys(seg.volumeKeys, oldDur, trimStart, trimEnd)
+          : seg.volumeKeys;
       const timeline = s.timeline.map((x) =>
-        x.id === id ? { ...x, start, end } : x
+        x.id === id ? { ...x, start, end, volumeKeys } : x
       );
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
     }),

@@ -153,3 +153,35 @@ export function splitVolumeKeys(
     right: normalizeVolumeKeys(right) ?? [{ u: 0, gain: at }],
   };
 }
+
+/**
+ * Keeps a drawn line where it was drawn when a clip is trimmed: the points are
+ * re-based onto the new length, boundary points are added at the new edges so
+ * the shape does not jump, and points that were trimmed away are dropped.
+ */
+export function trimVolumeKeys(
+  keys: VolumeKey[] | undefined,
+  oldDur: number,
+  trimStart: number,
+  trimEnd: number
+): VolumeKey[] | undefined {
+  const clean = normalizeVolumeKeys(keys);
+  if (!clean || oldDur <= 0.01) return clean;
+  const newDur = oldDur - trimStart - trimEnd;
+  if (newDur <= 0.02) return undefined;
+  const at = (u: number) =>
+    gainAt(clean, Math.max(0, Math.min(1, u)), clean[0]?.gain ?? 1);
+  const kept: VolumeKey[] = [];
+  for (const k of clean) {
+    const absolute = k.u * oldDur;
+    if (absolute < trimStart - 1e-6) continue;
+    if (absolute > oldDur - trimEnd + 1e-6) continue;
+    kept.push({
+      u: Math.round(((absolute - trimStart) / newDur) * 1000) / 1000,
+      gain: k.gain,
+    });
+  }
+  kept.push({ u: 0, gain: at(trimStart / oldDur) });
+  kept.push({ u: 1, gain: at((oldDur - trimEnd) / oldDur) });
+  return normalizeVolumeKeys(kept);
+}
