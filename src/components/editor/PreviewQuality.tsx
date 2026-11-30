@@ -2,6 +2,7 @@
 
 import { useProjectStore } from "../../store/projectStore";
 import ProxyPanel from "./ProxyPanel";
+import PreviewGuides from "./PreviewGuides";
 
 export default function PreviewQuality() {
   const fast = useProjectStore((s) => s.fastPreview);
@@ -25,6 +26,10 @@ export default function PreviewQuality() {
           </span>
         </span>
       </label>
+      <div className="mt-2 flex items-center justify-between border-t border-neutral-800 pt-2">
+        <PreviewGuides />
+        <span className="text-[10px] text-neutral-600">Grid &amp; title safe</span>
+      </div>
       <div className="mt-2 border-t border-neutral-800 pt-2">
         <ProxyPanel />
       </div>

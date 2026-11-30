@@ -20,6 +20,7 @@ import {
 } from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
+import { PreviewGuideLines } from "./PreviewGuides";
 import TextLayer from "./TextLayer";
 import EffectVideoCanvas from "./EffectVideoCanvas";
 import { withXf } from "../../lib/xform";
@@ -243,6 +244,7 @@ export default function PreviewPlayer() {
         style={{ width: stageW, height: stageH }}
       >
         <ScopesPanel videoRef={videoRef} />
+        <PreviewGuideLines />
         {!clip && (
           <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-neutral-500">
             Import a video to preview

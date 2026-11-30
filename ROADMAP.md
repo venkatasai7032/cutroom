@@ -255,3 +255,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Auto colour match** — `src/lib/colorMatch.ts` turns two frame averages
       into brightness / temperature / tint / saturation nudges, and
       `matchToPreviousClip` samples both clips on-device (19 cases).
+
+- [x] **Preview guides** — rule-of-thirds and title-safe lines over the preview,
+      switched from the preview panel and stored in `uiStore.guides`.

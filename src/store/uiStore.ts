@@ -31,6 +31,9 @@ type UiState = {
   /** True once the stored language has been read on the client. */
   ready: boolean;
   setLang: (lang: Lang) => void;
+  /** Composition guides drawn over the preview. */
+  guides: "none" | "thirds" | "safe" | "both";
+  setGuides: (g: "none" | "thirds" | "safe" | "both") => void;
   /** Name of the project that is open in the editor. */
   projectName: string;
   setProjectName: (name: string) => void;
@@ -47,6 +50,15 @@ export const useUiStore = create<UiState>((set) => ({
     set({ lang });
     try {
       localStorage.setItem(KEY, lang);
+    } catch {
+      // storage is optional
+    }
+  },
+  guides: "none",
+  setGuides: (guides) => {
+    set({ guides });
+    try {
+      localStorage.setItem("cutroom-guides", guides);
     } catch {
       // storage is optional
     }
@@ -68,8 +80,11 @@ export const useUiStore = create<UiState>((set) => ({
     try {
       const stored = localStorage.getItem(KEY);
       const bindings = readBindings();
-      if (stored === "te" || stored === "en") set({ lang: stored, ready: true, bindings });
-      else set({ ready: true, bindings });
+      const g = localStorage.getItem("cutroom-guides");
+      const guides =
+        g === "thirds" || g === "safe" || g === "both" ? g : "none";
+      if (stored === "te" || stored === "en") set({ lang: stored, ready: true, bindings, guides });
+      else set({ ready: true, bindings, guides });
     } catch {
       set({ ready: true });
     }
