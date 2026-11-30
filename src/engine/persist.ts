@@ -12,6 +12,7 @@ import { useProjectStore } from "../store/projectStore";
 import { useUiStore } from "../store/uiStore";
 import type { AspectId } from "../lib/aspect";
 import { planSequence } from "../lib/sequencePlan";
+import { cleanMaster, type MasterAudio } from "../lib/masterAudio";
 import { dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
 import {
   CURRENT_KEY,
@@ -72,6 +73,7 @@ type SavedProject = {
   recipeId?: string | null;
   bgKind?: "black" | "colour";
   bgColor?: string;
+  masterAudio?: MasterAudio | null;
   bookmarks?: import("../store/projectStore").Bookmark[];
 };
 
@@ -188,6 +190,7 @@ export async function exportProjectFile(): Promise<Blob> {
     denoise: p.denoise,
     markers: p.markers,
     bookmarks: p.bookmarks,
+    masterAudio: p.masterAudio,
     media,
   };
   return new Blob([JSON.stringify(data)], { type: "application/json" });
@@ -341,6 +344,7 @@ async function saveProject() {
     denoise: p.denoise,
     markers: p.markers,
     bookmarks: p.bookmarks,
+    masterAudio: p.masterAudio,
   };
   if (!activeId) {
     activeId = newId();
@@ -446,6 +450,7 @@ async function applyRecord(proj: SavedProject): Promise<boolean> {
     recipeId: proj.recipeId ?? null,
     bgKind: proj.bgKind ?? "black",
     bgColor: proj.bgColor ?? "#101014",
+    masterAudio: cleanMaster(proj.masterAudio),
     bookmarks: proj.bookmarks ?? [],
   });
   return clips.length > 0 || audioClips.length > 0;
@@ -534,6 +539,7 @@ export function initPersistence(): Promise<boolean> {
           s.recipeId !== prev.recipeId ||
           s.bgKind !== prev.bgKind ||
           s.bgColor !== prev.bgColor ||
+          s.masterAudio !== prev.masterAudio ||
           s.bookmarks !== prev.bookmarks
         ) {
           schedule();
@@ -586,6 +592,7 @@ function resetStores() {
     recipeId: null,
     bgKind: "black",
     bgColor: "#101014",
+    masterAudio: null,
     bookmarks: [],
   });
 }

@@ -312,3 +312,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       envelope around each boundary and moves the cut only when the pause is at
       most 55 % as loud, keeping order, minimum gaps and the media handles
       (18 cases).
+- [x] **Multicam audio lock** — `src/lib/masterAudio.ts` maps the timeline onto
+      the chosen camera's clock and clamps it to the media that exists (13
+      cases); the preview mixer and the export both play that single track and
+      per-clip sound is skipped while the lock is on.

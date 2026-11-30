@@ -18,6 +18,7 @@ import {
   totalDuration,
 } from "../lib/timeline";
 import { audioWindow, needsMixer } from "../lib/jlCut";
+import { masterWindow } from "../lib/masterAudio";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
@@ -153,6 +154,16 @@ async function renderAudio(
       if (b) decoded.set(id, b);
     }
   }
+  // Multicam audio lock: make sure the locked camera is decoded even when no
+  // segment points at it any more.
+  const masterLock = useProjectStore.getState().masterAudio;
+  if (masterLock && opts.only !== "music" && !decoded.has(masterLock.clipId)) {
+    const clip = useEditorStore.getState().clips.find((c) => c.id === masterLock.clipId);
+    if (clip) {
+      const b = await decode(clip.url);
+      if (b) decoded.set(masterLock.clipId, b);
+    }
+  }
   // Optional noise reduction on the clips themselves (music and effects are
   // left alone so their detail survives).
   const denoise = useProjectStore.getState().denoise ?? "off";
@@ -268,7 +279,7 @@ async function renderAudio(
     const joinIn =
       !!prev && touching((starts[i - 1] ?? 0) + segDur(prev), at);
     const joinOut = !!next && touching(at + outDur, starts[i + 1] ?? 0);
-    const buf = seg.reverse ? null : decoded.get(seg.clipId);
+    const buf = masterLock || seg.reverse ? null : decoded.get(seg.clipId);
     if (buf) {
       // Ramped clips keep their own curve path below; overlaps never apply.
       const win = jlOn && !normalizeKeys(seg.speedKeys) ? audioWindow(seg, at, buf.duration) : null;
@@ -333,6 +344,21 @@ async function renderAudio(
         src.start(at, seg.start, dur + overlap);
         if (overlap > 0) src.stop(at + outDur + overlap);
       }
+    }
+  }
+  if (masterLock && opts.only !== "music") {
+    const lockBuf = decoded.get(masterLock.clipId);
+    const win = lockBuf
+      ? masterWindow(total, masterLock.offset, lockBuf.duration)
+      : null;
+    if (lockBuf && win) {
+      const src = off.createBufferSource();
+      src.buffer = lockBuf;
+      const gain = off.createGain();
+      ramp(gain, win.start, win.duration, 1, 0.02, 0.02);
+      src.connect(gain);
+      gain.connect(voiceChain.input);
+      src.start(win.start, Math.max(0, win.srcStart), win.duration);
     }
   }
   for (const item of opts.only === "dialogue" ? [] : audio) {

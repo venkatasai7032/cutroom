@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { AspectId } from "../lib/aspect";
+import type { MasterAudio } from "../lib/masterAudio";
 
 export type Bookmark = {
   id: string;
@@ -32,6 +33,9 @@ type ProjectState = {
   bgKind: "black" | "colour";
   bgColor: string;
   setBackground: (kind: "black" | "colour", color?: string) => void;
+  /** Multicam: keep one camera's sound while the picture cuts between angles. */
+  masterAudio: MasterAudio | null;
+  setMasterAudio: (v: MasterAudio | null) => void;
   /** Template (`RECIPES` id) that new clips inherit; null when off. */
   recipeId: string | null;
   setRecipe: (id: string | null) => void;
@@ -93,6 +97,8 @@ export const useProjectStore = create<ProjectState>((set) => ({
   bgColor: "#101014",
   setBackground: (bgKind, color) =>
     set((s) => ({ bgKind, bgColor: color ?? s.bgColor })),
+  masterAudio: null,
+  setMasterAudio: (masterAudio) => set({ masterAudio }),
   recipeId: null,
   setRecipe: (recipeId) => set({ recipeId }),
   duckMusic: false,

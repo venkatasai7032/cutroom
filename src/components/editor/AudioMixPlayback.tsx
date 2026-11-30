@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { segDur } from "../../lib/timeline";
 import { audioWindow, needsMixer, sliceWindow } from "../../lib/jlCut";
+import { masterWindow } from "../../lib/masterAudio";
+import { useProjectStore } from "../../store/projectStore";
 
 /**
  * Plays a project whose sound is offset from its picture (J and L cuts).
@@ -16,7 +18,9 @@ import { audioWindow, needsMixer, sliceWindow } from "../../lib/jlCut";
  */
 export default function AudioMixPlayback() {
   const isPlaying = useEditorStore((s) => s.isPlaying);
-  const mixerOn = useEditorStore((s) => needsMixer(s.timeline));
+  const overlaps = useEditorStore((s) => needsMixer(s.timeline));
+  const master = useProjectStore((s) => s.masterAudio);
+  const mixerOn = overlaps || master !== null;
 
   useEffect(() => {
     if (!isPlaying || !mixerOn) return;
@@ -62,6 +66,40 @@ export default function AudioMixPlayback() {
       }
       const total = st.timeline.reduce((a, seg) => a + segDur(seg), 0);
       const when0 = ctx.currentTime + 0.05;
+
+      // Multicam audio lock: one camera's sound runs under the whole cut.
+      if (master) {
+        const clip = st.clips.find((c) => c.id === master.clipId);
+        const win = clip ? masterWindow(total, master.offset, clip.duration) : null;
+        if (clip && win) {
+          const buf = await decode(clip.url);
+          if (!alive || mine !== generation) return;
+          const slice = sliceWindow(
+            {
+              outStart: win.start,
+              outEnd: win.start + win.duration,
+              srcStart: win.srcStart,
+              srcEnd: win.srcStart + win.duration,
+            },
+            from,
+            total
+          );
+          if (buf && slice) {
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            const gain = ctx.createGain();
+            gain.gain.value = 1;
+            src.connect(gain);
+            gain.connect(ctx.destination);
+            const late = Math.max(0, from - slice.outStart);
+            const when = when0 + Math.max(0, slice.outStart - from);
+            src.start(when, Math.max(0, slice.srcStart + late), slice.duration - late);
+            playing.push(src);
+          }
+        }
+        return;
+      }
+
       for (let i = 0; i < st.timeline.length; i++) {
         const seg = st.timeline[i];
         const clip = st.clips.find((c) => c.id === seg.clipId);
@@ -121,7 +159,7 @@ export default function AudioMixPlayback() {
       }
       void ctx.close();
     };
-  }, [isPlaying, mixerOn]);
+  }, [isPlaying, mixerOn, master]);
 
   return null;
 }

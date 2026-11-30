@@ -39,6 +39,7 @@ export default function PreviewPlayer() {
   const timeline = useEditorStore((s) => s.timeline);
   // J/L cuts move the sound off the picture, so the Web Audio mixer takes over.
   const soundOffPicture = useEditorStore((s) => needsMixer(s.timeline));
+  const masterAudio = useProjectStore((s) => s.masterAudio);
   const clips = useEditorStore((s) => s.clips);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
@@ -307,7 +308,7 @@ export default function PreviewPlayer() {
         <video
           ref={videoRef}
           playsInline
-          muted={soundOffPicture}
+          muted={soundOffPicture || masterAudio !== null}
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}

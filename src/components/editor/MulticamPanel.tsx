@@ -5,6 +5,8 @@ import { autoCutMulticam, buildAngles, switchAngle } from "../../engine/multicam
 import { useEditorStore } from "../../store/editorStore";
 import { useMulticamStore } from "../../store/multicamStore";
 import { useUiStore } from "../../store/uiStore";
+import { useProjectStore } from "../../store/projectStore";
+import { cleanMaster } from "../../lib/masterAudio";
 
 /** Sync two or more angles once, then cut between them at the playhead. */
 export default function MulticamPanel() {
@@ -20,6 +22,8 @@ export default function MulticamPanel() {
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const masterAudio = useProjectStore((s) => s.masterAudio);
+  const setMasterAudio = useProjectStore((s) => s.setMasterAudio);
   const [minShot, setMinShot] = useState(1.6);
   const [autoBusy, setAutoBusy] = useState(false);
 
@@ -155,6 +159,51 @@ export default function MulticamPanel() {
                 {i > 0 && a.score < 0.35 && <span className="ml-1 text-amber-300">⚠</span>}
               </button>
             ))}
+          </div>
+          <div className="rounded border border-neutral-800 p-1.5">
+            <p className="text-[10px] font-semibold text-neutral-300">
+              {te ? "🎙 సౌండ్ ఎవరి నుంచి?" : "🎙 Sound from which camera?"}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {angles.map((a, i) => {
+                const locked = masterAudio?.clipId === a.clipId;
+                return (
+                  <button
+                    key={a.clipId}
+                    onClick={() => {
+                      const next = locked ? null : cleanMaster({ clipId: a.clipId, offset: a.offset });
+                      setMasterAudio(next);
+                      setMsg(
+                        !next
+                          ? te
+                            ? "సౌండ్ లాక్ ఆఫ్."
+                            : "Audio lock off — each cut plays its own camera."
+                          : te
+                            ? `సౌండ్ ${a.label} నుంచే — పిక్చర్ మారినా ఆడియో కంటిన్యూగా ఉంటుంది.`
+                            : `Sound locked to ${a.label} — one clean track under every cut.`
+                      );
+                    }}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      locked ? "bg-emerald-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+                    }`}
+                  >
+                    {locked ? "🔊 " : ""}
+                    {i + 1}
+                  </button>
+                );
+              })}
+              {masterAudio && (
+                <button
+                  onClick={() => {
+                    setMasterAudio(null);
+                    setMsg(te ? "సౌండ్ లాక్ ఆఫ్." : "Audio lock off.");
+                  }}
+                  className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
           </div>
           <p className="text-[10px] leading-snug text-neutral-500">
             {isPlaying
