@@ -51,6 +51,8 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Live session: co-edit the same project from another tab on the device; edits
+  sync over a BroadcastChannel and media comes from the local cache
 - Phone layout: bottom tab sheets, taller transport buttons, pinch-to-zoom on the
   timeline and safe-area spacing
 - Fast proxy preview: edit at up to 854px wide with heavy effects skipped, then

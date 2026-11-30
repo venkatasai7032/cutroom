@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Collaboration (local live session)** — tabs share the edit list over
+      BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
       safe-area insets and a proper mobile viewport.
 - [x] **Proxy preview** — a fast low-resolution preview that skips heavy effects
