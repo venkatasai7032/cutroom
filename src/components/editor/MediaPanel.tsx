@@ -14,6 +14,7 @@ import LicensePanel from "./LicensePanel";
 import BatchExportPanel from "./BatchExportPanel";
 import RecordMediaButton from "./RecordMediaButton";
 import HistoryPanel from "./HistoryPanel";
+import StoryboardPanel from "./StoryboardPanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
@@ -156,6 +157,7 @@ export default function MediaPanel() {
       <AutoTools />
       <BeatTools />
       <CollabPanel />
+      <StoryboardPanel />
       <HistoryPanel />
       <VersionPanel />
       <BatchExportPanel />

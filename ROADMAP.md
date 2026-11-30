@@ -258,3 +258,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 
 - [x] **Preview guides** — rule-of-thirds and title-safe lines over the preview,
       switched from the preview panel and stored in `uiStore.guides`.
+
+- [x] **Teleprompter** — the record panel scrolls a saved script over the live
+      camera preview; the text is DOM only, so it never lands in the capture.
+- [x] **Storyboard** — `src/engine/thumbs.ts` caches poster frames and
+      `StoryboardPanel` arranges them as draggable cards wired to `moveSegment`.

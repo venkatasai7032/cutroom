@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatClock, pickMimeType } from "../../lib/recorder";
 import { useEditorStore } from "../../store/editorStore";
 import { useUiStore } from "../../store/uiStore";
@@ -20,6 +20,36 @@ export default function RecordMediaButton() {
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [script, setScript] = useState("");
+  const [speed, setSpeed] = useState(3);
+  const [size, setSize] = useState(18);
+
+  // The script is loaded the first time the panel opens (no SSR mismatch).
+  const [hydrated, setHydrated] = useState(false);
+  function hydrateScript() {
+    if (hydrated) return;
+    setHydrated(true);
+    try {
+      const raw = localStorage.getItem("cutroom-teleprompter");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { script?: string; speed?: number; size?: number };
+      if (typeof parsed.script === "string") setScript(parsed.script);
+      if (typeof parsed.speed === "number") setSpeed(parsed.speed);
+      if (typeof parsed.size === "number") setSize(parsed.size);
+    } catch {
+      // storage is optional
+    }
+  }
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("cutroom-teleprompter", JSON.stringify({ script, speed, size }));
+    } catch {
+      // storage is optional
+    }
+  }, [script, speed, size]);
+
+  const scrollOffset = useMemo(() => seconds * speed * 12, [seconds, speed]);
 
   useEffect(() => {
     if (!mode) return;
@@ -147,12 +177,29 @@ export default function RecordMediaButton() {
       <div className="mt-2 space-y-1.5">
         {mode ? (
           <>
-            <video
-              ref={liveRef}
-              playsInline
-              muted
-              className="h-28 w-full rounded bg-black object-contain"
-            />
+            <div className="relative overflow-hidden rounded bg-black">
+              <video
+                ref={liveRef}
+                playsInline
+                muted
+                className="h-32 w-full object-contain"
+              />
+              {script.trim() && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <div
+                    className="absolute inset-x-0 px-2 text-center font-semibold leading-snug text-white"
+                    style={{
+                      fontSize: `${size}px`,
+                      textShadow: "0 2px 6px rgba(0,0,0,0.9)",
+                      transform: `translateY(calc(100% - ${scrollOffset}px))`,
+                      transition: "transform 200ms linear",
+                    }}
+                  >
+                    {script}
+                  </div>
+                </div>
+              )}
+            </div>
             <p className="text-center text-[11px] text-red-300">
               ● {formatClock(seconds)} — {te ? "రికార్డ్ అవుతోంది" : "recording"}
             </p>
@@ -180,6 +227,53 @@ export default function RecordMediaButton() {
               {te ? "స్క్రీన్" : "Screen"}
             </button>
           </div>
+        )}
+        {!mode && (
+          <details
+            className="rounded border border-neutral-800 p-1.5"
+            onToggle={hydrateScript}
+          >
+            <summary className="cursor-pointer text-[11px] font-semibold">
+              {te ? "📜 టెలిప్రాంప్టర్" : "📜 Teleprompter"}
+            </summary>
+            <textarea
+              value={script}
+              onChange={(e) => setScript(e.target.value)}
+              rows={4}
+              placeholder={
+                te
+                  ? "ఇక్కడ స్క్రిప్ట్ పేస్ట్ చేయండి — రికార్డింగ్‌లో స్క్రాల్ అవుతుంది."
+                  : "Paste your script — it scrolls while you record."
+              }
+              className="mt-1 w-full resize-none rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] leading-snug"
+            />
+            <div className="mt-1 flex items-center gap-2 text-[10px] text-neutral-500">
+              <label className="flex-1">
+                {te ? "వేగం" : "Speed"}
+                <input
+                  type="range"
+                  min={1}
+                  max={8}
+                  step={0.5}
+                  value={speed}
+                  onChange={(e) => setSpeed(Number(e.target.value))}
+                  className="w-full accent-cyan-400"
+                />
+              </label>
+              <label className="flex-1">
+                {te ? "పరిమాణం" : "Size"}
+                <input
+                  type="range"
+                  min={12}
+                  max={30}
+                  step={1}
+                  value={size}
+                  onChange={(e) => setSize(Number(e.target.value))}
+                  className="w-full accent-cyan-400"
+                />
+              </label>
+            </div>
+          </details>
         )}
         <p className="text-[11px] leading-snug text-neutral-500">
           {msg ||
