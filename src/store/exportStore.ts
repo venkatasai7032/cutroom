@@ -15,6 +15,12 @@ export type ExportRequest = {
 };
 
 type ExportState = {
+  /** In / out marks at the playhead, in seconds (null = not set). */
+  rangeIn: number | null;
+  rangeOut: number | null;
+  markIn: (t: number) => void;
+  markOut: (t: number) => void;
+  clearRange: () => void;
   running: boolean;
   progress: number;
   phase: string;
@@ -38,6 +44,11 @@ let paused = false;
  * shows progress until it finishes.
  */
 export const useExportStore = create<ExportState>((set, get) => ({
+  rangeIn: null,
+  rangeOut: null,
+  markIn: (t) => set({ rangeIn: Math.max(0, t) }),
+  markOut: (t) => set({ rangeOut: Math.max(0, t) }),
+  clearRange: () => set({ rangeIn: null, rangeOut: null }),
   running: false,
   progress: 0,
   phase: "",
@@ -125,3 +136,15 @@ export const useExportStore = create<ExportState>((set, get) => ({
     set({ url: null, progress: 0, phase: "", error: "" });
   },
 }));
+
+/** The marked portion, normalised, once it is long enough to be meaningful. */
+export function markedRange(state: {
+  rangeIn: number | null;
+  rangeOut: number | null;
+}): { start: number; end: number } | null {
+  if (state.rangeIn === null || state.rangeOut === null) return null;
+  const start = Math.min(state.rangeIn, state.rangeOut);
+  const end = Math.max(state.rangeIn, state.rangeOut);
+  if (end - start <= 0.3) return null;
+  return { start, end };
+}

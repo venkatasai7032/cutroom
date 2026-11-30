@@ -10,7 +10,7 @@ import { useProjectStore } from "../../store/projectStore";
 import { PLAN_LIMITS } from "../../lib/plans";
 import { bitrateFor, exportFileName, QUALITIES, type QualityId } from "../../lib/exportQuality";
 import { totalDuration } from "../../lib/timeline";
-import { useExportStore } from "../../store/exportStore";
+import { markedRange, useExportStore } from "../../store/exportStore";
 
 const RESOLUTIONS = [
   { value: 480, label: "480p · draft" },
@@ -49,8 +49,11 @@ export default function ExportButton() {
   const timeline = useEditorStore((s) => s.timeline);
   const hasTimeline = timeline.length > 0;
   const playhead = useEditorStore((s) => s.playhead);
-  const [rangeIn, setRangeIn] = useState<number | null>(null);
-  const [rangeOut, setRangeOut] = useState<number | null>(null);
+  const rangeIn = useExportStore((s) => s.rangeIn);
+  const rangeOut = useExportStore((s) => s.rangeOut);
+  const markIn = useExportStore((s) => s.markIn);
+  const markOut = useExportStore((s) => s.markOut);
+  const clearRange = useExportStore((s) => s.clearRange);
 
   const duration = totalDuration(timeline);
   const bitrate = bitrateFor(shortSide, fps, quality);
@@ -82,10 +85,7 @@ export default function ExportButton() {
       format,
       bitrate,
       fileName,
-      range:
-        rangeIn !== null && rangeOut !== null && rangeOut - rangeIn > 0.3
-          ? { start: Math.min(rangeIn, rangeOut), end: Math.max(rangeIn, rangeOut) }
-          : null,
+      range: markedRange(useExportStore.getState()),
     });
   }
 
@@ -240,14 +240,14 @@ export default function ExportButton() {
                   <div className="flex flex-wrap gap-1">
                     <button
                       disabled={busy}
-                      onClick={() => setRangeIn(playhead)}
+                      onClick={() => markIn(playhead)}
                       className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
                     >
                       ⟦ in at {playhead.toFixed(1)}s
                     </button>
                     <button
                       disabled={busy}
-                      onClick={() => setRangeOut(playhead)}
+                      onClick={() => markOut(playhead)}
                       className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
                     >
                       out at {playhead.toFixed(1)}s ⟧
@@ -255,10 +255,7 @@ export default function ExportButton() {
                     {(rangeIn !== null || rangeOut !== null) && (
                       <button
                         disabled={busy}
-                        onClick={() => {
-                          setRangeIn(null);
-                          setRangeOut(null);
-                        }}
+                        onClick={clearRange}
                         className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
                       >
                         ✕ whole

@@ -21,6 +21,7 @@ import {
   totalDuration,
 } from "../../lib/timeline";
 import { curvePath } from "../../lib/volumeCurve";
+import { useExportStore } from "../../store/exportStore";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
 import { useProjectStore } from "../../store/projectStore";
@@ -132,6 +133,12 @@ export default function Timeline() {
     };
   }, []);
   const recStartRef = useRef(0);
+  // In / out marks for the export portion, shared with the export dialog.
+  const rangeIn = useExportStore((s) => s.rangeIn);
+  const rangeOut = useExportStore((s) => s.rangeOut);
+  const markIn = useExportStore((s) => s.markIn);
+  const markOut = useExportStore((s) => s.markOut);
+  const clearRange = useExportStore((s) => s.clearRange);
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
@@ -203,6 +210,9 @@ export default function Timeline() {
         else if (action === "copy") copySelected();
         else if (action === "paste") pasteClipboard();
         else if (action === "duplicate") duplicateSelected();
+        else if (action === "markIn") markIn(useEditorStore.getState().playhead);
+        else if (action === "markOut") markOut(useEditorStore.getState().playhead);
+        else if (action === "clearRange") clearRange();
         return;
       }
       if (e.ctrlKey || e.metaKey) return;
@@ -237,6 +247,9 @@ export default function Timeline() {
     pasteClipboard,
     duplicateSelected,
     bindings,
+    markIn,
+    markOut,
+    clearRange,
   ]);
 
   // Ctrl / Cmd + wheel zooms the timeline, like Premiere and CapCut.
@@ -598,6 +611,28 @@ export default function Timeline() {
               onPointerDown={startScrub}
               className="relative h-8 cursor-col-resize touch-none border-b border-neutral-800 text-[10px] text-neutral-500 md:h-6"
             >
+              {rangeIn !== null && rangeOut !== null && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 border-x border-cyan-300/70 bg-cyan-400/15"
+                  style={{
+                    left: Math.min(rangeIn, rangeOut) * pps,
+                    width: Math.abs(rangeOut - rangeIn) * pps,
+                  }}
+                  title="Export portion"
+                />
+              )}
+              {rangeIn !== null && (
+                <span
+                  className="pointer-events-none absolute inset-y-0 w-px bg-cyan-300"
+                  style={{ left: rangeIn * pps }}
+                />
+              )}
+              {rangeOut !== null && (
+                <span
+                  className="pointer-events-none absolute inset-y-0 w-px bg-cyan-300"
+                  style={{ left: rangeOut * pps }}
+                />
+              )}
               {ticks.map((t) => (
                 <span
                   key={t}

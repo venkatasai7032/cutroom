@@ -9,7 +9,10 @@ export type ActionId =
   | "redo"
   | "copy"
   | "paste"
-  | "duplicate";
+  | "duplicate"
+  | "markIn"
+  | "markOut"
+  | "clearRange";
 
 export type Bindings = Record<ActionId, string>;
 
@@ -23,6 +26,9 @@ export const DEFAULT_BINDINGS: Bindings = {
   copy: "mod+c",
   paste: "mod+v",
   duplicate: "mod+d",
+  markIn: "i",
+  markOut: "o",
+  clearRange: "shift+x",
 };
 
 export const ACTION_LABELS: Record<ActionId, string> = {
@@ -35,6 +41,9 @@ export const ACTION_LABELS: Record<ActionId, string> = {
   copy: "Copy",
   paste: "Paste",
   duplicate: "Duplicate",
+  markIn: "Mark in",
+  markOut: "Mark out",
+  clearRange: "Clear in/out",
 };
 
 export type KeyLike = {

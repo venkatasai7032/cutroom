@@ -345,3 +345,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       in/out range (source times via the speed map, automation re-based, first
       clip's transition dropped) and moves captions, music, overlays and
       adjustment layers to the new zero (21 cases). The edit stays untouched.
+- [x] **In / out marks** — `i`, `o` and `shift+x` (remappable like every other
+      shortcut) set and clear the export range, which is shaded on the ruler and
+      shared by the export dialog through `exportStore`.

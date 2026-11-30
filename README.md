@@ -67,7 +67,8 @@ Open `/editor` and import a video. That's it.
   every cut at once — the preview mixes it with Web Audio and the export matches
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
-- Export portion: mark in/out at the playhead and export just that part —
+- Export portion: press I / O (or the buttons) to mark in/out at the playhead —
+  the range is shaded on the timeline and exports just that part —
   captions, music, overlays and adjustment layers move with it
 - Export pause/resume: hold a long render and pick it up where it stopped
 - Animation copy/paste: copy camera moves or overlay keyframes and paste them
