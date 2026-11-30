@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { useLutStore } from "../../store/lutStore";
+import ScopesPanel from "./ScopesPanel";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
 import { vignetteCss } from "../../lib/grade";
@@ -237,6 +238,7 @@ export default function PreviewPlayer() {
         className="relative overflow-hidden bg-black ring-1 ring-neutral-800"
         style={{ width: stageW, height: stageH }}
       >
+        <ScopesPanel videoRef={videoRef} />
         {!clip && (
           <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-neutral-500">
             Import a video to preview
@@ -257,7 +259,13 @@ export default function PreviewPlayer() {
             ...otherStyle,
           }}
         />
-        {heavyFx && tr && otherSeg && (otherSeg.cutout || otherSeg.mask?.enabled || otherSeg.lutId) && (
+        {heavyFx &&
+          tr &&
+          otherSeg &&
+          (otherSeg.cutout ||
+            otherSeg.mask?.enabled ||
+            otherSeg.lutId ||
+            (otherSeg.portraitBlur ?? 0) > 0) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
@@ -266,6 +274,9 @@ export default function PreviewPlayer() {
             mask={otherSeg.mask}
             localTime={otherLocal}
             lut={lutFor(otherSeg.lutId)}
+            lutStrength={(otherSeg.lutStrength ?? 100) / 100}
+            subject={!!otherSeg.cutout}
+            portraitBlur={otherSeg.portraitBlur ?? 0}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(
@@ -287,12 +298,21 @@ export default function PreviewPlayer() {
             zIndex: mainTop ? 2 : 1,
             ...mainStyle,
             clipPath: penClipPath(seg?.pen),
-            ...(heavyFx && (seg?.cutout || seg?.mask?.enabled || seg?.lutId)
+            ...(heavyFx &&
+            (seg?.cutout ||
+              seg?.mask?.enabled ||
+              seg?.lutId ||
+              (seg?.portraitBlur ?? 0) > 0)
               ? { opacity: 0 }
               : null),
           }}
         />
-        {heavyFx && seg && (seg.cutout || seg.mask?.enabled || seg.lutId) && (
+        {heavyFx &&
+          seg &&
+          (seg.cutout ||
+            seg.mask?.enabled ||
+            seg.lutId ||
+            (seg.portraitBlur ?? 0) > 0) && (
           <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
@@ -301,6 +321,9 @@ export default function PreviewPlayer() {
             mask={seg.mask}
             localTime={mainLocal}
             lut={lutFor(seg.lutId)}
+            lutStrength={(seg.lutStrength ?? 100) / 100}
+            subject={!!seg.cutout}
+            portraitBlur={seg.portraitBlur ?? 0}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(fxCss),

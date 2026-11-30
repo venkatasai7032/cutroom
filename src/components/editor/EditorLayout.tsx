@@ -12,6 +12,7 @@ import { useIsMobile } from "../../lib/useIsMobile";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
 import LangToggle from "./LangToggle";
+import CommandPalette from "./CommandPalette";
 
 type Sheet = "media" | "props" | null;
 
@@ -31,9 +32,17 @@ export default function EditorLayout() {
   if (!isMobile) {
     return (
       <div className="grid h-screen grid-rows-[48px_1fr_260px] bg-neutral-950 text-neutral-100">
+        <CommandPalette />
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => window.dispatchEvent(new Event("cutroom:palette"))}
+              className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-400 hover:text-neutral-100"
+              title="Command palette (⌘K / Ctrl+K)"
+            >
+              ⌘K
+            </button>
             <LangToggle />
             <PlanBadge />
             <AspectSelect />
@@ -73,9 +82,17 @@ export default function EditorLayout() {
 
   return (
     <div className="relative flex h-dvh flex-col bg-neutral-950 text-neutral-100">
+      <CommandPalette />
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3">
         <Logo />
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => window.dispatchEvent(new Event("cutroom:palette"))}
+            className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-400"
+            aria-label="Commands"
+          >
+            ⌘K
+          </button>
           <LangToggle />
           <PlanBadge />
             <AspectSelect />

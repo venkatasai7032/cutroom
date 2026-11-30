@@ -12,6 +12,10 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "Cutroom: Edit your video online, free",
   description: "Edit your video online, free",
+  applicationName: "Cutroom",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Cutroom" },
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
 };
 
 export default function RootLayout({

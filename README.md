@@ -104,6 +104,16 @@ Open `/editor` and import a video. That's it.
   fades, so dialogue joins no longer click
 - Stems: export dialogue (clip sound, voice-over, voice enhance) and
   music/effects as separate files that keep the mix balance
+- Colour scopes: live waveform plus RGB histogram over the preview, a WB
+  eyedropper that fixes casts from one click, and a LUT strength slider
+- Portrait mode: the on-device matte keeps the subject sharp and blurs the
+  background, in the preview and in the export
+- Caption presets: six subtitle styles (broadcast, streaming, TikTok, karaoke
+  gold and box, editorial) applied to every caption at once, with auto-fit
+  shrinking long lines so nothing leaves the frame
+- Command palette: ⌘K / Ctrl+K runs any action by name, fuzzy matched
+- Installable PWA: service worker caches the editor shell, so it opens offline
+  after the first visit
 - Scene detection: finds shot changes on-device, drops them as violet markers
   that snap, and cuts the timeline at every scene in one click
 

@@ -108,30 +108,49 @@ export function drawAnimatedText(
   const anim = textAnimState(tx, t);
   if (anim.opacity <= 0.001) return null;
   const st = resolveTextStyle(tx);
-  const px = (H * tx.size) / 100;
+  let px = (H * tx.size) / 100;
   if (px < 2) return null;
 
   ctx.save();
-  ctx.font = `${tx.bold ? 700 : 400} ${px}px ${tx.font}`;
-  const spacingPx = (st.letterSpacing / 100) * px;
-  try {
-    (
-      ctx as CanvasRenderingContext2D & { letterSpacing: string }
-    ).letterSpacing = `${spacingPx.toFixed(2)}px`;
-  } catch {
-    // letterSpacing is not supported everywhere; text still renders.
-  }
+  const applyFont = (size: number) => {
+    ctx.font = `${tx.bold ? 700 : 400} ${size}px ${tx.font}`;
+    const spacingPx = (st.letterSpacing / 100) * size;
+    try {
+      (
+        ctx as CanvasRenderingContext2D & { letterSpacing: string }
+      ).letterSpacing = `${spacingPx.toFixed(2)}px`;
+    } catch {
+      // letterSpacing is not supported everywhere; text still renders.
+    }
+  };
+  applyFont(px);
+  const maxW = W * 0.92;
+  const maxLines = 3;
+  const measureWords = (): Word[] =>
+    timedWords(tx).map((w) => ({
+      ...w,
+      width: ctx.measureText(w.text).width,
+    }));
 
-  const words: Word[] = timedWords(tx).map((w) => ({
-    ...w,
-    width: ctx.measureText(w.text).width,
-  }));
+  let words = measureWords();
   if (words.length === 0) {
     ctx.restore();
     return null;
   }
+  // Auto-fit: shrink long captions until every word and line fits the frame.
+  if (tx.autofit !== false) {
+    for (let i = 0; i < 12; i++) {
+      const space = ctx.measureText(" ").width;
+      const lines = layoutLines(ctx, words, maxW, space);
+      const fits =
+        lines.length <= maxLines && words.every((w) => w.width <= maxW);
+      if (fits || (px * 100) / H <= 2.5) break;
+      px *= 0.93;
+      applyFont(px);
+      words = measureWords();
+    }
+  }
   const spaceW = ctx.measureText(" ").width;
-  const maxW = W * 0.92;
   const lines = layoutLines(ctx, words, maxW, spaceW);
   const lh = px * st.lineHeight;
   const blockW = Math.max(...lines.map((l) => l.width), 1);

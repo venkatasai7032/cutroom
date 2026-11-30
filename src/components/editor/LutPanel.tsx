@@ -14,6 +14,7 @@ export default function LutPanel() {
     s.timeline.find((x) => x.id === s.selectedSegmentId)
   );
   const updateSegment = useEditorStore((s) => s.updateSegment);
+  const beginEdit = useEditorStore((s) => s.beginEdit);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,6 +55,26 @@ export default function LutPanel() {
               </button>
             )}
           </div>
+          {seg?.lutId && (
+            <label className="block text-xs text-neutral-400">
+              <span className="mb-1 flex justify-between">
+                <span>Strength</span>
+                <span>{Math.round(seg.lutStrength ?? 100)}%</span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={seg.lutStrength ?? 100}
+                onPointerDown={() => beginEdit()}
+                onChange={(e) =>
+                  updateSegment(seg.id, { lutStrength: Number(e.target.value) })
+                }
+                className="w-full accent-cyan-400"
+              />
+            </label>
+          )}
           <input
             ref={ref}
             type="file"

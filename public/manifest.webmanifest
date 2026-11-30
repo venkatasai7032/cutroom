@@ -1,0 +1,24 @@
+{
+  "name": "Cutroom — video editor",
+  "short_name": "Cutroom",
+  "description": "Edit video on your device. No upload, no watermark.",
+  "start_url": "/editor",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "categories": ["video", "productivity"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Open editor", "url": "/editor" },
+    { "name": "Home", "url": "/" }
+  ]
+}

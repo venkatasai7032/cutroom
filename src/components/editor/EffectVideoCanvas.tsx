@@ -6,6 +6,7 @@ import { applyShapeMask, type Mask } from "../../lib/mask";
 import { applyLut } from "../../lib/lutGl";
 import type { ParsedCube } from "../../lib/cube";
 import { drawFitted, type FitMode } from "../../lib/fit";
+import { blurRadius } from "../../lib/portrait";
 import { useAiStore } from "../../store/aiStore";
 
 const MASK_INTERVAL = 280;
@@ -23,6 +24,9 @@ export default function EffectVideoCanvas({
   mask,
   localTime = 0,
   lut,
+  lutStrength = 1,
+  subject = false,
+  portraitBlur = 0,
   className,
   style,
 }: {
@@ -36,11 +40,18 @@ export default function EffectVideoCanvas({
   localTime?: number;
   /** Imported .cube LUT applied on the GPU. */
   lut?: ParsedCube | null;
+  /** LUT mix 0 - 1. */
+  lutStrength?: number;
+  /** Cut the background out (AI background removal). */
+  subject?: boolean;
+  /** Blur the background behind the subject (0 - 100). */
+  portraitBlur?: number;
   className?: string;
   style?: CSSProperties;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
+  const subjectCanvas = useRef<HTMLCanvasElement | null>(null);
   const busyRef = useRef(false);
   const lastRef = useRef(0);
   const status = useAiStore((s) => s.status);
@@ -53,6 +64,7 @@ export default function EffectVideoCanvas({
     let stopped = false;
 
     const refreshMask = (v: HTMLVideoElement) => {
+      if (!subject && portraitBlur <= 0) return;
       if (busyRef.current || status === "error") return;
       busyRef.current = true;
       const small = document.createElement("canvas");
@@ -96,12 +108,32 @@ export default function EffectVideoCanvas({
       }
       const ctx = c.getContext("2d");
       if (!ctx) return;
+      const subjectMask = maskRef.current;
       ctx.clearRect(0, 0, w, h);
-      drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
-      if (maskRef.current) applyMask(ctx, maskRef.current, w, h);
+      if (portraitBlur > 0 && subjectMask) {
+        // Blurred background, then the sharp subject on top.
+        const radius = blurRadius(portraitBlur, h);
+        ctx.filter = `blur(${radius}px)`;
+        drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
+        ctx.filter = "none";
+        if (!subjectCanvas.current) subjectCanvas.current = document.createElement("canvas");
+        const sc = subjectCanvas.current;
+        sc.width = w;
+        sc.height = h;
+        const sctx = sc.getContext("2d");
+        if (sctx) {
+          sctx.clearRect(0, 0, w, h);
+          drawFitted(sctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
+          applyMask(sctx, subjectMask, w, h);
+          ctx.drawImage(sc, 0, 0);
+        }
+      } else {
+        drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
+        if (subject && subjectMask) applyMask(ctx, subjectMask, w, h);
+      }
       if (mask?.enabled) applyShapeMask(ctx, w, h, mask, localTime);
       if (lut) {
-        const out = applyLut(c, w, h, lut);
+        const out = applyLut(c, w, h, lut, lutStrength);
         if (out) {
           ctx.clearRect(0, 0, w, h);
           ctx.drawImage(out, 0, 0, w, h);
@@ -119,7 +151,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime, lut]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur]);
 
   return (
     <canvas

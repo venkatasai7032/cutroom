@@ -13,12 +13,13 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uImage;
 uniform highp sampler3D uLut;
+uniform float uStrength;
 out vec4 fragColor;
 void main() {
   vec4 src = texture(uImage, vUv);
   vec3 c = clamp(src.rgb, 0.0, 1.0);
   vec3 mapped = texture(uLut, c).rgb;
-  fragColor = vec4(mapped, src.a);
+  fragColor = vec4(mix(c, mapped, uStrength), src.a);
 }`;
 
 class LutRenderer {
@@ -119,7 +120,8 @@ class LutRenderer {
     source: TexImageSource,
     w: number,
     h: number,
-    lut: ParsedCube
+    lut: ParsedCube,
+    strength = 1
   ): HTMLCanvasElement | null {
     const gl = this.gl;
     if (!gl || !this.program) return null;
@@ -148,8 +150,10 @@ class LutRenderer {
 
     const uImage = gl.getUniformLocation(this.program, "uImage");
     const uLut = gl.getUniformLocation(this.program, "uLut");
+    const uStrength = gl.getUniformLocation(this.program, "uStrength");
     gl.uniform1i(uImage, 0);
     gl.uniform1i(uLut, 1);
+    gl.uniform1f(uStrength, Math.max(0, Math.min(1, strength)));
 
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -179,7 +183,8 @@ export function renderLut(
   source: TexImageSource,
   w: number,
   h: number,
-  lut: ParsedCube
+  lut: ParsedCube,
+  strength = 1
 ): HTMLCanvasElement | null {
   if (disabled || typeof document === "undefined") return null;
   if (!renderer) renderer = new LutRenderer();
@@ -187,7 +192,7 @@ export function renderLut(
     disabled = true;
     return null;
   }
-  return renderer.render(source, w, h, lut);
+  return renderer.render(source, w, h, lut, strength);
 }
 
 /** Slow CPU fallback for browsers without WebGL2 (small frames only). */
@@ -195,7 +200,8 @@ export function renderLutCpu(
   source: CanvasImageSource,
   w: number,
   h: number,
-  lut: ParsedCube
+  lut: ParsedCube,
+  strength = 1
 ): HTMLCanvasElement | null {
   if (typeof document === "undefined" || w * h > 1_500_000) return null;
   const src = document.createElement("canvas");
@@ -209,9 +215,12 @@ export function renderLutCpu(
   for (let i = 0; i < d.length; i += 4) {
     if (d[i + 3] === 0) continue;
     const [r, g, b] = lookupLut(lut, d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
-    d[i] = Math.round(r * 255);
-    d[i + 1] = Math.round(g * 255);
-    d[i + 2] = Math.round(b * 255);
+    const k = Math.max(0, Math.min(1, strength));
+    const mix = (src: number, mapped: number) =>
+      Math.round((src / 255 + (mapped - src / 255) * k) * 255);
+    d[i] = mix(d[i]!, r);
+    d[i + 1] = mix(d[i + 1]!, g);
+    d[i + 2] = mix(d[i + 2]!, b);
   }
   sctx.putImageData(img, 0, 0);
   return src;
@@ -222,8 +231,13 @@ export function applyLut(
   source: CanvasImageSource,
   w: number,
   h: number,
-  lut: ParsedCube
+  lut: ParsedCube,
+  strength = 1
 ): HTMLCanvasElement | null {
   if (typeof w !== "number" || w < 1 || h < 1) return null;
-  return renderLut(source as TexImageSource, w, h, lut) ?? renderLutCpu(source, w, h, lut);
+  if (strength <= 0) return null;
+  return (
+    renderLut(source as TexImageSource, w, h, lut, strength) ??
+    renderLutCpu(source, w, h, lut, strength)
+  );
 }

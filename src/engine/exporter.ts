@@ -35,6 +35,7 @@ import { tracePen } from "../lib/pen";
 import { encodeGif, quantizeFrame } from "../lib/gif";
 import { applyGain, integratedLoudness, normalizeGain } from "../lib/loudness";
 import { spectralDenoise } from "../lib/denoise";
+import { blurRadius } from "../lib/portrait";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
@@ -513,6 +514,17 @@ function getCutoutScratch(W: number, H: number) {
   return scratchC;
 }
 
+const portraitScratch: (HTMLCanvasElement | null)[] = [null, null];
+function getPortraitScratch(W: number, H: number, slot: 0 | 1) {
+  if (!portraitScratch[slot]) portraitScratch[slot] = document.createElement("canvas");
+  const c = portraitScratch[slot]!;
+  if (c.width !== W || c.height !== H) {
+    c.width = W;
+    c.height = H;
+  }
+  return c;
+}
+
 function getGradeScratch(W: number, H: number) {
   if (!scratchG) scratchG = document.createElement("canvas");
   if (scratchG.width !== W || scratchG.height !== H) {
@@ -565,7 +577,13 @@ async function drawSegFrame(
     ? useLutStore.getState().luts.find((l) => l.id === seg.lutId)
     : undefined;
   if (lut) {
-    const mapped = applyLut(source, Math.round(sw), Math.round(sh), lut);
+    const mapped = applyLut(
+      source,
+      Math.round(sw),
+      Math.round(sh),
+      lut,
+      (seg.lutStrength ?? 100) / 100
+    );
     if (mapped) source = mapped;
   }
 
@@ -600,7 +618,8 @@ async function drawSegComposited(
   sourceTime: number,
   videos: Map<string, HTMLVideoElement>
 ) {
-  if (!seg.cutout && !seg.mask?.enabled) {
+  const portrait = seg.portraitBlur ?? 0;
+  if (!seg.cutout && !seg.mask?.enabled && portrait <= 0) {
     await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
     return;
   }
@@ -612,9 +631,30 @@ async function drawSegComposited(
   }
   sctx.clearRect(0, 0, W, H);
   await drawSegFrame(sctx, W, H, seg, sourceTime, videos);
-  if (seg.cutout) {
+  if (seg.cutout || portrait > 0) {
     const mask = await maskFor(sc, 512);
-    applyMask(sctx, mask, W, H);
+    if (seg.cutout) {
+      applyMask(sctx, mask, W, H);
+    } else {
+      // Portrait mode: blurred background, sharp subject composited on top.
+      const radius = blurRadius(portrait, H);
+      const blurred = getPortraitScratch(W, H, 0);
+      const bctx = blurred.getContext("2d");
+      const subject = getPortraitScratch(W, H, 1);
+      const xctx = subject.getContext("2d");
+      if (bctx && xctx) {
+        bctx.clearRect(0, 0, W, H);
+        bctx.filter = `blur(${radius}px)`;
+        bctx.drawImage(sc, 0, 0);
+        bctx.filter = "none";
+        xctx.clearRect(0, 0, W, H);
+        xctx.drawImage(sc, 0, 0);
+        applyMask(xctx, mask, W, H);
+        sctx.clearRect(0, 0, W, H);
+        sctx.drawImage(blurred, 0, 0);
+        sctx.drawImage(subject, 0, 0);
+      }
+    }
   }
   if (seg.mask?.enabled) {
     applyShapeMask(

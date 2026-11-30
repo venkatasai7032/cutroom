@@ -702,6 +702,28 @@ export default function PropertiesPanel() {
             onChange={() => toggleCutout(seg.id)}
             note="Removes the background from this clip on your device and keeps the subject over whatever is underneath. Export re-runs the model for every frame, so it is slower."
           />
+          <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
+            <p className={label}>
+              <span>Portrait blur</span>
+              <span>{Math.round(seg.portraitBlur ?? 0)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={seg.portraitBlur ?? 0}
+              onPointerDown={() => beginEdit()}
+              onChange={(e) =>
+                updateSegment(seg.id, { portraitBlur: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+            <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+              Keeps the subject sharp and blurs the background with the same
+              on-device matte as background removal. 0% is off.
+            </p>
+          </div>
           <details className="rounded border border-neutral-800 p-2">
             <summary className="cursor-pointer font-semibold">Audio fades</summary>
             <div className="mt-3 space-y-3">

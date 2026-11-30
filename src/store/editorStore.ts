@@ -106,6 +106,8 @@ export type Segment = {
   xf?: SegXf;
   /** On-device AI background removal for this clip. */
   cutout?: boolean;
+  /** Portrait mode: blur the background behind the subject (0 - 100). */
+  portraitBlur?: number;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
   mask?: Mask;
   /** Freeform pen mask: a closed polygon in percent of the output frame. */
@@ -114,6 +116,8 @@ export type Segment = {
   reverse?: boolean;
   /** Imported .cube LUT applied to this clip. */
   lutId?: string;
+  /** LUT mix 0 - 100; missing means full strength. */
+  lutStrength?: number;
   /** Segments sharing a group id select and delete together. */
   groupId?: string;
   /** Optional name shown on the compound clip bar. */
@@ -163,6 +167,8 @@ export type TextOverlay = {
   karaokeColor?: string;
   karaokeStyle?: KaraokeStyle;
   words?: CaptionWord[];
+  /** Shrink long lines automatically so captions never leave the frame. */
+  autofit?: boolean;
 };
 
 export type AudioClip = {

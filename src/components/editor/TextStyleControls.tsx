@@ -2,6 +2,7 @@
 
 import { useEditorStore, type KaraokeStyle, type TextAlign } from "../../store/editorStore";
 import { resolveTextStyle, TEXT_PRESETS } from "../../lib/textStyles";
+import { CAPTION_PRESETS } from "../../lib/subtitles";
 
 const ALIGNS: { id: TextAlign; label: string }[] = [
   { id: "left", label: "Left" },
@@ -21,6 +22,9 @@ export default function TextStyleControls({ textId }: { textId: string }) {
   const updateText = useEditorStore((s) => s.updateText);
   const updateAllText = useEditorStore((s) => s.updateAllText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
+  const captionIds = useEditorStore((s) =>
+    s.texts.filter((x) => x.words && x.words.length > 0).map((x) => x.id)
+  );
 
   if (!t) return null;
   const st = resolveTextStyle(t);
@@ -120,6 +124,43 @@ export default function TextStyleControls({ textId }: { textId: string }) {
         >
           Apply this style to all text
         </button>
+      </div>
+
+      <div>
+        <p className="mb-2 font-semibold">Caption presets</p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {CAPTION_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              disabled={captionIds.length === 0}
+              onClick={() => {
+                if (!captionIds.length) return;
+                beginEdit();
+                for (const id of captionIds) updateText(id, p.patch);
+              }}
+              className="flex items-center gap-2 rounded border border-neutral-800 px-1.5 py-1 text-left text-[11px] hover:border-cyan-400 disabled:opacity-40"
+            >
+              <span
+                className="flex h-7 w-9 shrink-0 items-center justify-center rounded text-[11px] font-bold"
+                style={{
+                  background: p.swatch.bg,
+                  color: p.swatch.fg,
+                  WebkitTextStroke: p.swatch.stroke
+                    ? `0.6px ${p.swatch.stroke}`
+                    : undefined,
+                }}
+              >
+                Aa
+              </span>
+              <span className="truncate">{p.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-neutral-500">
+          {captionIds.length === 0
+            ? "Run auto captions to use these styles."
+            : `Applies to all ${captionIds.length} captions.`}
+        </p>
       </div>
 
       <div>

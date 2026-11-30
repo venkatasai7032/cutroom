@@ -155,3 +155,18 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       (`src/lib/denoise.ts`, STFT + quiet-frame noise profile) cleans clip audio;
       cuts get automatic 60 ms crossfades; dialogue and music export as stems
       with one shared gain so their balance is untouched.
+
+- [x] **Command palette** — `src/lib/palette.ts` ranks actions by title,
+      keyword and subsequence match; ⌘K opens it on desktop and mobile.
+- [x] **Colour scopes, WB eyedropper, LUT strength** — `src/lib/scopes.ts`
+      builds RGB histograms and a luma waveform in pure code, maps a picked
+      neutral to temperature/tint (`combineBalance`) and the LUT shader mixes
+      the look by strength.
+- [x] **Portrait blur** — `src/lib/portrait.ts` converts strength to a radius
+      from the frame height; the MODNet matte keeps the subject sharp while the
+      background is blurred, in the preview and in the export.
+- [x] **Subtitle presets + auto-fit** — `src/lib/subtitles.ts` holds six caption
+      styles, greedy and DP line breaking, and `autoFitSize`; the text renderer
+      shrinks long captions until they fit three lines inside the safe area.
+- [x] **Installable PWA** — manifest, maskable icon and a service worker that
+      caches the editor shell for offline use, with an install button.
