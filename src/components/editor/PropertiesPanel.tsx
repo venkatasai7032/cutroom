@@ -13,6 +13,7 @@ import SpeedControls from "./SpeedControls";
 import CutoutControl from "./CutoutControl";
 import MaskControls from "./MaskControls";
 import PenMaskControls from "./PenMaskControls";
+import SplitScreenControls from "./SplitScreenControls";
 import AutoReframeButton from "./AutoReframeButton";
 import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
@@ -687,6 +688,7 @@ export default function PropertiesPanel() {
           >
             {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
           </button>
+          <SplitScreenControls segId={seg.id} />
           <PenMaskControls segId={seg.id} />
           <MaskControls
             value={seg.mask}

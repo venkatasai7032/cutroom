@@ -16,6 +16,7 @@ import {
 } from "../lib/speed";
 import { sliceMask, splitMask, type Mask } from "../lib/mask";
 import { rescaleKeys } from "../lib/keyframeClip";
+import { splitLayout, type SplitPreset } from "../lib/split";
 import { normalizePoint, type PenPoint } from "../lib/pen";
 import {
   inRanges,
@@ -314,6 +315,8 @@ type EditorState = {
   removeClip: (id: string) => void;
   selectSegment: (id: string | null, additive?: boolean) => void;
   /** Links the current selection into one group. */
+  /** Arranges the selected clip and its neighbour as a split screen. */
+  applySplit: (preset: SplitPreset) => void;
   copyOverlayKeys: (id: string) => void;
   pasteOverlayKeys: (id: string) => void;
   copyClipKeys: (id: string) => void;
@@ -1028,6 +1031,49 @@ export const useEditorStore = create<EditorState>((set) => ({
         x.id === id ? { ...x, fx: { ...DEFAULT_FX, ...x.fx, ...patch } } : x
       ),
     })),
+
+  applySplit: (preset) =>
+    set((s) => {
+      const idx = s.timeline.findIndex((x) => x.id === s.selectedSegmentId);
+      if (idx < 0) return {};
+      // The partner is the topmost overlay on screen right now, else the last one.
+      const live = s.overlays.filter(
+        (o) => s.playhead >= o.start && s.playhead < o.start + o.duration
+      );
+      const partner =
+        live[live.length - 1] ?? s.overlays[s.overlays.length - 1] ?? null;
+      if (!partner) return {};
+      const { clip, overlay } = splitLayout(preset);
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) =>
+          x.id === s.selectedSegmentId
+            ? {
+                ...x,
+                xf: {
+                  scale: clip.scale,
+                  x: clip.x,
+                  y: clip.y,
+                  rotation: 0,
+                  keys: undefined,
+                },
+              }
+            : x
+        ),
+        overlays: s.overlays.map((o) =>
+          o.id === partner.id
+            ? {
+                ...o,
+                x: overlay.x,
+                y: overlay.y,
+                scale: overlay.scale,
+                fit: "cover" as const,
+                keys: undefined,
+              }
+            : o
+        ),
+      };
+    }),
 
   copyOverlayKeys: (id) =>
     set((s) => {
