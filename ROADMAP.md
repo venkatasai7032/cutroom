@@ -354,3 +354,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Refusal toast** — `uiStore.notify` shows a short bilingual message
       bottom-centre (a shared `Notice` component) whenever a locked track turns
       an edit down, so a shortcut never fails without an explanation.
+- [x] **Platform presets** — six shapes with the size and frame rate each
+      platform expects (10 cases); picking one sets the project aspect too, so
+      the preview shows the frame the export will have.
