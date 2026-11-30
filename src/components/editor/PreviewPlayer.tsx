@@ -29,6 +29,7 @@ import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
 import { needsMixer } from "../../lib/jlCut";
+import { gainAt } from "../../lib/volumeCurve";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -181,7 +182,12 @@ export default function PreviewPlayer() {
     );
     v.volume = Math.max(
       0,
-      Math.min(1, seg.volume * fadeGain(local, dur, seg.fadeIn, seg.fadeOut))
+      Math.min(
+        1,
+        seg.volume *
+          gainAt(seg.volumeKeys, dur > 0 ? local / dur : 0, 1) *
+          fadeGain(local, dur, seg.fadeIn, seg.fadeOut)
+      )
     );
     v.playbackRate = Math.max(
       0.0625,

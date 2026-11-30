@@ -51,6 +51,8 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - Sequences: drop another project into the timeline as one named group (its
   media is linked, not re-encoded) and undo it in one step
+- Volume line: draw the level straight onto a clip (add points, drag, remove) —
+  the preview and the export follow the same curve, and a split keeps it intact
 - Multicam audio lock: keep one camera's sound under every angle change, so
   cutting speakers never doubles or drops the room audio
 - Cuts on the pause: one tap nudges every cut into the nearest silence, so

@@ -5,6 +5,7 @@ import { useEditorStore } from "../../store/editorStore";
 import { segDur } from "../../lib/timeline";
 import { audioWindow, needsMixer, sliceWindow } from "../../lib/jlCut";
 import { masterWindow } from "../../lib/masterAudio";
+import { curveSamples } from "../../lib/volumeCurve";
 import { useProjectStore } from "../../store/projectStore";
 
 /**
@@ -125,11 +126,20 @@ export default function AudioMixPlayback() {
         const gain = ctx.createGain();
         const vol = Math.max(0, Math.min(1, seg.volume ?? 1));
         const when = when0 + Math.max(0, slice.outStart - from);
-        const fade = Math.min(0.04, dur / 2);
-        gain.gain.setValueAtTime(0, when);
-        gain.gain.linearRampToValueAtTime(vol, when + fade);
-        gain.gain.setValueAtTime(vol, when + Math.max(fade, dur - fade));
-        gain.gain.linearRampToValueAtTime(0, when + dur);
+        if (seg.volumeKeys && seg.volumeKeys.length > 1) {
+          const steps = Math.max(8, Math.min(256, Math.round(dur * 12)));
+          gain.gain.setValueCurveAtTime(
+            curveSamples(seg.volumeKeys, vol, steps),
+            when,
+            Math.max(0.02, dur)
+          );
+        } else {
+          const fade = Math.min(0.04, dur / 2);
+          gain.gain.setValueAtTime(0, when);
+          gain.gain.linearRampToValueAtTime(vol, when + fade);
+          gain.gain.setValueAtTime(vol, when + Math.max(fade, dur - fade));
+          gain.gain.linearRampToValueAtTime(0, when + dur);
+        }
         src.connect(gain);
         gain.connect(ctx.destination);
         src.start(when, Math.max(0, slice.srcStart + late * rate), dur);

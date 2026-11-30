@@ -316,3 +316,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       the chosen camera's clock and clamps it to the media that exists (13
       cases); the preview mixer and the export both play that single track and
       per-clip sound is skipped while the lock is on.
+- [x] **Volume line** — `src/lib/volumeCurve.ts` stores hand-drawn points inside
+      a clip (0 - 1 across its length), interpolates between them, samples a
+      curve for Web Audio and the exporter and re-bases it when a clip is split
+      (25 cases); `VolumeCurveEditor` is a small SVG you can drag on.

@@ -10,6 +10,11 @@ import {
 import { segDur } from "../lib/timeline";
 import { applyEverywhere, clampOverlap } from "../lib/jlCut";
 import { applySnaps } from "../lib/cutSnap";
+import {
+  normalizeVolumeKeys,
+  splitVolumeKeys,
+  type VolumeKey,
+} from "../lib/volumeCurve";
 import { rollEdit } from "../lib/roll";
 import {
   normalizeKeys,
@@ -127,6 +132,8 @@ export type Segment = {
   groupId?: string;
   /** Optional name shown on the compound clip bar. */
   groupName?: string;
+  /** Hand-drawn volume line inside this clip (see lib/volumeCurve). */
+  volumeKeys?: VolumeKey[];
   /** J cut: this clip's sound starts this many output seconds before its picture. */
   audioLead?: number;
   /** L cut: this clip's sound runs this many output seconds past its picture. */
@@ -361,6 +368,8 @@ type EditorState = {
   /** Roll edit: moves the shared edge with the neighbour clip. */
   rollTrimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
+  /** Replaces the clip's volume automation (null clears it). */
+  setVolumeKeys: (id: string, keys: VolumeKey[] | undefined) => void;
   /** J / L cut: shifts the clip's sound against its picture (0 - 2 s each way). */
   setAudioOverlap: (id: string, patch: { lead?: number; tail?: number }) => void;
   /** J / L preset over every cut in one undoable step. */
@@ -685,6 +694,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           const cut = sourceTimeAt(seg, cutLocal);
           const [xfL, xfR] = splitXf(seg.xf, cutLocal);
           const [maskL, maskR] = splitMask(seg.mask, cutLocal);
+          const { left: volL, right: volR } = splitVolumeKeys(
+            seg.volumeKeys,
+            dur > 0 ? cutLocal / dur : 0.5
+          );
           const keys = normalizeKeys(seg.speedKeys);
           const [keysL, keysR] = keys
             ? splitSpeedKeys(
@@ -700,6 +713,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             fadeOut: 0,
             speedKeys: keysL,
             mask: maskL,
+            volumeKeys: volL,
           };
           const right = {
             ...seg,
@@ -710,6 +724,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
             fadeIn: 0,
             speedKeys: keysR,
             mask: maskR,
+            volumeKeys: volR,
           };
           return {
             ...withHistory(s),
@@ -809,6 +824,13 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       timeline: applyEverywhere(s.timeline, lead, tail),
     })),
 
+  setVolumeKeys: (id, keys) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((x) =>
+        x.id === id ? { ...x, volumeKeys: normalizeVolumeKeys(keys) } : x
+      ),
+    })),
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),

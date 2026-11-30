@@ -12,6 +12,7 @@ import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
 import TextStyleControls from "./TextStyleControls";
 import SpeedControls from "./SpeedControls";
+import VolumeCurveEditor from "./VolumeCurveEditor";
 import CutoutControl from "./CutoutControl";
 import TrackButton from "./TrackButton";
 import SyncAudioButton from "./SyncAudioButton";
@@ -670,6 +671,7 @@ export default function PropertiesPanel() {
               <p>{fmtTime(segDur(seg))}</p>
             </div>
           </div>
+          <VolumeCurveEditor segId={seg.id} />
           <div>
             <p className={label}>
               <span>J / L cut</span>

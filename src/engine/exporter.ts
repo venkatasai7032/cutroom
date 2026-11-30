@@ -19,6 +19,7 @@ import {
 } from "../lib/timeline";
 import { audioWindow, needsMixer } from "../lib/jlCut";
 import { masterWindow } from "../lib/masterAudio";
+import { curveSamples } from "../lib/volumeCurve";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
@@ -283,6 +284,7 @@ async function renderAudio(
     if (buf) {
       // Ramped clips keep their own curve path below; overlaps never apply.
       const win = jlOn && !normalizeKeys(seg.speedKeys) ? audioWindow(seg, at, buf.duration) : null;
+      const auto = seg.volumeKeys && seg.volumeKeys.length > 1 ? seg.volumeKeys : null;
       if (win) {
         const rate = Math.max(
           0.0625,
@@ -296,7 +298,15 @@ async function renderAudio(
           src.buffer = buf;
           src.playbackRate.value = rate;
           const gain = off.createGain();
-          ramp(gain, outStart, span, seg.volume ?? 1, 0.03, 0.03);
+          if (auto) {
+            gain.gain.setValueCurveAtTime(
+              curveSamples(auto, seg.volume ?? 1, 64),
+              outStart,
+              Math.max(0.02, span)
+            );
+          } else {
+            ramp(gain, outStart, span, seg.volume ?? 1, 0.03, 0.03);
+          }
           src.connect(gain);
           gain.connect(voiceChain.input);
           const offset = win.srcStart + (outStart - win.outStart) * rate;
@@ -313,14 +323,23 @@ async function renderAudio(
         joinOut && !keys && rate === 1
           ? Math.min(joinFade, Math.max(0, buf.duration - seg.end))
           : 0;
-      ramp(
-        gain,
-        at,
-        outDur + overlap,
-        seg.volume ?? 1,
-        Math.max(seg.fadeIn ?? 0, joinIn ? joinFade : 0),
-        Math.max(seg.fadeOut ?? 0, joinOut ? joinFade : 0)
-      );
+      if (auto && outDur > 0.01) {
+        // Hand-drawn volume line wins over the plain level.
+        gain.gain.setValueCurveAtTime(
+          curveSamples(auto, seg.volume ?? 1, 64),
+          at,
+          Math.max(0.02, outDur)
+        );
+      } else {
+        ramp(
+          gain,
+          at,
+          outDur + overlap,
+          seg.volume ?? 1,
+          Math.max(seg.fadeIn ?? 0, joinIn ? joinFade : 0),
+          Math.max(seg.fadeOut ?? 0, joinOut ? joinFade : 0)
+        );
+      }
       if (keys && outDur > 0.01) {
         // Variable speed audio: Web Audio interpolates the rate curve for us.
         const steps = 64;
