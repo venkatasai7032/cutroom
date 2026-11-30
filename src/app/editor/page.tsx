@@ -1,4 +1,5 @@
 import AudioPlayback from "../../components/editor/AudioPlayback";
+import AudioMixPlayback from "../../components/editor/AudioMixPlayback";
 import GradeDefs from "../../components/editor/GradeDefs";
 import EditorLayout from "../../components/editor/EditorLayout";
 import ProjectPersistence from "../../components/editor/ProjectPersistence";
@@ -12,6 +13,7 @@ export default function EditorPage() {
   return (
     <>
       <AudioPlayback />
+      <AudioMixPlayback />
       <GradeDefs />
       <ProjectPersistence />
       <PwaRegister />

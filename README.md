@@ -49,6 +49,8 @@ Open `/editor` and import a video. That's it.
   to captions or dropped into the video as a layer
 - Auto ducking: music drops under dialogue in the preview and the export,
   driven by an on-device speech envelope of the main track
+- J / L cuts: slide a clip's sound up to 1.5 s early or late against its
+  picture — the preview mixes it with Web Audio and the export matches
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
 - Export pause/resume: hold a long render and pick it up where it stopped

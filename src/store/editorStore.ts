@@ -8,6 +8,7 @@ import {
   splitXf,
 } from "../lib/xform";
 import { segDur } from "../lib/timeline";
+import { clampOverlap } from "../lib/jlCut";
 import { rollEdit } from "../lib/roll";
 import {
   normalizeKeys,
@@ -125,6 +126,10 @@ export type Segment = {
   groupId?: string;
   /** Optional name shown on the compound clip bar. */
   groupName?: string;
+  /** J cut: this clip's sound starts this many output seconds before its picture. */
+  audioLead?: number;
+  /** L cut: this clip's sound runs this many output seconds past its picture. */
+  audioTail?: number;
 };
 
 export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
@@ -355,6 +360,8 @@ type EditorState = {
   /** Roll edit: moves the shared edge with the neighbour clip. */
   rollTrimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
+  /** J / L cut: shifts the clip's sound against its picture (0 - 2 s each way). */
+  setAudioOverlap: (id: string, patch: { lead?: number; tail?: number }) => void;
   updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
   /** Multicam: repoints a segment at another angle and its source range. */
   switchSegmentClip: (id: string, clipId: string, start: number, end: number) => void;
@@ -774,6 +781,21 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
     }),
 
+  setAudioOverlap: (id, patch) =>
+    set((s) => ({
+      ...withHistory(s),
+      timeline: s.timeline.map((seg) =>
+        seg.id === id
+          ? {
+              ...seg,
+              audioLead:
+                patch.lead === undefined ? seg.audioLead : clampOverlap(patch.lead),
+              audioTail:
+                patch.tail === undefined ? seg.audioTail : clampOverlap(patch.tail),
+            }
+          : seg
+      ),
+    })),
   setVolume: (id, volume) =>
     set((s) => ({
       timeline: s.timeline.map((x) => (x.id === id ? { ...x, volume } : x)),

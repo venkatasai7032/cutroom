@@ -28,6 +28,7 @@ import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
+import { needsMixer } from "../../lib/jlCut";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -36,6 +37,8 @@ export default function PreviewPlayer() {
   const [box, setBox] = useState({ w: 0, h: 0 });
 
   const timeline = useEditorStore((s) => s.timeline);
+  // J/L cuts move the sound off the picture, so the Web Audio mixer takes over.
+  const soundOffPicture = useEditorStore((s) => needsMixer(s.timeline));
   const clips = useEditorStore((s) => s.clips);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
@@ -304,6 +307,7 @@ export default function PreviewPlayer() {
         <video
           ref={videoRef}
           playsInline
+          muted={soundOffPicture}
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}

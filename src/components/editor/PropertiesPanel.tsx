@@ -54,6 +54,7 @@ export default function PropertiesPanel() {
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const setVolume = useEditorStore((s) => s.setVolume);
+  const setAudioOverlap = useEditorStore((s) => s.setAudioOverlap);
   const updateSegment = useEditorStore((s) => s.updateSegment);
   const updateText = useEditorStore((s) => s.updateText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
@@ -664,6 +665,43 @@ export default function PropertiesPanel() {
               <p className="text-neutral-500">Length</p>
               <p>{fmtTime(segDur(seg))}</p>
             </div>
+          </div>
+          <div>
+            <p className={label}>
+              <span>J / L cut</span>
+              <span className="text-[10px] text-neutral-500">sound vs picture</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-neutral-400">
+              {(
+                [
+                  { key: "lead" as const, title: "J · sound early", value: seg.audioLead ?? 0 },
+                  { key: "tail" as const, title: "L · sound late", value: seg.audioTail ?? 0 },
+                ]
+              ).map((row) => (
+                <label key={row.key} className="block">
+                  <span className="flex justify-between">
+                    <span>{row.title}</span>
+                    <span className="font-mono">{row.value.toFixed(2)}s</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    value={row.value}
+                    onPointerDown={beginEdit}
+                    onChange={(e) =>
+                      setAudioOverlap(seg.id, { [row.key]: Number(e.target.value) })
+                    }
+                    className="w-full accent-cyan-400"
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-[10px] leading-snug text-neutral-500">
+              Sound can only reach into the clip&apos;s own handles; trim a little
+              extra first if a slider stops early.
+            </p>
           </div>
           <div>
             <p className={label}>

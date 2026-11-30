@@ -296,3 +296,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Template thumbnails** — a saved template keeps a 320 px poster of the
       project it came from (`cleanPoster` only accepts inline JPEG/PNG/WebP
       under 400 kB, so storage can never hold an SVG or a `javascript:` URL).
+- [x] **J / L cuts** — `src/lib/jlCut.ts` maps a clip's sound window against its
+      picture, limited by the handles that really exist in the file (19 cases);
+      `AudioMixPlayback` mixes the soundtrack with Web Audio whenever an overlap
+      is set, and `renderAudio` schedules the same windows so the export matches.

@@ -17,6 +17,7 @@ import {
   seekSourceTime,
   totalDuration,
 } from "../lib/timeline";
+import { audioWindow, needsMixer } from "../lib/jlCut";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
@@ -253,6 +254,9 @@ async function renderAudio(
     acc += segDur(seg);
   }
   const touching = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+  // J / L cuts: the soundtrack is scheduled from each segment's own window, so
+  // sound can begin before the picture or run past it, exactly as previewed.
+  const jlOn = needsMixer(timeline);
 
   for (let i = 0; i < timeline.length; i++) {
     const seg = timeline[i];
@@ -266,6 +270,29 @@ async function renderAudio(
     const joinOut = !!next && touching(at + outDur, starts[i + 1] ?? 0);
     const buf = seg.reverse ? null : decoded.get(seg.clipId);
     if (buf) {
+      // Ramped clips keep their own curve path below; overlaps never apply.
+      const win = jlOn && !normalizeKeys(seg.speedKeys) ? audioWindow(seg, at, buf.duration) : null;
+      if (win) {
+        const rate = Math.max(
+          0.0625,
+          Math.min(16, (seg.end - seg.start) / Math.max(0.01, segDur(seg)))
+        );
+        const outStart = Math.max(0, win.outStart);
+        const outEnd = Math.min(total, win.outEnd);
+        const span = outEnd - outStart;
+        if (span > 0.01) {
+          const src = off.createBufferSource();
+          src.buffer = buf;
+          src.playbackRate.value = rate;
+          const gain = off.createGain();
+          ramp(gain, outStart, span, seg.volume ?? 1, 0.03, 0.03);
+          src.connect(gain);
+          gain.connect(voiceChain.input);
+          const offset = win.srcStart + (outStart - win.outStart) * rate;
+          src.start(outStart, Math.max(0, offset), span * rate);
+          continue;
+        }
+      }
       const src = off.createBufferSource();
       src.buffer = buf;
       const gain = off.createGain();
