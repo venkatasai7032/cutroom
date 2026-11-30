@@ -118,6 +118,8 @@ Open `/editor` and import a video. That's it.
   import them on another device
 - Crash recovery: the session marker survives a crash and the work comes back
   from the one-minute autosnapshot
+- Project library at `/projects`: many projects per browser with rename,
+  duplicate, delete and a storage meter; autosave never overwrites them
 - Roll edits: hold Alt while dragging a clip edge to move the shared cut point
   between two clips without changing the length of the sequence
 - Bookmarks: colour-coded markers on the ruler that snap, seek on click and

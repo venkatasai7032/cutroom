@@ -31,6 +31,9 @@ type UiState = {
   /** True once the stored language has been read on the client. */
   ready: boolean;
   setLang: (lang: Lang) => void;
+  /** Name of the project that is open in the editor. */
+  projectName: string;
+  setProjectName: (name: string) => void;
   bindings: Bindings;
   setBinding: (action: ActionId, combo: string) => void;
   resetBindings: () => void;
@@ -48,6 +51,8 @@ export const useUiStore = create<UiState>((set) => ({
       // storage is optional
     }
   },
+  projectName: "",
+  setProjectName: (projectName) => set({ projectName }),
   bindings: DEFAULT_BINDINGS,
   setBinding: (action, combo) =>
     set((s) => {

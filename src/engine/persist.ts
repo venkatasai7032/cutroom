@@ -8,8 +8,23 @@ import {
   type TextOverlay,
 } from "../store/editorStore";
 import { useProjectStore } from "../store/projectStore";
+import { useUiStore } from "../store/uiStore";
 import type { AspectId } from "../lib/aspect";
-import { dbClear, dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
+import { dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
+import {
+  CURRENT_KEY,
+  DEFAULT_NAME,
+  copyName,
+  formatBytes,
+  liveMediaKeys,
+  newId,
+  projectKey,
+  PROJECT_PREFIX,
+  sortSummaries,
+  summarise,
+  uniqueName,
+  type ProjectSummary,
+} from "../lib/projects";
 
 type ProjectFile = SavedProject & {
   type: "cutroom-project";
@@ -21,6 +36,11 @@ type ProjectFile = SavedProject & {
 
 type SavedProject = {
   version: 1;
+  /** Library metadata; older saves only had the `"project"` key. */
+  id?: string;
+  name?: string;
+  createdAtMs?: number;
+  savedAtMs?: number;
   aspect: AspectId;
   clips: {
     id: string;
@@ -51,6 +71,40 @@ type SavedProject = {
 };
 
 const stored = new Set<string>();
+let activeId: string | null = null;
+let activeName = DEFAULT_NAME;
+let activeCreatedAt = 0;
+
+function setPointer(id: string | null) {
+  try {
+    if (id) localStorage.setItem(CURRENT_KEY, id);
+    else localStorage.removeItem(CURRENT_KEY);
+  } catch {
+    // storage is optional
+  }
+}
+
+function readPointer(): string | null {
+  try {
+    return localStorage.getItem(CURRENT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function syncName(name: string) {
+  activeName = name;
+  try {
+    useUiStore.getState().setProjectName(name);
+  } catch {
+    // store is optional during tests
+  }
+}
+
+/** The project that is currently open in the editor (null before init). */
+export function currentProject(): { id: string | null; name: string } {
+  return { id: activeId, name: activeName };
+}
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running = false;
 let again = false;
@@ -233,69 +287,68 @@ async function saveProject() {
     s.overlays.some((o) => o.assetId === a.id)
   );
   const media = [...s.clips, ...s.audioClips, ...usedAssets];
-  const keep = new Set(media.map((m) => `blob:${m.id}`));
 
-  if (media.length === 0) {
-    await dbDelete("project");
-  } else {
-    for (const m of media) {
-      const key = `blob:${m.id}`;
-      if (!stored.has(key)) {
-        const blob = await (await fetch(m.url)).blob();
-        await dbSet(key, blob);
-        stored.add(key);
-      }
-    }
-    const data: SavedProject = {
-      version: 1,
-      aspect: p.aspect,
-      clips: s.clips.map((c) => ({
-        id: c.id,
-        name: c.name,
-        width: c.width,
-        height: c.height,
-        duration: c.duration,
-      })),
-      audioClips: s.audioClips.map((a) => ({
-        id: a.id,
-        name: a.name,
-        duration: a.duration,
-      })),
-      overlayAssets: usedAssets.map((a) => ({
-        id: a.id,
-        name: a.name,
-        kind: a.kind,
-        width: a.width,
-        height: a.height,
-        duration: a.duration,
-      })),
-      overlays: s.overlays,
-      adjustments: s.adjustments,
-      timeline: s.timeline,
-      texts: s.texts,
-      audio: s.audio,
-      beats: p.beats,
-      bpm: p.bpm,
-      beatSnap: p.beatSnap,
-      duckMusic: p.duckMusic,
-      voiceEnhance: p.voiceEnhance,
-      fastPreview: p.fastPreview,
-      previewSoftness: p.previewSoftness,
-      normalizeAudio: p.normalizeAudio,
-      targetLufs: p.targetLufs,
-      denoise: p.denoise,
-      markers: p.markers,
-      bookmarks: p.bookmarks,
-    };
-    await dbSet("project", data);
-  }
-
-  for (const key of [...stored]) {
-    if (!keep.has(key)) {
-      await dbDelete(key);
-      stored.delete(key);
+  for (const m of media) {
+    const key = `blob:${m.id}`;
+    if (!stored.has(key)) {
+      const blob = await (await fetch(m.url)).blob();
+      await dbSet(key, blob);
+      stored.add(key);
     }
   }
+  const data: SavedProject = {
+    version: 1,
+    aspect: p.aspect,
+    clips: s.clips.map((c) => ({
+      id: c.id,
+      name: c.name,
+      width: c.width,
+      height: c.height,
+      duration: c.duration,
+    })),
+    audioClips: s.audioClips.map((a) => ({
+      id: a.id,
+      name: a.name,
+      duration: a.duration,
+    })),
+    overlayAssets: usedAssets.map((a) => ({
+      id: a.id,
+      name: a.name,
+      kind: a.kind,
+      width: a.width,
+      height: a.height,
+      duration: a.duration,
+    })),
+    overlays: s.overlays,
+    adjustments: s.adjustments,
+    timeline: s.timeline,
+    texts: s.texts,
+    audio: s.audio,
+    beats: p.beats,
+    bpm: p.bpm,
+    beatSnap: p.beatSnap,
+    duckMusic: p.duckMusic,
+    voiceEnhance: p.voiceEnhance,
+    fastPreview: p.fastPreview,
+    previewSoftness: p.previewSoftness,
+    normalizeAudio: p.normalizeAudio,
+    targetLufs: p.targetLufs,
+    denoise: p.denoise,
+    markers: p.markers,
+    bookmarks: p.bookmarks,
+  };
+  if (!activeId) {
+    activeId = newId();
+    setPointer(activeId);
+  }
+  if (!activeCreatedAt) activeCreatedAt = Date.now();
+  await dbSet(projectKey(activeId), {
+    ...data,
+    id: activeId,
+    name: activeName,
+    createdAtMs: activeCreatedAt,
+    savedAtMs: Date.now(),
+  } satisfies SavedProject);
 }
 
 async function runSave() {
@@ -322,10 +375,8 @@ function schedule() {
   timer = setTimeout(() => void runSave(), 800);
 }
 
-async function restoreProject(): Promise<boolean> {
-  const proj = await dbGet<SavedProject>("project");
-  if (!proj || proj.version !== 1) return false;
-
+/** Applies a saved record to the editor stores, media blobs included. */
+async function applyRecord(proj: SavedProject): Promise<boolean> {
   for (const k of await dbKeys()) {
     if (k.startsWith("blob:")) stored.add(k);
   }
@@ -345,8 +396,6 @@ async function restoreProject(): Promise<boolean> {
     const blob = await dbGet<Blob>(`blob:${a.id}`);
     if (blob) overlayAssets.push({ ...a, url: URL.createObjectURL(blob) });
   }
-  if (clips.length === 0 && audioClips.length === 0) return false;
-
   const clipIds = new Set(clips.map((c) => c.id));
   const audioIds = new Set(audioClips.map((a) => a.id));
   const assetIds = new Set(overlayAssets.map((a) => a.id));
@@ -384,7 +433,49 @@ async function restoreProject(): Promise<boolean> {
     markers: proj.markers ?? [],
     bookmarks: proj.bookmarks ?? [],
   });
-  return true;
+  return clips.length > 0 || audioClips.length > 0;
+}
+
+/** Restores the project the pointer says was open, migrating old saves. */
+async function restoreProject(): Promise<boolean> {
+  const pointer = readPointer();
+  let proj: SavedProject | undefined = pointer
+    ? await dbGet<SavedProject>(projectKey(pointer))
+    : undefined;
+
+  if (!proj || proj.version !== 1) {
+    // Migration: the first releases kept a single project under "project".
+    const legacy = await dbGet<SavedProject>("project");
+    if (legacy && legacy.version === 1) {
+      activeId = legacy.id ?? newId();
+      activeName = legacy.name ?? DEFAULT_NAME;
+      activeCreatedAt = legacy.createdAtMs ?? Date.now();
+      setPointer(activeId);
+      proj = {
+        ...legacy,
+        id: activeId,
+        name: activeName,
+        createdAtMs: activeCreatedAt,
+        savedAtMs: Date.now(),
+      };
+      await dbSet(projectKey(activeId), proj);
+      await dbDelete("project");
+    }
+  }
+
+  if (!proj) {
+    activeId = newId();
+    activeName = DEFAULT_NAME;
+    activeCreatedAt = Date.now();
+    setPointer(activeId);
+    return false;
+  }
+
+  activeId = proj.id ?? activeId ?? newId();
+  syncName(proj.name ?? DEFAULT_NAME);
+  activeCreatedAt = proj.createdAtMs ?? Date.now();
+  setPointer(activeId);
+  return applyRecord(proj);
 }
 
 export function initPersistence(): Promise<boolean> {
@@ -436,8 +527,8 @@ export function initPersistence(): Promise<boolean> {
   return initPromise;
 }
 
-export async function newProject() {
-  clearTimeout(timer);
+/** Clears the editor stores to an empty project (media URLs revoked). */
+function resetStores() {
   const s = useEditorStore.getState();
   [...s.clips, ...s.audioClips, ...s.overlayAssets].forEach((m) =>
     URL.revokeObjectURL(m.url)
@@ -476,10 +567,173 @@ export async function newProject() {
     markers: [],
     bookmarks: [],
   });
+}
+
+/** Waits for a pending autosave so the record on disk is current. */
+export async function flushSave(): Promise<void> {
+  clearTimeout(timer);
+  // Nothing open yet: never invent a record from an empty editor.
+  if (!activeId) return;
+  await runSave();
+}
+
+async function records(): Promise<SavedProject[]> {
+  const out: SavedProject[] = [];
+  for (const key of await dbKeys()) {
+    if (!key.startsWith(PROJECT_PREFIX)) continue;
+    const rec = await dbGet<SavedProject>(key);
+    if (rec && rec.version === 1) out.push(rec);
+  }
+  return out;
+}
+
+function summaryOf(rec: SavedProject): ProjectSummary {
+  const id = rec.id ?? "";
+  return summarise(
+    rec.timeline ?? [],
+    rec.aspect ?? "original",
+    id,
+    rec.name ?? DEFAULT_NAME,
+    rec.createdAtMs ?? rec.savedAtMs ?? Date.now(),
+    rec.savedAtMs ?? Date.now()
+  );
+}
+
+/** Every project in the library, newest first. */
+export async function listProjects(): Promise<ProjectSummary[]> {
+  try {
+    return sortSummaries((await records()).map(summaryOf));
+  } catch {
+    return [];
+  }
+}
+
+/** Deletes media blobs no project points at any more. */
+export async function gcMedia(): Promise<void> {
+  try {
+    const live = liveMediaKeys(await records());
+    for (const key of await dbKeys()) {
+      if (key.startsWith("blob:") && !live.has(key)) {
+        await dbDelete(key);
+        stored.delete(key);
+      }
+    }
+  } catch {
+    // storage is optional
+  }
+}
+
+/** Saves the open project, resets the editor and opens a brand-new one. */
+export async function createProject(name?: string): Promise<ProjectSummary> {
+  await flushSave();
+  const taken = (await records()).map((r) => r.name ?? DEFAULT_NAME);
+  const id = newId();
+  activeId = id;
+  syncName(uniqueName(name ?? DEFAULT_NAME, taken));
+  activeCreatedAt = Date.now();
+  setPointer(id);
+  resetStores();
   stored.clear();
   try {
-    await dbClear();
+    for (const k of await dbKeys()) {
+      if (k.startsWith("blob:")) stored.add(k);
+    }
   } catch {
     // ignore
   }
+  const rec: SavedProject = {
+    version: 1,
+    id,
+    name: activeName,
+    createdAtMs: activeCreatedAt,
+    savedAtMs: activeCreatedAt,
+    aspect: "original",
+    clips: [],
+    audioClips: [],
+    timeline: [],
+    texts: [],
+    audio: [],
+  };
+  await dbSet(projectKey(id), rec);
+  return summaryOf(rec);
 }
+
+/** Backwards-compatible alias used by the old “New project” button. */
+export async function newProject() {
+  await createProject();
+}
+
+/** Opens a project from the library, replacing what is in the editor. */
+export async function openProject(id: string): Promise<boolean> {
+  if (id === activeId) return true;
+  await flushSave();
+  const rec = await dbGet<SavedProject>(projectKey(id));
+  if (!rec || rec.version !== 1) return false;
+  activeId = rec.id ?? id;
+  syncName(rec.name ?? DEFAULT_NAME);
+  activeCreatedAt = rec.createdAtMs ?? Date.now();
+  setPointer(activeId);
+  stored.clear();
+  const loaded = await applyRecord(rec);
+  schedule();
+  return loaded;
+}
+
+export async function renameProject(id: string, name: string): Promise<boolean> {
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return false;
+  const rec = await dbGet<SavedProject>(projectKey(id));
+  if (!rec) return false;
+  const taken = (await records())
+    .filter((r) => (r.id ?? "") !== id)
+    .map((r) => r.name ?? DEFAULT_NAME);
+  const finalName = uniqueName(clean, taken);
+  await dbSet(projectKey(id), { ...rec, name: finalName, savedAtMs: Date.now() });
+  if (id === activeId) syncName(finalName);
+  return true;
+}
+
+export async function duplicateProject(id: string): Promise<ProjectSummary | null> {
+  const rec = await dbGet<SavedProject>(projectKey(id));
+  if (!rec) return null;
+  const taken = (await records()).map((r) => r.name ?? DEFAULT_NAME);
+  const copy: SavedProject = {
+    ...rec,
+    id: newId(),
+    name: copyName(rec.name ?? DEFAULT_NAME, taken),
+    createdAtMs: Date.now(),
+    savedAtMs: Date.now(),
+  };
+  await dbSet(projectKey(copy.id!), copy);
+  return summaryOf(copy);
+}
+
+/** Removes a project and any media only it used. */
+export async function deleteProject(id: string): Promise<boolean> {
+  const rec = await dbGet<SavedProject>(projectKey(id));
+  if (!rec) return false;
+  await dbDelete(projectKey(id));
+  if (id === activeId) {
+    const rest = sortSummaries((await records()).map(summaryOf));
+    activeId = null;
+    syncName(DEFAULT_NAME);
+    activeCreatedAt = 0;
+    setPointer(null);
+    resetStores();
+    if (rest[0]) await openProject(rest[0].id);
+  }
+  await gcMedia();
+  return true;
+}
+
+/** Rough estimate of how much space this origin uses (bytes). */
+export async function storageUsage(): Promise<{ used: number; quota: number }> {
+  try {
+    const est = await navigator.storage?.estimate?.();
+    return { used: est?.usage ?? 0, quota: est?.quota ?? 0 };
+  } catch {
+    return { used: 0, quota: 0 };
+  }
+}
+
+export { formatBytes };

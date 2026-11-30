@@ -85,12 +85,24 @@ export default function Home() {
               href="/editor"
               className="rounded-lg bg-cyan-400 px-6 py-3 font-semibold text-black transition hover:bg-cyan-300"
             >
-              Open editor
+              Start editing free
+            </Link>
+            <Link
+              href="/projects"
+              className="rounded-lg border border-neutral-700 px-6 py-3 font-semibold text-neutral-200 transition hover:border-neutral-500"
+            >
+              Your projects
             </Link>
             <span className="text-sm text-neutral-500">
-              Free 1080p export · no watermark
+              4K export · no watermark · no signup
             </span>
           </div>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-500">
+            <li>· Footage never leaves your device</li>
+            <li>· Works offline once installed</li>
+            <li>· Projects saved automatically</li>
+            <li>· Open source</li>
+          </ul>
         </header>
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -103,6 +115,20 @@ export default function Home() {
               <p className="mt-1 text-sm leading-snug text-neutral-400">
                 {f.body}
               </p>
+            </div>
+          ))}
+        </section>
+
+        <section className="grid gap-3 sm:grid-cols-3">
+          {[
+            { step: "1", title: "Drop your clips", body: "Phone footage, screen recordings, audio — nothing uploads." },
+            { step: "2", title: "Let it do the boring part", body: "Captions, silence cuts, reframing and beat marks, on-device." },
+            { step: "3", title: "Export and post", body: "9:16, 1:1 or 4K, straight to your gallery. No watermark." },
+          ].map((s) => (
+            <div key={s.step} className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-4">
+              <span className="text-xs font-bold text-cyan-400">{s.step}</span>
+              <h3 className="mt-1 text-sm font-semibold">{s.title}</h3>
+              <p className="mt-1 text-sm leading-snug text-neutral-400">{s.body}</p>
             </div>
           ))}
         </section>

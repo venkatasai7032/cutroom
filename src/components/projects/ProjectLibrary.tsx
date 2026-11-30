@@ -1,0 +1,291 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import {
+  createProject,
+  deleteProject,
+  duplicateProject,
+  listProjects,
+  openProject,
+  renameProject,
+  storageUsage,
+} from "../../engine/persist";
+import {
+  formatBytes,
+  formatDuration,
+  relativeTime,
+  type ProjectSummary,
+} from "../../lib/projects";
+import { useUiStore } from "../../store/uiStore";
+
+/** Deterministic tint so a project keeps the same colour every visit. */
+function hueOf(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
+  return h;
+}
+
+export default function ProjectLibrary() {
+  const router = useRouter();
+  const lang = useUiStore((s) => s.lang);
+  const te = lang === "te";
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [usage, setUsage] = useState({ used: 0, quota: 0 });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
+  const [now] = useState(() => Date.now());
+
+  const refresh = useCallback(async () => {
+    const [list, space] = await Promise.all([listProjects(), storageUsage()]);
+    setProjects(list);
+    setUsage(space);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    listProjects()
+      .then((list) => alive && setProjects(list))
+      .finally(() => alive && setLoading(false));
+    storageUsage().then((space) => alive && setUsage(space));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function guard(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const open = (id: string) =>
+    guard(async () => {
+      await openProject(id);
+      router.push("/editor");
+    });
+
+  const create = () =>
+    guard(async () => {
+      await createProject();
+      router.push("/editor");
+    });
+
+  const duplicate = (id: string) =>
+    guard(async () => {
+      await duplicateProject(id);
+      await refresh();
+    });
+
+  const remove = (p: ProjectSummary) =>
+    guard(async () => {
+      const ok = window.confirm(
+        te
+          ? `“${p.name}” ప్రాజెక్ట్ మరియు దాని మీడియా తొలగించాలా? ఇది వెనక్కి తీసుకోలేము.`
+          : `Delete “${p.name}” and its media? This cannot be undone.`
+      );
+      if (!ok) return;
+      await deleteProject(p.id);
+      await refresh();
+    });
+
+  const saveName = (id: string) =>
+    guard(async () => {
+      if (draft.trim()) await renameProject(id, draft);
+      setRenaming(null);
+      await refresh();
+    });
+
+  const usedPct = usage.quota > 0 ? Math.min(100, (usage.used / usage.quota) * 100) : 0;
+
+  return (
+    <main className="min-h-dvh bg-neutral-950 text-neutral-100">
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.12),transparent_55%)]" />
+      <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link href="/" className="text-sm text-neutral-500 hover:text-neutral-300">
+              ← Cutroom
+            </Link>
+            <h1 className="text-2xl font-black sm:text-3xl">
+              {te ? "నా ప్రాజెక్ట్‌లు" : "Your projects"}
+            </h1>
+            <p className="text-sm text-neutral-500">
+              {te
+                ? "అన్నీ మీ బ్రౌజర్‌లోనే ఉంటాయి — ఖాతా అవసరం లేదు."
+                : "Everything stays in this browser — no account, no upload."}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={create}
+              disabled={busy}
+              className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-300 disabled:opacity-50"
+            >
+              {te ? "+ కొత్త ప్రాజెక్ట్" : "+ New project"}
+            </button>
+            <Link
+              href="/editor"
+              className="rounded-lg border border-neutral-700 px-4 py-2 text-sm text-neutral-300 hover:border-neutral-500"
+            >
+              {te ? "ఎడిటర్" : "Editor"}
+            </Link>
+          </div>
+        </header>
+
+        {usage.quota > 0 && (
+          <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+            <div className="flex items-center justify-between text-xs text-neutral-400">
+              <span>
+                {te ? "బ్రౌజర్ స్టోరేజ్" : "Browser storage"} ·{" "}
+                {formatBytes(usage.used)} / {formatBytes(usage.quota)}
+              </span>
+              <span>{Math.round(usedPct)}%</span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-800">
+              <div
+                className={`h-full ${usedPct > 85 ? "bg-red-400" : "bg-cyan-400"}`}
+                style={{ width: `${Math.max(2, usedPct)}%` }}
+              />
+            </div>
+            {usedPct > 85 && (
+              <p className="mt-1 text-[11px] text-amber-300">
+                {te
+                  ? "స్టోరేజ్ నిండుతోంది — పని కావని ప్రాజెక్ట్‌లను తొలగించండి."
+                  : "Storage is nearly full — delete projects you no longer need."}
+              </p>
+            )}
+          </div>
+        )}
+
+        {error && (
+          <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+            {error}
+          </p>
+        )}
+
+        {loading ? (
+          <p className="py-16 text-center text-sm text-neutral-500">
+            {te ? "లోడ్ అవుతోంది…" : "Loading…"}
+          </p>
+        ) : projects.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-neutral-700 py-16 text-center">
+            <p className="text-sm text-neutral-400">
+              {te ? "ఇంకా ప్రాజెక్ట్‌లు లేవు." : "No projects yet."}
+            </p>
+            <button
+              onClick={create}
+              disabled={busy}
+              className="mt-3 rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
+            >
+              {te ? "మొదటి ప్రాజెక్ట్ ప్రారంభించండి" : "Start your first project"}
+            </button>
+          </div>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {projects.map((p) => {
+              const hue = hueOf(p.id);
+              return (
+                <li
+                  key={p.id}
+                  className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/60"
+                >
+                  <button
+                    onClick={() => open(p.id)}
+                    className="block h-28 w-full text-left"
+                    style={{
+                      background: `linear-gradient(135deg, hsl(${hue} 70% 22%), hsl(${
+                        (hue + 60) % 360
+                      } 70% 12%))`,
+                    }}
+                    aria-label={`Open ${p.name}`}
+                  >
+                    <span className="flex h-full items-end justify-between p-3 text-[11px] text-white/70">
+                      <span>{p.aspect === "original" ? "AUTO" : p.aspect}</span>
+                      <span>
+                        {p.clips} {te ? "క్లిప్" : p.clips === 1 ? "clip" : "clips"} ·{" "}
+                        {formatDuration(p.duration)}
+                      </span>
+                    </span>
+                  </button>
+                  <div className="p-3">
+                    {renaming === p.id ? (
+                      <div className="flex gap-1">
+                        <input
+                          autoFocus
+                          value={draft}
+                          onChange={(e) => setDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void saveName(p.id);
+                            if (e.key === "Escape") setRenaming(null);
+                          }}
+                          className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-sm"
+                        />
+                        <button
+                          onClick={() => void saveName(p.id)}
+                          className="rounded bg-cyan-400 px-2 py-1 text-xs font-semibold text-black"
+                        >
+                          {te ? "సేవ్" : "Save"}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="truncate text-sm font-semibold">{p.name}</p>
+                    )}
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      {te ? "మార్చినది " : "Edited "}
+                      {relativeTime(p.updatedAt, now, te ? "te" : "en")}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1 text-[11px]">
+                      <button
+                        onClick={() => open(p.id)}
+                        disabled={busy}
+                        className="rounded bg-cyan-400/15 px-2 py-1 font-semibold text-cyan-300 hover:bg-cyan-400/25 disabled:opacity-50"
+                      >
+                        {te ? "తెరవండి" : "Open"}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setRenaming(p.id);
+                          setDraft(p.name);
+                        }}
+                        className="rounded bg-neutral-800 px-2 py-1 hover:bg-neutral-700"
+                      >
+                        {te ? "పేరు" : "Rename"}
+                      </button>
+                      <button
+                        onClick={() => void duplicate(p.id)}
+                        disabled={busy}
+                        className="rounded bg-neutral-800 px-2 py-1 hover:bg-neutral-700 disabled:opacity-50"
+                      >
+                        {te ? "కాపీ" : "Duplicate"}
+                      </button>
+                      <button
+                        onClick={() => void remove(p)}
+                        disabled={busy}
+                        className="rounded bg-neutral-800 px-2 py-1 text-red-300 hover:bg-red-500/20 disabled:opacity-50"
+                      >
+                        {te ? "తొలగించు" : "Delete"}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </main>
+  );
+}

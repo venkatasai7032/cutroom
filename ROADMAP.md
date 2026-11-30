@@ -209,3 +209,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Crash recovery** — a session marker plus one-minute autosnapshots:
       an unclean exit is detected on the next visit and the work is restored.
 - [x] **Shortcut tooltips** — timeline buttons show the live binding.
+
+- [x] **Project library** — projects live under `proj:<id>` with an id pointer
+      in localStorage; `/projects` lists them with rename / duplicate / delete
+      and a storage meter, and media blobs are garbage collected when no
+      project references them.

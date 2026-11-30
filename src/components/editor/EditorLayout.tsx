@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import AspectSelect from "./AspectSelect";
 import ExportButton from "./ExportButton";
@@ -13,6 +14,7 @@ import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
 import LangToggle from "./LangToggle";
 import CommandPalette from "./CommandPalette";
+import ProjectTitle from "./ProjectTitle";
 import ExportMonitor from "./ExportMonitor";
 
 type Sheet = "media" | "props" | null;
@@ -39,6 +41,7 @@ export default function EditorLayout() {
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />
           <div className="flex items-center gap-3">
+            <ProjectTitle />
             <button
               onClick={() => window.dispatchEvent(new Event("cutroom:palette"))}
               className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-400 hover:text-neutral-100"
@@ -46,6 +49,13 @@ export default function EditorLayout() {
             >
               ⌘K
             </button>
+            <Link
+              href="/projects"
+              className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-300 hover:border-cyan-400 hover:text-cyan-300"
+              title="All projects"
+            >
+              {lang === "te" ? "ప్రాజెక్ట్‌లు" : "Projects"}
+            </Link>
             <LangToggle />
             <PlanBadge />
             <AspectSelect />
@@ -96,6 +106,13 @@ export default function EditorLayout() {
           >
             ⌘K
           </button>
+          <Link
+            href="/projects"
+            className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-300"
+            aria-label="All projects"
+          >
+            {lang === "te" ? "ప్రాజెక్ట్‌లు" : "Projects"}
+          </Link>
           <LangToggle />
           <PlanBadge />
             <AspectSelect />

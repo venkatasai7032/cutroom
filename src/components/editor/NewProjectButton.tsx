@@ -1,6 +1,6 @@
 "use client";
 
-import { newProject } from "../../engine/persist";
+import { createProject } from "../../engine/persist";
 import { useEditorStore } from "../../store/editorStore";
 
 export default function NewProjectButton() {
@@ -13,10 +13,10 @@ export default function NewProjectButton() {
       onClick={() => {
         if (
           window.confirm(
-            "Start a new project? The current project will be removed from this browser."
+            "Start a new project? This one is kept in Your projects, so you can come back to it."
           )
         ) {
-          void newProject();
+          void createProject();
         }
       }}
       className="rounded border border-neutral-700 px-3 py-2 text-sm text-neutral-300 hover:border-red-400 hover:text-red-400"
