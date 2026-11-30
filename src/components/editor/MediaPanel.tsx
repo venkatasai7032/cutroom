@@ -6,6 +6,8 @@ import { fmtTime } from "../../lib/timeline";
 import CaptionsButton from "./CaptionsButton";
 import NewProjectButton from "./NewProjectButton";
 import AddImageButton from "./AddImageButton";
+import OnboardingCard from "./OnboardingCard";
+import RecipePanel from "./RecipePanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
@@ -122,9 +124,11 @@ export default function MediaPanel() {
       >
         + {t(lang, "addMusic")}
       </button>
+      <OnboardingCard />
       <AddImageButton />
       <AddVideoOverlayButton />
       <AddVideoLayerButton />
+      <RecipePanel />
       <BrandTemplatePanel />
       <AudioMixTools />
       <LutPanel />

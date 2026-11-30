@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { initPersistence, onSaveError } from "../../engine/persist";
 import { autoVersion } from "../../engine/versions";
 import { useLutStore } from "../../store/lutStore";
+import { useOnboardingStore } from "../../store/onboardingStore";
 import {
   parseMarker,
   shouldRecover,
@@ -22,6 +23,7 @@ export default function ProjectPersistence() {
       setTimeout(() => alive && setToast(""), 3500);
     };
     onSaveError(show);
+    useOnboardingStore.getState().hydrate();
     void useLutStore.getState().load();
 
     // Crash recovery: a marker survives an unclean exit. If it is recent, the

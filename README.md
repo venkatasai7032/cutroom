@@ -118,6 +118,12 @@ Open `/editor` and import a video. That's it.
   import them on another device
 - Crash recovery: the session marker survives a crash and the work comes back
   from the one-minute autosnapshot
+- Templates: six one-tap recipes (talking head, karaoke reel, product promo,
+  podcast clip, travel vlog, beat montage) set the format, look, transitions
+  and audio defaults
+- Demo project: “Try a demo project” draws three clips on-device with a canvas
+  and MediaRecorder, so the editor has something to play and export instantly
+- First-run checklist in the media panel tracks add → style → caption → export
 - Project library at `/projects`: many projects per browser with rename,
   duplicate, delete and a storage meter; autosave never overwrites them
 - Roll edits: hold Alt while dragging a clip edge to move the shared cut point

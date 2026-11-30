@@ -214,3 +214,11 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       in localStorage; `/projects` lists them with rename / duplicate / delete
       and a storage meter, and media blobs are garbage collected when no
       project references them.
+
+- [x] **Templates / recipes** — `src/lib/recipes.ts` holds six recipes as data
+      (aspect, look, transition, caption preset, audio defaults) and
+      `src/engine/recipes.ts` applies them in one undo step; validated by an
+      18-case harness.
+- [x] **Demo project + first-run checklist** — `src/engine/demo.ts` records
+      three canvas clips on-device, adds a title and applies a recipe; the
+      checklist in the media panel tracks add → style → caption → export.
