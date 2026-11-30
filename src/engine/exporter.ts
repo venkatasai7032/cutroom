@@ -24,7 +24,7 @@ import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
 import { applyChroma } from "../lib/chroma";
 import { drawFitted, type FitMode } from "../lib/fit";
 import { applyMask, maskFor } from "./cutout";
-import { applyShapeMask } from "../lib/mask";
+import { applyShapeMask, clipShapeMask } from "../lib/mask";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
 import { getSpeechEnvelope } from "./ducking";
@@ -463,7 +463,22 @@ async function drawOverlayLayers(
           const cut = await maskFor(sc, 512);
           applyMask(sctx, cut, cw, ch);
         }
-        if (o.mask?.enabled) applyShapeMask(sctx, cw, ch, o.mask, t - o.start);
+        if (o.mask?.enabled && (o.maskBlur ?? 0) > 0) {
+          const blurred = getPortraitScratch(cw, ch, 1);
+          const bctx = blurred.getContext("2d");
+          if (bctx) {
+            bctx.clearRect(0, 0, cw, ch);
+            bctx.filter = `blur(${blurRadius(o.maskBlur ?? 0, ch)}px)`;
+            bctx.drawImage(sc, 0, 0);
+            bctx.filter = "none";
+            sctx.save();
+            clipShapeMask(sctx, cw, ch, o.mask, t - o.start);
+            sctx.drawImage(blurred, 0, 0);
+            sctx.restore();
+          }
+        } else if (o.mask?.enabled) {
+          applyShapeMask(sctx, cw, ch, o.mask, t - o.start);
+        }
         source = sc;
         preFitted = true;
       }
@@ -619,6 +634,7 @@ async function drawSegComposited(
   videos: Map<string, HTMLVideoElement>
 ) {
   const portrait = seg.portraitBlur ?? 0;
+  const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
   if (!seg.cutout && !seg.mask?.enabled && portrait <= 0) {
     await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
     return;
@@ -656,14 +672,23 @@ async function drawSegComposited(
       }
     }
   }
-  if (seg.mask?.enabled) {
-    applyShapeMask(
-      sctx,
-      W,
-      H,
-      seg.mask,
-      Math.max(0, outputLocalAtSource(seg, sourceTime))
-    );
+  const local = Math.max(0, outputLocalAtSource(seg, sourceTime));
+  if (privacy && seg.mask) {
+    // Privacy blur: the shape selects what to hide, the rest stays sharp.
+    const blurred = getPortraitScratch(W, H, 0);
+    const bctx = blurred.getContext("2d");
+    if (bctx) {
+      bctx.clearRect(0, 0, W, H);
+      bctx.filter = `blur(${blurRadius(seg.maskBlur ?? 0, H)}px)`;
+      bctx.drawImage(sc, 0, 0);
+      bctx.filter = "none";
+      sctx.save();
+      clipShapeMask(sctx, W, H, seg.mask, local);
+      sctx.drawImage(blurred, 0, 0);
+      sctx.restore();
+    }
+  } else if (seg.mask?.enabled) {
+    applyShapeMask(sctx, W, H, seg.mask, local);
   }
   ctx.drawImage(sc, 0, 0);
 }

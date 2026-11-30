@@ -105,6 +105,8 @@ export default function PropertiesPanel() {
           value={o.mask}
           localTime={Math.max(0, playhead - o.start)}
           onChange={(mask) => updateOverlay(o.id, { mask })}
+          blur={o.maskBlur ?? 0}
+          onBlur={(v) => updateOverlay(o.id, { maskBlur: v })}
         />
         <CutoutControl
           active={!!o.cutout}
@@ -698,6 +700,8 @@ export default function PropertiesPanel() {
             value={seg.mask}
             localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}
             onChange={(mask) => updateSegment(seg.id, { mask })}
+            blur={seg.maskBlur ?? 0}
+            onBlur={(v) => updateSegment(seg.id, { maskBlur: v })}
           />
           <CutoutControl
             active={!!seg.cutout}

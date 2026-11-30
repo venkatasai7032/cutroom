@@ -111,6 +111,8 @@ export type Segment = {
   portraitBlur?: number;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
   mask?: Mask;
+  /** Blur the area inside the shape mask (0 - 100): privacy blur. */
+  maskBlur?: number;
   /** Freeform pen mask: a closed polygon in percent of the output frame. */
   pen?: PenPoint[];
   /** Plays this clip backwards (audio is muted). */
@@ -244,6 +246,8 @@ export type OverlayItem = {
   cutout?: boolean;
   /** Shape mask with optional keyframes. */
   mask?: Mask;
+  /** Blur inside the shape mask (0 - 100). */
+  maskBlur?: number;
   volume?: number;
   chroma?: Chroma;
   /** CSS / canvas blend mode, e.g. screen, multiply, overlay. */

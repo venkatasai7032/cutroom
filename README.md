@@ -108,6 +108,10 @@ Open `/editor` and import a video. That's it.
   template matching frame to frame on the device and writing keyframes
 - Media search: type “dog on a beach” and CLIP ranks your clips by what is in
   the picture; falls back to filename matching when the model is unavailable
+- Privacy blur: any shape mask can blur what is inside it (faces, plates,
+  number plates, bystanders) instead of cutting it out — segments and layers
+- Beat-matched ramps: “Match next beat” eases a clip's speed so it ends exactly
+  on the next beat marker
 - Roll edits: hold Alt while dragging a clip edge to move the shared cut point
   between two clips without changing the length of the sequence
 - Bookmarks: colour-coded markers on the ruler that snap, seek on click and

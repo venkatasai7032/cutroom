@@ -269,7 +269,8 @@ export default function PreviewPlayer() {
           (otherSeg.cutout ||
             otherSeg.mask?.enabled ||
             otherSeg.lutId ||
-            (otherSeg.portraitBlur ?? 0) > 0) && (
+            (otherSeg.portraitBlur ?? 0) > 0 ||
+            (otherSeg.maskBlur ?? 0) > 0) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
@@ -281,6 +282,7 @@ export default function PreviewPlayer() {
             lutStrength={(otherSeg.lutStrength ?? 100) / 100}
             subject={!!otherSeg.cutout}
             portraitBlur={otherSeg.portraitBlur ?? 0}
+            maskBlur={otherSeg.maskBlur ?? 0}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(
@@ -306,7 +308,8 @@ export default function PreviewPlayer() {
             (seg?.cutout ||
               seg?.mask?.enabled ||
               seg?.lutId ||
-              (seg?.portraitBlur ?? 0) > 0)
+              (seg?.portraitBlur ?? 0) > 0 ||
+              (seg?.maskBlur ?? 0) > 0)
               ? { opacity: 0 }
               : null),
           }}
@@ -316,7 +319,8 @@ export default function PreviewPlayer() {
           (seg.cutout ||
             seg.mask?.enabled ||
             seg.lutId ||
-            (seg.portraitBlur ?? 0) > 0) && (
+            (seg.portraitBlur ?? 0) > 0 ||
+            (seg.maskBlur ?? 0) > 0) && (
           <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
@@ -328,6 +332,7 @@ export default function PreviewPlayer() {
             lutStrength={(seg.lutStrength ?? 100) / 100}
             subject={!!seg.cutout}
             portraitBlur={seg.portraitBlur ?? 0}
+            maskBlur={seg.maskBlur ?? 0}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(fxCss),

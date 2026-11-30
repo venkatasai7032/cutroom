@@ -193,3 +193,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Colour bookmarks and clip context menu** — bookmarks snap, seek and
       delete; right-clicking a clip opens split / duplicate / copy / bookmark /
       delete.
+
+- [x] **Privacy blur** — `clipShapeMask` clips a blurred copy of the frame to
+      the shape mask, so the shape hides instead of cuts; works on clips and
+      layers, preview and export, with a face/plate preset.
+- [x] **Beat-matched speed ramps** — `src/lib/beatRamp.ts` bisects the speed
+      that makes a clip land on the next beat, easing in from normal speed;
+      exposed as “Match next beat” in the speed panel.

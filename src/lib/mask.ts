@@ -204,6 +204,37 @@ export function applyShapeMask(
   ctx.restore();
 }
 
+/**
+ * Clips the canvas to the mask shape. Used for "blur inside the mask" privacy
+ * work, where the shape selects what to hide rather than what to keep.
+ */
+export function clipShapeMask(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  mask: Mask,
+  local: number
+) {
+  const v = resolveMask(mask, local);
+  ctx.beginPath();
+  if (mask.shape === "linear") {
+    const len = Math.max(W, H) * 2.2;
+    ctx.translate((v.x / 100) * W, (v.y / 100) * H);
+    ctx.rotate((v.angle * Math.PI) / 180);
+    if (mask.invert) ctx.rect(-len / 2, 0, len, len / 2);
+    else ctx.rect(-len / 2, -len / 2, len, len / 2);
+  } else {
+    ctx.translate((v.x / 100) * W, (v.y / 100) * H);
+    ctx.rotate((v.rotation * Math.PI) / 180);
+    const rw = (v.w / 100) * W * 0.5;
+    const rh = (v.h / 100) * H * 0.5;
+    if (mask.shape === "circle") ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
+    else ctx.rect(-rw, -rh, rw * 2, rh * 2);
+  }
+  ctx.clip();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
 /** Outline of the mask for the editor overlay (canvas space). */
 export function maskPath(
   ctx: CanvasRenderingContext2D,

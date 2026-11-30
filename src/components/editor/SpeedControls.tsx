@@ -9,6 +9,9 @@ import {
   speedAt,
   type SpeedEase,
 } from "../../lib/speed";
+import { beatRampFor } from "../../lib/beatRamp";
+import { useProjectStore } from "../../store/projectStore";
+import { segStartOf } from "../../lib/xform";
 
 const W = 260;
 const H = 96;
@@ -33,6 +36,7 @@ export default function SpeedControls({ segId }: { segId: string }) {
   const setSpeedKeys = useEditorStore((s) => s.setSpeedKeys);
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const svgRef = useRef<SVGSVGElement>(null);
+  const beats = useProjectStore((s) => s.beats);
   const draftRef = useRef<SpeedKey[] | null>(null);
   const [draft, setDraft] = useState<SpeedKey[] | null>(null);
 
@@ -118,10 +122,30 @@ export default function SpeedControls({ segId }: { segId: string }) {
     return `${(p * W).toFixed(1)},${yFor(speedAt(keys, p)).toFixed(1)}`;
   });
 
+  function matchBeat() {
+    if (!seg) return;
+    const timeline = useEditorStore.getState().timeline;
+    const start = segStartOf(timeline, seg.id);
+    const res = beatRampFor(seg.end - seg.start, start, beats);
+    if (!res) return;
+    beginEdit();
+    setDraft(null);
+    setSpeedKeys(seg.id, res.keys);
+  }
+
   return (
     <div className="space-y-3 border-t border-neutral-800 pt-3">
       <div>
         <p className="font-semibold">Speed</p>
+        {beats.length > 0 && (
+          <button
+            onClick={matchBeat}
+            className="mt-1 w-full rounded bg-amber-400/20 px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-400/30"
+            title="Ease the speed so this clip ends exactly on the next beat"
+          >
+            ⏱ Match next beat ({beats.length} beats)
+          </button>
+        )}
         <div className="mt-1 grid grid-cols-5 gap-1">
           {[0.5, 1, 1.5, 2, 3].map((v) => (
             <button

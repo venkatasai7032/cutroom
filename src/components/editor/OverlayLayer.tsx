@@ -15,7 +15,8 @@ import { applyChroma } from "../../lib/chroma";
 import { resolveOverlay } from "../../lib/animation";
 import { CSS_OBJECT_FIT, drawFitted, type FitMode } from "../../lib/fit";
 import { applyMask, maskFor } from "../../engine/cutout";
-import { applyShapeMask, resolveMask, type Mask } from "../../lib/mask";
+import { applyShapeMask, clipShapeMask, resolveMask, type Mask } from "../../lib/mask";
+import { blurRadius } from "../../lib/portrait";
 import { useAiStore } from "../../store/aiStore";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -42,7 +43,7 @@ function VideoOverlay({
   const chroma = o.chroma?.enabled ? o.chroma : null;
   const cutout = !!o.cutout;
   const chromaOn = chroma !== null;
-  const enabled = chromaOn || cutout;
+  const enabled = chromaOn || cutout || !!o.mask?.enabled || (o.maskBlur ?? 0) > 0;
   const aiStatus = useAiStore((st) => st.status);
   const key = chroma
     ? `${chroma.color}|${chroma.similarity}|${chroma.smoothness}`
@@ -141,7 +142,23 @@ function VideoOverlay({
       ctx.drawImage(src, 0, 0);
       if (mask) applyMask(ctx, mask, cw, ch);
       const shape = useEditorStore.getState().overlays.find((x) => x.id === o.id)?.mask;
-      if (shape?.enabled) {
+      const shapeBlur =
+        useEditorStore.getState().overlays.find((x) => x.id === o.id)?.maskBlur ?? 0;
+      if (shape?.enabled && shapeBlur > 0) {
+        const t = useEditorStore.getState().playhead;
+        const bc = document.createElement("canvas");
+        bc.width = cw;
+        bc.height = ch;
+        const bctx = bc.getContext("2d");
+        if (bctx) {
+          bctx.filter = `blur(${blurRadius(shapeBlur, ch)}px)`;
+          bctx.drawImage(c, 0, 0);
+          ctx.save();
+          clipShapeMask(ctx, cw, ch, shape, t - o.start);
+          ctx.drawImage(bc, 0, 0);
+          ctx.restore();
+        }
+      } else if (shape?.enabled) {
         const t = useEditorStore.getState().playhead;
         applyShapeMask(ctx, cw, ch, shape, t - o.start);
       }
@@ -194,6 +211,7 @@ function ImageEffect({
   cutout,
   mask,
   localTime,
+  maskBlur = 0,
 }: {
   asset: OverlayAsset;
   fit: FitMode;
@@ -202,6 +220,7 @@ function ImageEffect({
   cutout: boolean;
   mask?: Mask;
   localTime: number;
+  maskBlur?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const status = useAiStore((s) => s.status);
@@ -225,7 +244,22 @@ function ImageEffect({
         if (cancelled) return;
         ctx.clearRect(0, 0, w, h);
         drawFitted(ctx, img, img.naturalWidth, img.naturalHeight, 0, 0, w, h, fit);
-        if (mask?.enabled) applyShapeMask(ctx, w, h, mask, localTime);
+        if (mask?.enabled && maskBlur > 0) {
+          const bc = document.createElement("canvas");
+          bc.width = w;
+          bc.height = h;
+          const bctx = bc.getContext("2d");
+          if (bctx) {
+            bctx.filter = `blur(${blurRadius(maskBlur, h)}px)`;
+            bctx.drawImage(c, 0, 0);
+            ctx.save();
+            clipShapeMask(ctx, w, h, mask, localTime);
+            ctx.drawImage(bc, 0, 0);
+            ctx.restore();
+          }
+        } else if (mask?.enabled) {
+          applyShapeMask(ctx, w, h, mask, localTime);
+        }
         if (cutout && status !== "error") {
           maskFor(c, 384)
             .then((m) => {
@@ -242,7 +276,7 @@ function ImageEffect({
     return () => {
       cancelled = true;
     };
-  }, [asset.url, fit, boxW, boxH, status, cutout, mask, localTime, maskKey]);
+  }, [asset.url, fit, boxW, boxH, status, cutout, mask, localTime, maskKey, maskBlur]);
 
   return <canvas ref={ref} className="h-full w-full" />;
 }
@@ -362,7 +396,7 @@ export default function OverlayLayer() {
                 boxH={h}
                 fit={fit}
               />
-            ) : o.cutout || o.mask?.enabled ? (
+            ) : o.cutout || o.mask?.enabled || (o.maskBlur ?? 0) > 0 ? (
               <ImageEffect
                 asset={a}
                 fit={fit}
@@ -370,6 +404,7 @@ export default function OverlayLayer() {
                 boxH={h}
                 cutout={!!o.cutout}
                 mask={o.mask}
+                maskBlur={o.maskBlur ?? 0}
                 localTime={playhead - o.start}
               />
             ) : (

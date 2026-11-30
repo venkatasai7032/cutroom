@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { applyMask, maskFor } from "../../engine/cutout";
-import { applyShapeMask, type Mask } from "../../lib/mask";
+import { applyShapeMask, clipShapeMask, type Mask } from "../../lib/mask";
 import { applyLut } from "../../lib/lutGl";
 import type { ParsedCube } from "../../lib/cube";
 import { drawFitted, type FitMode } from "../../lib/fit";
@@ -27,6 +27,7 @@ export default function EffectVideoCanvas({
   lutStrength = 1,
   subject = false,
   portraitBlur = 0,
+  maskBlur = 0,
   className,
   style,
 }: {
@@ -46,6 +47,8 @@ export default function EffectVideoCanvas({
   subject?: boolean;
   /** Blur the background behind the subject (0 - 100). */
   portraitBlur?: number;
+  /** Blur inside the shape mask (0 - 100), for privacy blur. */
+  maskBlur?: number;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -131,7 +134,26 @@ export default function EffectVideoCanvas({
         drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
         if (subject && subjectMask) applyMask(ctx, subjectMask, w, h);
       }
-      if (mask?.enabled) applyShapeMask(ctx, w, h, mask, localTime);
+      if (maskBlur > 0 && mask?.enabled) {
+        // Privacy blur: shape selects the area to blur, everything else is sharp.
+        if (!subjectCanvas.current) subjectCanvas.current = document.createElement("canvas");
+        const bc = subjectCanvas.current;
+        bc.width = w;
+        bc.height = h;
+        const bctx = bc.getContext("2d");
+        if (bctx) {
+          bctx.clearRect(0, 0, w, h);
+          bctx.filter = `blur(${blurRadius(maskBlur, h)}px)`;
+          bctx.drawImage(c, 0, 0);
+          bctx.filter = "none";
+          ctx.save();
+          clipShapeMask(ctx, w, h, mask, localTime);
+          ctx.drawImage(bc, 0, 0);
+          ctx.restore();
+        }
+      } else if (mask?.enabled) {
+        applyShapeMask(ctx, w, h, mask, localTime);
+      }
       if (lut) {
         const out = applyLut(c, w, h, lut, lutStrength);
         if (out) {
@@ -151,7 +173,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur]);
 
   return (
     <canvas

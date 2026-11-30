@@ -49,10 +49,15 @@ export default function MaskControls({
   value,
   localTime,
   onChange,
+  blur = 0,
+  onBlur,
 }: {
   value?: Mask;
   localTime: number;
   onChange: (mask: Mask | undefined) => void;
+  /** Blur inside the shape (0 - 100), for hiding faces or plates. */
+  blur?: number;
+  onBlur?: (v: number) => void;
 }) {
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const enabled = !!value?.enabled;
@@ -186,6 +191,44 @@ export default function MaskControls({
               />
               <span>Invert mask</span>
             </label>
+
+            {onBlur && (
+              <div>
+                <p className="mb-1 flex justify-between text-xs text-neutral-500">
+                  <span>Blur inside mask</span>
+                  <span>{Math.round(blur)}%</span>
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={blur}
+                  onPointerDown={beginEdit}
+                  onChange={(e) => onBlur(Number(e.target.value))}
+                  className="w-full accent-cyan-400"
+                />
+                <button
+                  onClick={() => {
+                    beginEdit();
+                    onChange({
+                      ...mask,
+                      enabled: true,
+                      shape: "circle",
+                      x: 50,
+                      y: 40,
+                      w: 30,
+                      h: 40,
+                      feather: 8,
+                    });
+                    onBlur(80);
+                  }}
+                  className="mt-1 w-full rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700"
+                >
+                  Face / plate blur preset
+                </button>
+              </div>
+            )}
 
             <div className="rounded bg-neutral-900/70 p-2">
               <p className="mb-1 flex justify-between text-[11px] text-neutral-500">
