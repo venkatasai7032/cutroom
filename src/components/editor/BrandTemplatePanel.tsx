@@ -70,6 +70,39 @@ export default function BrandTemplatePanel() {
     setMsg(`${t.name} applied. Undo brings the old look back.`);
   }
 
+  function saveHouseStyle() {
+    const st = useEditorStore.getState();
+    const seg = st.timeline.find((x) => x.fx);
+    if (!seg?.fx) {
+      setMsg("Apply a look to a clip first, then save it as your house style.");
+      return;
+    }
+    setKit({ look: seg.fx });
+    setMsg("House look saved — “Apply house style” puts it on every clip.");
+  }
+
+  function applyHouseStyle() {
+    const st = useEditorStore.getState();
+    if (st.timeline.length === 0) {
+      setMsg("Import a video first.");
+      return;
+    }
+    st.beginEdit();
+    if (kit.look) st.setAllFx(kit.look);
+    if (st.texts.length > 0) {
+      st.updateAllText({
+        color: kit.primary,
+        strokeColor: kit.secondary,
+        font: kit.bodyFont,
+      });
+    }
+    setMsg(
+      kit.look
+        ? "House style applied: look, brand colours and font."
+        : "Brand colours and font applied (no house look saved yet)."
+    );
+  }
+
   function applyBrandToCaptions() {
     const st = useEditorStore.getState();
     if (st.texts.length === 0) {
@@ -263,6 +296,23 @@ export default function BrandTemplatePanel() {
                 Reset
               </button>
             </div>
+          </div>
+
+          <div className="mt-2 grid grid-cols-2 gap-1">
+            <button
+              onClick={saveHouseStyle}
+              className="rounded bg-neutral-800 px-2 py-1.5 text-[11px] hover:bg-neutral-700"
+              title="Save the look on the selected clip as your brand look"
+            >
+              Save house look
+            </button>
+            <button
+              onClick={applyHouseStyle}
+              className="rounded bg-neutral-800 px-2 py-1.5 text-[11px] hover:bg-neutral-700"
+              title="Apply the saved look, colours and font to this project"
+            >
+              Apply house style
+            </button>
           </div>
 
           {msg && (

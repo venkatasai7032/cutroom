@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { Fx } from "./editorStore";
 
 export type BrandKit = {
   name: string;
@@ -10,6 +11,8 @@ export type BrandKit = {
   accent: string;
   headingFont: string;
   bodyFont: string;
+  /** Saved house look — the grade every clip should start from. */
+  look?: Partial<Fx>;
 };
 
 const KEY = "cutroom-brand-v1";
