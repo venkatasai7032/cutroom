@@ -10,6 +10,8 @@ export type ExportRequest = {
   format: "mp4" | "webm" | "gif";
   bitrate: number;
   fileName: string;
+  /** Only this portion of the timeline, in seconds. */
+  range?: { start: number; end: number } | null;
 };
 
 type ExportState = {
@@ -80,6 +82,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
                 fps: req.fps,
                 format: req.format,
                 bitrate: req.bitrate,
+                range: req.range ?? null,
                 onProgress,
                 isCancelled: () => cancelled,
                 isPaused: () => paused,

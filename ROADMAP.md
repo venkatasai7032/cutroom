@@ -341,3 +341,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       shortened clip, pins the new edges to the level that was there and drops
       the points that were trimmed off (10 cases); `splitAtPlayhead` already
       re-bases both halves.
+- [x] **Export a portion** — `src/lib/exportRange.ts` slices the timeline to an
+      in/out range (source times via the speed map, automation re-based, first
+      clip's transition dropped) and moves captions, music, overlays and
+      adjustment layers to the new zero (21 cases). The edit stays untouched.

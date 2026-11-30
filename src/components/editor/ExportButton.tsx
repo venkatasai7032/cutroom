@@ -48,6 +48,9 @@ export default function ExportButton() {
   const setDenoise = useProjectStore((s) => s.setDenoise);
   const timeline = useEditorStore((s) => s.timeline);
   const hasTimeline = timeline.length > 0;
+  const playhead = useEditorStore((s) => s.playhead);
+  const [rangeIn, setRangeIn] = useState<number | null>(null);
+  const [rangeOut, setRangeOut] = useState<number | null>(null);
 
   const duration = totalDuration(timeline);
   const bitrate = bitrateFor(shortSide, fps, quality);
@@ -79,6 +82,10 @@ export default function ExportButton() {
       format,
       bitrate,
       fileName,
+      range:
+        rangeIn !== null && rangeOut !== null && rangeOut - rangeIn > 0.3
+          ? { start: Math.min(rangeIn, rangeOut), end: Math.max(rangeIn, rangeOut) }
+          : null,
     });
   }
 
@@ -218,6 +225,49 @@ export default function ExportButton() {
                     ~{(bitrate / 1_000_000).toFixed(1)} Mbps · about{" "}
                     {sizeMb < 1 ? "<1" : Math.round(sizeMb)} MB for{" "}
                     {duration.toFixed(0)}s. No watermark, no signup.
+                  </p>
+                </div>
+
+                <div>
+                  <p className={label}>
+                    <span>Export portion</span>
+                    <span className="text-[10px] text-neutral-500">
+                      {rangeIn !== null && rangeOut !== null
+                        ? `${Math.min(rangeIn, rangeOut).toFixed(1)}s → ${Math.max(rangeIn, rangeOut).toFixed(1)}s`
+                        : "whole timeline"}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      disabled={busy}
+                      onClick={() => setRangeIn(playhead)}
+                      className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
+                    >
+                      ⟦ in at {playhead.toFixed(1)}s
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => setRangeOut(playhead)}
+                      className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
+                    >
+                      out at {playhead.toFixed(1)}s ⟧
+                    </button>
+                    {(rangeIn !== null || rangeOut !== null) && (
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          setRangeIn(null);
+                          setRangeOut(null);
+                        }}
+                        className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700 disabled:opacity-50"
+                      >
+                        ✕ whole
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+                    Export only the part you picked — music, captions and overlays
+                    move with it, and the edit itself is untouched.
                   </p>
                 </div>
 

@@ -1,6 +1,7 @@
 import type { AudioBufferSource } from "mediabunny";
 import {
   useEditorStore,
+  type Adjustment,
   type AudioClip,
   type AudioItem,
   type OverlayAsset,
@@ -20,6 +21,7 @@ import {
 import { audioWindow, needsMixer } from "../lib/jlCut";
 import { masterWindow } from "../lib/masterAudio";
 import { curveSamples, gainAt } from "../lib/volumeCurve";
+import { cleanRange, sliceProject, type Range } from "../lib/exportRange";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
 import { fxToCss } from "../lib/fx";
@@ -54,6 +56,8 @@ export type ExportOptions = {
   /** Target video bitrate in bits per second. */
   bitrate?: number;
   onProgress: (done: number, total: number, phase: string) => void;
+  /** Export only this portion of the timeline (seconds). */
+  range?: Range | null;
   /** Lets the UI hold the render between frames without losing progress. */
   isPaused?: () => boolean;
   isCancelled: () => boolean;
@@ -135,7 +139,12 @@ async function renderAudio(
   audioClips: AudioClip[],
   overlays: OverlayItem[],
   overlayAssets: OverlayAsset[],
-  opts: { only?: "all" | "dialogue" | "music"; normalize?: boolean } = {}
+  opts: {
+    only?: "all" | "dialogue" | "music";
+    normalize?: boolean;
+    /** Start of the exported range: the master camera moves with it. */
+    shift?: number;
+  } = {}
 ): Promise<AudioBuffer | null> {
   const sampleRate = 48000;
   const ctx = new AudioContext({ sampleRate });
@@ -368,7 +377,7 @@ async function renderAudio(
   if (masterLock && opts.only !== "music") {
     const lockBuf = decoded.get(masterLock.clipId);
     const win = lockBuf
-      ? masterWindow(total, masterLock.offset, lockBuf.duration)
+      ? masterWindow(total, masterLock.offset + (opts.shift ?? 0), lockBuf.duration)
       : null;
     if (lockBuf && win) {
       const src = off.createBufferSource();
@@ -777,7 +786,8 @@ async function renderFrame(
   timeline: Segment[],
   videos: Map<string, HTMLVideoElement>,
   texts: TextOverlay[],
-  rt: OverlayRuntime
+  rt: OverlayRuntime,
+  adjustments?: Adjustment[]
 ) {
   const bg = useProjectStore.getState();
   ctx.fillStyle = bg.bgKind === "colour" ? bg.bgColor : "#000";
@@ -857,7 +867,10 @@ async function renderFrame(
   }
 
   // Adjustment layers grade the composed video, under overlays and text.
-  const adjLayer = activeAt(useEditorStore.getState().adjustments, t);
+  const adjLayer = activeAt(
+    adjustments ?? useEditorStore.getState().adjustments,
+    t
+  );
   if (adjLayer && adjustmentActive(adjLayer.fx)) {
     const sc = getGradeScratch(W, H);
     const sctx = sc.getContext("2d", { willReadFrequently: true });
@@ -886,11 +899,30 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       "Export is not supported in this browser. Please use Chrome or Edge."
     );
   }
-  const { timeline, clips, texts, audio, audioClips, overlays, overlayAssets } =
-    useEditorStore.getState();
-  const total = totalDuration(timeline);
+  const stored = useEditorStore.getState();
+  const { clips, audioClips, overlayAssets } = stored;
+  let { timeline, texts, audio, overlays } = stored;
+  let adjustments = stored.adjustments;
+  let total = totalDuration(timeline);
   if (timeline.length === 0 || total <= 0) {
     throw new Error("The timeline is empty. Import a video first.");
+  }
+
+  const range = cleanRange(opts.range, total);
+  if (range) {
+    const sliced = sliceProject(
+      { timeline, texts, audio, overlays, adjustments, total },
+      range
+    );
+    if (sliced.timeline.length === 0) {
+      throw new Error("That range has no video in it.");
+    }
+    timeline = sliced.timeline;
+    texts = sliced.texts;
+    audio = sliced.audio;
+    overlays = sliced.overlays;
+    adjustments = sliced.adjustments;
+    total = sliced.duration;
   }
 
   const mb = await import("mediabunny");
@@ -955,7 +987,8 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       audio,
       audioClips,
       overlays,
-      overlayAssets
+      overlayAssets,
+      { shift: range?.start ?? 0 }
     );
 
     const webm = opts.format === "webm";
@@ -1020,7 +1053,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         return null;
       }
       const t = Math.min(i / opts.fps, total - 0.001);
-      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt);
+      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt, adjustments);
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
         opts.onProgress(i + 1, frames, "Rendering frames");
