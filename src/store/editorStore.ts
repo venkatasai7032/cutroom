@@ -356,6 +356,8 @@ type EditorState = {
   rollTrimSegment: (id: string, edge: "start" | "end", value: number) => void;
   setVolume: (id: string, volume: number) => void;
   updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
+  /** Multicam: repoints a segment at another angle and its source range. */
+  switchSegmentClip: (id: string, clipId: string, start: number, end: number) => void;
   toggleCutout: (id: string) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
   addAdjustment: (opts?: { start?: number; duration?: number; fx?: Fx }) => void;
@@ -784,6 +786,18 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         x.id === id ? { ...x, cutout: !x.cutout } : x
       ),
     })),
+
+  switchSegmentClip: (id, clipId, start, end) =>
+    set((s) => {
+      const seg = s.timeline.find((x) => x.id === id);
+      if (!seg || end - start < 0.05) return {};
+      return {
+        ...withHistory(s),
+        timeline: s.timeline.map((x) =>
+          x.id === id ? { ...x, clipId, start, end } : x
+        ),
+      };
+    }),
 
   updateSegment: (id, patch) =>
     set((s) => {

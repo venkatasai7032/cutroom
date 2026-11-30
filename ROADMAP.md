@@ -272,3 +272,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 
 - [x] **Project posters** — `src/engine/projectThumbs.ts` reads the first clip's
       blob and renders a 480px poster for each library card, one at a time.
+
+- [x] **Multicam switcher** — `src/lib/multicam.ts` maps a segment's source
+      range between camera clocks (14 cases); `buildAngles` syncs each angle's
+      loudness envelope to the master and `switchAngle` splits at the playhead
+      and repoints the following segment, with 1-9 shortcuts while playing.

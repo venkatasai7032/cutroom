@@ -17,6 +17,7 @@ import HistoryPanel from "./HistoryPanel";
 import { styleLatestSegment } from "../../engine/recipes";
 import StoryboardPanel from "./StoryboardPanel";
 import BackgroundPanel from "./BackgroundPanel";
+import MulticamPanel from "./MulticamPanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
@@ -160,6 +161,7 @@ export default function MediaPanel() {
       <AutoTools />
       <BeatTools />
       <CollabPanel />
+      <MulticamPanel />
       <BackgroundPanel />
       <StoryboardPanel />
       <HistoryPanel />

@@ -7,7 +7,7 @@ const RATE = 16000;
 const HOP = 0.02;
 
 /** Decodes a clip's audio into a mono 16 kHz buffer for comparison. */
-async function mono16k(url: string): Promise<Float32Array | null> {
+export async function mono16k(url: string): Promise<Float32Array | null> {
   try {
     const data = await (await fetch(url)).arrayBuffer();
     const ctx = new AudioContext();
@@ -29,12 +29,32 @@ async function mono16k(url: string): Promise<Float32Array | null> {
   }
 }
 
-async function envelopeOf(clip: Clip): Promise<Float32Array | null> {
+export async function envelopeOf(clip: Clip): Promise<Float32Array | null> {
   const mono = await mono16k(clip.url);
   return mono ? envelope(mono, RATE, HOP) : null;
 }
 
 export type SyncResult = { offset: number; score: number; previous: string };
+
+/**
+ * Offset (seconds) in `other` that lines up with time 0 of `master`, by
+ * comparing loudness envelopes. Null when the two do not share audio.
+ */
+export async function offsetBetween(
+  masterUrl: string,
+  otherUrl: string
+): Promise<{ offset: number; score: number } | null> {
+  const [a, b] = await Promise.all([envelopeOfUrl(masterUrl), envelopeOfUrl(otherUrl)]);
+  if (!a || !b) return null;
+  if (a.length < 20 || b.length < 20) return null;
+  const maxLag = Math.min(100, Math.min(a.length, b.length) - 2);
+  return syncOffsetSeconds(a, b, HOP, maxLag);
+}
+
+async function envelopeOfUrl(url: string): Promise<Float32Array | null> {
+  const mono = await mono16k(url);
+  return mono ? envelope(mono, RATE, HOP) : null;
+}
 
 /**
  * Aligns the segment's audio with the clip before it on the timeline: the

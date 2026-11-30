@@ -112,6 +112,8 @@ Open `/editor` and import a video. That's it.
   number plates, bystanders) instead of cutting it out — segments and layers
 - Beat-matched ramps: “Match next beat” eases a clip's speed so it ends exactly
   on the next beat marker
+- Multicam switcher: sync any number of cameras by their audio, then cut
+  between angles with the number keys while the timeline plays
 - Multicam audio sync: “Sync audio with previous clip” compares both clips'
   loudness envelopes on the device and shifts the in/out points to line up
 - Style packs: export your looks and project settings to one JSON file and
