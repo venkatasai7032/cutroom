@@ -11,7 +11,7 @@ import {
 import { useProjectStore } from "../store/projectStore";
 import { useUiStore } from "../store/uiStore";
 import type { AspectId } from "../lib/aspect";
-import { planSequence } from "../lib/sequencePlan";
+import { extractSequence, planSequence } from "../lib/sequencePlan";
 import { cleanMaster, type MasterAudio } from "../lib/masterAudio";
 import { dbDelete, dbGet, dbKeys, dbSet } from "../lib/db";
 import {
@@ -860,4 +860,52 @@ export async function insertProjectSequence(sourceId: string): Promise<{
     clips: segments.length,
     duration: plan.duration,
   };
+}
+
+/**
+ * Saves a run of clips (a folded sequence, or any selection) as its own project
+ * in the library. The media is shared by key, so this costs no extra storage,
+ * and the editor keeps working on the project that is already open.
+ */
+export async function saveSelectionAsProject(
+  segmentIds: string[],
+  name: string
+): Promise<{ ok: boolean; name?: string; duration?: number; error?: string }> {
+  await flushSave();
+  const st = useEditorStore.getState();
+  const extraction = extractSequence(st.timeline, segmentIds);
+  if (!extraction) return { ok: false, error: "Nothing selected." };
+  const clips = extraction.clipIds
+    .map((id) => st.clips.find((c) => c.id === id))
+    .filter((c): c is Clip => !!c);
+  if (clips.length !== extraction.clipIds.length) {
+    return { ok: false, error: "A clip file is missing." };
+  }
+  const taken = (await records()).map((r) => r.name ?? DEFAULT_NAME);
+  const id = newId();
+  const p = useProjectStore.getState();
+  const now = Date.now();
+  const record: SavedProject = {
+    version: 1,
+    id,
+    name: uniqueName(name.trim() || "Sequence", taken),
+    createdAtMs: now,
+    savedAtMs: now,
+    aspect: p.aspect,
+    clips: clips.map((c) => ({
+      id: c.id,
+      name: c.name,
+      width: c.width,
+      height: c.height,
+      duration: c.duration,
+    })),
+    audioClips: [],
+    timeline: extraction.segments,
+    texts: [],
+    audio: [],
+    bgKind: p.bgKind,
+    bgColor: p.bgColor,
+  };
+  await dbSet(projectKey(id), record);
+  return { ok: true, name: record.name, duration: extraction.duration };
 }

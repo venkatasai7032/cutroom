@@ -50,8 +50,8 @@ Open `/editor` and import a video. That's it.
 - Auto ducking: music drops under dialogue in the preview and the export,
   driven by an on-device speech envelope of the main track
 - Sequences: drop another project into the timeline as one named group (its
-  media is linked, not re-encoded), fold that group into a single bar on the
-  timeline, and undo it in one step
+  media is linked, not re-encoded), fold that group into a single bar, and save
+  a group back out as its own project — no media is ever copied
 - Volume line: draw the level straight onto a clip (add points, drag, remove),
   start from a preset (fade in / out / both, dip, swell, punch) and copy it to
   every clip in one step —

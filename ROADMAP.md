@@ -326,3 +326,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Volume presets** — six shapes (13 cases) plus "all clips" in one undoable
       step; the editor, the Web Audio mixer and the exporter all read the same
       points, so a preset sounds identical everywhere.
+- [x] **Sequences out** — `extractSequence` pulls a run of clips out of the
+      timeline with its group markings dropped (6 cases); the media is shared by
+      key, so saving a sequence as a project costs no extra storage and leaves
+      the open project untouched.

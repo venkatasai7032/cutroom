@@ -5,7 +5,9 @@ import {
   currentProject,
   insertProjectSequence,
   listProjects,
+  saveSelectionAsProject,
 } from "../../engine/persist";
+import { useEditorStore } from "../../store/editorStore";
 import { formatDuration } from "../../lib/projects";
 import { useUiStore } from "../../store/uiStore";
 
@@ -20,6 +22,43 @@ export default function SequencePanel() {
   const [rows, setRows] = useState<{ id: string; name: string; duration: number }[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const timeline = useEditorStore((s) => s.timeline);
+
+  // Groups already on this timeline, so a sequence can be saved back out.
+  const groups: { key: string; name: string; ids: string[]; duration: number }[] = [];
+  for (const seg of timeline) {
+    if (!seg.groupId) continue;
+    const last = groups[groups.length - 1];
+    if (last && last.key === seg.groupId) {
+      last.ids.push(seg.id);
+      last.duration += Math.max(0, (seg.end - seg.start) / (seg.speed ?? 1));
+    } else {
+      groups.push({
+        key: seg.groupId,
+        name: seg.groupName?.trim() || "Sequence",
+        ids: [seg.id],
+        duration: Math.max(0, (seg.end - seg.start) / (seg.speed ?? 1)),
+      });
+    }
+  }
+
+  const saveGroup = async (g: { name: string; ids: string[] }) => {
+    setBusy(true);
+    try {
+      const res = await saveSelectionAsProject(g.ids, g.name);
+      setMsg(
+        res.ok
+          ? te
+            ? `“${res.name}” ప్రాజెక్ట్‌గా సేవ్ అయింది — లైబ్రరీలో చూడండి.`
+            : `Saved “${res.name}” to the library.`
+          : te
+            ? `సేవ్ కాలేదు: ${res.error ?? "?"}`
+            : `Could not save: ${res.error ?? "?"}`
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -90,6 +129,28 @@ export default function SequencePanel() {
               <span className="shrink-0 text-cyan-300">＋</span>
             </button>
           ))
+        )}
+        {groups.length > 0 && (
+          <div className="space-y-1 border-t border-neutral-800 pt-1">
+            <p className="text-[10px] font-semibold text-neutral-300">
+              {te ? "ఈ టైమ్‌లైన్ సీక్వెన్స్‌లు" : "Sequences in this timeline"}
+            </p>
+            {groups.map((g) => (
+              <button
+                key={g.key}
+                disabled={busy}
+                onClick={() => void saveGroup(g)}
+                className="flex w-full items-center gap-2 rounded border border-neutral-800 px-2 py-1 text-left text-[11px] hover:border-cyan-400 disabled:opacity-50"
+                title="Save this run as a project of its own"
+              >
+                <span className="truncate">▦ {g.name}</span>
+                <span className="ml-auto shrink-0 font-mono text-[10px] text-neutral-500">
+                  {formatDuration(g.duration)}
+                </span>
+                <span className="shrink-0 text-cyan-300">⤓</span>
+              </button>
+            ))}
+          </div>
         )}
         <p className="text-[10px] leading-snug text-neutral-500">
           {te

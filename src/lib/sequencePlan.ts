@@ -70,3 +70,39 @@ export function planSequence(opts: {
   );
   return { clipMap, segments, groupId, duration };
 }
+
+export type Extraction = {
+  segments: Segment[];
+  clipIds: string[];
+  duration: number;
+};
+
+/**
+ * Pulls a run of clips out of the timeline as a project of its own: the group
+ * markings are dropped (there is nothing to group inside a fresh project) and
+ * the clips are listed once, in the order they are used.
+ */
+export function extractSequence(
+  timeline: Segment[],
+  ids: string[]
+): Extraction | null {
+  const want = new Set(ids);
+  const segments = timeline
+    .filter((seg) => want.has(seg.id))
+    .map((seg) => {
+      const copy = { ...seg } as Segment;
+      delete copy.groupId;
+      delete copy.groupName;
+      return copy;
+    });
+  if (segments.length === 0) return null;
+  const clipIds: string[] = [];
+  for (const seg of segments) {
+    if (!clipIds.includes(seg.clipId)) clipIds.push(seg.clipId);
+  }
+  const duration = segments.reduce(
+    (a, seg) => a + Math.max(0, (seg.end - seg.start) / (seg.speed ?? 1)),
+    0
+  );
+  return { segments, clipIds, duration };
+}
