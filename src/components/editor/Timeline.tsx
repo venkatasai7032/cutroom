@@ -1009,6 +1009,21 @@ export default function Timeline() {
                         color="#34d399"
                       />
                     )}
+                    {a.volumeKeys && a.volumeKeys.length > 0 && (
+                      <svg
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-5 w-full opacity-80"
+                      >
+                        <path
+                          d={curvePath(a.volumeKeys, a.volume ?? 1)}
+                          fill="none"
+                          stroke="#facc15"
+                          strokeWidth="1.5"
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      </svg>
+                    )}
                     <span className="relative block truncate pr-2">
                       {clip?.name ?? "Audio"}
                     </span>
