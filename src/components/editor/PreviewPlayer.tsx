@@ -22,6 +22,7 @@ import TextLayer from "./TextLayer";
 import EffectVideoCanvas from "./EffectVideoCanvas";
 import { withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
+import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -35,6 +36,16 @@ export default function PreviewPlayer() {
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const aspect = useProjectStore((s) => s.aspect);
   const luts = useLutStore((s) => s.luts);
+  const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
+
+  // Dialogue EQ runs in the browser on the preview element, so what you hear
+  // matches the export. Attach once per element, then just re-tune the chain.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (voiceEnhance) attachVoiceEq(v);
+    setPreviewVoiceEq(voiceEnhance);
+  }, [voiceEnhance]);
 
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;

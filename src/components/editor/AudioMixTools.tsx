@@ -7,6 +7,8 @@ import { getSpeechEnvelope } from "../../engine/ducking";
 export default function AudioMixTools() {
   const duck = useProjectStore((s) => s.duckMusic);
   const setDuck = useProjectStore((s) => s.setDuckMusic);
+  const voice = useProjectStore((s) => s.voiceEnhance);
+  const setVoice = useProjectStore((s) => s.setVoiceEnhance);
   const [msg, setMsg] = useState("");
 
   return (
@@ -44,6 +46,21 @@ export default function AudioMixTools() {
         </span>
       </label>
       {msg && <p className="mt-1 text-[11px] text-neutral-500">{msg}</p>}
+      <label className="mt-2 flex items-start gap-2 border-t border-neutral-800 pt-2 text-xs">
+        <input
+          type="checkbox"
+          checked={voice}
+          onChange={(e) => setVoice(e.target.checked)}
+          className="mt-0.5 accent-cyan-400"
+        />
+        <span>
+          <span className="font-semibold">Enhance voice</span>
+          <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">
+            Cuts rumble and mud, lifts presence and air, then levels the dialogue
+            on clips and video overlays. Same chain in preview and export.
+          </span>
+        </span>
+      </label>
     </div>
   );
 }

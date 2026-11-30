@@ -51,6 +51,8 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Voice enhance: a dialogue chain (rumble cut, mud dip, presence and air lift,
+  gentle levelling) applied to clip and overlay audio in the preview and export
 - Scene detection: finds shot changes on-device, drops them as violet markers
   that snap, and cuts the timeline at every scene in one click
 

@@ -29,6 +29,7 @@ import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText } from "./textRender";
 import { getSpeechEnvelope } from "./ducking";
 import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
+import { buildVoiceChain } from "../lib/voiceEq";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
@@ -183,6 +184,12 @@ async function renderAudio(
     }
   };
 
+  // Dialogue chain (shared by every talking source) for voice enhance.
+  const voiceOn = useProjectStore.getState().voiceEnhance;
+  const voiceChain = buildVoiceChain(off, voiceOn);
+  const voiceOut: AudioNode = voiceChain.output;
+  voiceOut.connect(off.destination);
+
   let duckCurve: Float32Array | null = null;
   let duckHop = 0.05;
   if (useProjectStore.getState().duckMusic) {
@@ -221,13 +228,13 @@ async function renderAudio(
         }
         src.playbackRate.setValueCurveAtTime(curve, at, outDur);
         src.connect(gain);
-        gain.connect(off.destination);
+        gain.connect(voiceChain.input);
         src.start(at, seg.start);
         src.stop(at + outDur);
       } else {
         src.playbackRate.value = seg.speed ?? 1;
         src.connect(gain);
-        gain.connect(off.destination);
+        gain.connect(voiceChain.input);
         src.start(at, seg.start, dur);
       }
     }
@@ -266,7 +273,7 @@ async function renderAudio(
     const gain = off.createGain();
     gain.gain.value = o.volume ?? 1;
     src.connect(gain);
-    gain.connect(off.destination);
+    gain.connect(voiceChain.input);
     src.start(o.start, o.offset, dur);
   }
   return off.startRendering();

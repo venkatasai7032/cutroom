@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Voice enhance** — broadcast-style EQ + levelling on dialogue, shared by
+      the preview and the export.
 - [x] **Scene detection** — frame-difference scanning drops scene markers on
       the ruler and can cut the timeline at every shot.
 - [x] **LUT import** — `.cube` (1D / 3D) looks applied per clip with a WebGL2
