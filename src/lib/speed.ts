@@ -24,9 +24,26 @@ export type { SpeedKey };
 export const MIN_SPEED = 0.0625;
 export const MAX_SPEED = 16;
 
+export type SpeedEase = "linear" | "smooth" | "in" | "out";
+
+/** Easing between two speed keys — the "bezier handles" of a speed ramp. */
+export function easeFactor(t: number, ease?: SpeedEase): number {
+  const x = clamp(t, 0, 1);
+  switch (ease) {
+    case "linear":
+      return x;
+    case "in":
+      return x * x;
+    case "out":
+      return 1 - (1 - x) * (1 - x);
+    case "smooth":
+    default:
+      return x * x * (3 - 2 * x);
+  }
+}
+
 const SAMPLES = 129;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const smooth = (p: number) => p * p * (3 - 2 * p);
 
 export function normalizeKeys(
   keys?: SpeedKey[] | null
@@ -36,6 +53,7 @@ export function normalizeKeys(
     .map((k) => ({
       p: clamp(Number.isFinite(k.p) ? k.p : 0, 0, 1),
       v: clamp(Number.isFinite(k.v) ? k.v : 1, MIN_SPEED, MAX_SPEED),
+      ease: k.ease,
     }))
     .sort((a, b) => a.p - b.p);
   const out: SpeedKey[] = [];
@@ -62,7 +80,7 @@ export function speedAt(keys: SpeedKey[], p: number): number {
     const a = keys[i];
     const b = keys[i + 1];
     if (p >= a.p && p <= b.p) {
-      const f = smooth((p - a.p) / Math.max(1e-9, b.p - a.p));
+      const f = easeFactor((p - a.p) / Math.max(1e-9, b.p - a.p), a.ease);
       return a.v + (b.v - a.v) * f;
     }
   }
@@ -184,7 +202,11 @@ function resample(keys: SpeedKey[], from: number, to: number): SpeedKey[] {
   const out: SpeedKey[] = [];
   for (let i = 0; i <= steps; i++) {
     const p = from + (span * i) / steps;
-    out.push({ p: i / steps, v: speedAt(keys, p) });
+    out.push({
+      p: i / steps,
+      v: speedAt(keys, p),
+      ease: keys[Math.min(keys.length - 1, Math.floor(p * (keys.length - 1)))].ease,
+    });
   }
   return out;
 }

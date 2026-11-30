@@ -51,6 +51,7 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Speed curve easing: linear, smooth, ease-in or ease-out between ramp keys
 - Compound clips: a named group shows as one bar on the timeline and selects
   together
 - Clip reordering: drag the ⠿ grip on a clip to move it anywhere in the timeline

@@ -3,7 +3,12 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useEditorStore, type SpeedKey } from "../../store/editorStore";
 import { segDur } from "../../lib/timeline";
-import { SPEED_PRESETS, normalizeKeys, speedAt } from "../../lib/speed";
+import {
+  SPEED_PRESETS,
+  normalizeKeys,
+  speedAt,
+  type SpeedEase,
+} from "../../lib/speed";
 
 const W = 260;
 const H = 96;
@@ -219,6 +224,33 @@ export default function SpeedControls({ segId }: { segId: string }) {
         <div className="mt-1 flex items-center justify-between text-[10px] text-neutral-500">
           <span>Drag points · double-click to add</span>
           <span>{ramped ? "ramp on" : "constant"}</span>
+        </div>
+
+        <div className="mt-1 grid grid-cols-4 gap-1">
+          {(["linear", "smooth", "in", "out"] as SpeedEase[]).map((e) => {
+            const active = ramped && keys[0]?.ease === e;
+            return (
+              <button
+                key={e}
+                disabled={!ramped}
+                onClick={() => {
+                  beginEdit();
+                  setSpeedKeys(
+                    segId,
+                    keys.map((k) => ({ ...k, ease: e }))
+                  );
+                }}
+                className={`rounded px-1 py-1 text-[10px] ${
+                  active
+                    ? "bg-cyan-400 text-black"
+                    : "bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40"
+                }`}
+                title="Speed curve between keys"
+              >
+                {e === "in" ? "ease in" : e === "out" ? "ease out" : e}
+              </button>
+            );
+          })}
         </div>
 
         <div className="mt-2 grid grid-cols-3 gap-1">

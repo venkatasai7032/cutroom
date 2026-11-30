@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Speed bezier curves** — per-ramp easing handles (linear / smooth /
+      ease-in / ease-out) that survive splits and slicing.
 - [x] **Compound clips (nesting)** — grouped clips show as one named bar and act
       as a single unit.
 - [x] **Track drag** — drag a clip's grip to reorder the timeline.

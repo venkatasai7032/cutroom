@@ -203,7 +203,9 @@ export type Chroma = {
 export type Easing = "ease" | "linear" | "ease-in" | "ease-out";
 
 /** A point on a speed ramp: progress through the source clip and the speed. */
-export type SpeedKey = { p: number; v: number };
+export type SpeedEase = "linear" | "smooth" | "in" | "out";
+
+export type SpeedKey = { p: number; v: number; ease?: SpeedEase };
 
 export type Keyframe = {
   t: number;
