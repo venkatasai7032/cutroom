@@ -238,3 +238,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       24/24 harness cases including tampering, expiry and foreign signatures.
 - [x] **Help drawer + pricing/FAQ on the landing page** — `HelpButton` shows
       the tour, the live bindings cheat sheet and where the data lives.
+
+- [x] **House style** — the brand kit now stores a look (`BrandKit.look`) and
+      “Apply house style” puts the look, brand colours and font on the project.
