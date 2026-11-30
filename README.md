@@ -68,7 +68,8 @@ Open `/editor` and import a video. That's it.
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
 - Track locks: V / A / T chips lock the picture, music or text track against
-  trims, moves, splits and deletes — handy on a finished edit
+  trims, moves, splits and deletes — a refused edit says so in a toast instead
+  of silently doing nothing
 - Export portion: press I / O (or the buttons) to mark in/out at the playhead —
   drag the marks on the ruler to adjust them —
   the range is shaded on the timeline and exports just that part (GIF too) —

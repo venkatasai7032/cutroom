@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useProjectStore } from "./projectStore";
+import { useUiStore } from "./uiStore";
 import { resolveOverlay, type Pose } from "../lib/animation";
 import {
   DEFAULT_XF,
@@ -441,6 +442,22 @@ type EditorState = {
   travelTo: (index: number) => void;
 };
 
+/** Tells the viewer why an edit did nothing, in their language. */
+const refuseLocked = (kind: "video" | "music" | "text") => {
+  const te = useUiStore.getState().lang === "te";
+  const track =
+    kind === "video" ? (te ? "వీడియో" : "picture") : kind === "music" ? (te ? "మ్యూజిక్" : "music") : te ? "టెక్స్ట్" : "text";
+  const chip = kind === "video" ? "V" : kind === "music" ? "A" : "T";
+  useUiStore
+    .getState()
+    .notify(
+      te
+        ? `${track} ట్రాక్ లాక్ ఉంది — 🔓 ${chip} నొక్కి తెరవండి.`
+        : `The ${track} track is locked — unlock ${chip} to edit.`
+    );
+  return {};
+};
+
 const snap = (s: EditorState): Snapshot => ({
   timeline: s.timeline,
   texts: s.texts,
@@ -650,7 +667,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   moveSegment: (id, toIndex) =>
     set((s) => {
-      if (useProjectStore.getState().locks.video) return {};
+      if (useProjectStore.getState().locks.video) return refuseLocked("video");
       const from = s.timeline.findIndex((x) => x.id === id);
       if (from < 0) return {};
       const to = Math.max(0, Math.min(s.timeline.length - 1, toIndex));
@@ -754,15 +771,15 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   deleteSelected: () =>
     set((s) => {
       const locks = useProjectStore.getState().locks;
-      if (s.selectedTextId && locks.text) return {};
-      if (s.selectedAudioId && locks.music) return {};
+      if (s.selectedTextId && locks.text) return refuseLocked("text");
+      if (s.selectedAudioId && locks.music) return refuseLocked("music");
       if (
         !s.selectedTextId &&
         !s.selectedAudioId &&
         !s.selectedOverlayId &&
         locks.video
       ) {
-        return {};
+        return refuseLocked("video");
       }
       if (s.selectedTextId) {
         return {
@@ -801,7 +818,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   beginEdit: () => set((s) => withHistory(s)),
 
   rollTrimSegment: (id, edge, value) => {
-    if (useProjectStore.getState().locks.video) return;
+    if (useProjectStore.getState().locks.video) {
+      refuseLocked("video");
+      return;
+    }
     set((s) => ({ timeline: rollEdit(s.timeline, id, edge, value) }));
   },
 

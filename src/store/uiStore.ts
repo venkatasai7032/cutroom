@@ -37,11 +37,17 @@ type UiState = {
   /** Name of the project that is open in the editor. */
   projectName: string;
   setProjectName: (name: string) => void;
+  /** Short-lived message shown bottom-centre (lock refusals, hints). */
+  notice: string;
+  notify: (message: string) => void;
+  clearNotice: () => void;
   bindings: Bindings;
   setBinding: (action: ActionId, combo: string) => void;
   resetBindings: () => void;
   hydrate: () => void;
 };
+
+let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useUiStore = create<UiState>((set) => ({
   lang: "en",
@@ -65,6 +71,16 @@ export const useUiStore = create<UiState>((set) => ({
   },
   projectName: "",
   setProjectName: (projectName) => set({ projectName }),
+  notice: "",
+  notify: (message) => {
+    set({ notice: message });
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => set({ notice: "" }), 3200);
+  },
+  clearNotice: () => {
+    if (noticeTimer) clearTimeout(noticeTimer);
+    set({ notice: "" });
+  },
   bindings: DEFAULT_BINDINGS,
   setBinding: (action, combo) =>
     set((s) => {

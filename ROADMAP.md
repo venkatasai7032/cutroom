@@ -351,3 +351,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Track locks** — per-track locks stored with the project (V / A / T in the
       timeline toolbar); the store refuses trims, rolls, moves, splits and
       deletes while a track is locked, so shortcuts cannot sneak past it.
+- [x] **Refusal toast** — `uiStore.notify` shows a short bilingual message
+      bottom-centre (a shared `Notice` component) whenever a locked track turns
+      an edit down, so a shortcut never fails without an explanation.
