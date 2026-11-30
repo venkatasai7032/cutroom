@@ -60,6 +60,8 @@ Open `/editor` and import a video. That's it.
   sync over a BroadcastChannel and media comes from the local cache
 - Phone layout: bottom tab sheets, taller transport buttons, pinch-to-zoom on the
   timeline and safe-area spacing
+- Stabilise: frame-to-frame motion is estimated at 96px and baked into transform
+  keyframes with a small zoom, all on the device
 - Split-screen presets: side-by-side, stacked or picture-in-picture between a clip
   and its top layer
 - GIF export: animated GIFs rendered and LZW-encoded in the browser, with no

@@ -42,6 +42,8 @@ speed. This is the plan.
       BroadcastChannel with peer count, no server and no upload.
 - [x] **Mobile & touch** — responsive sheets, touch-sized controls, pinch zoom,
       safe-area insets and a proper mobile viewport.
+- [x] **Stabilisation** — 96px luma motion estimation, smoothed camera path and
+      correction keyframes, with a Remove motion button.
 - [x] **Split-screen presets** — one click lays the clip and a layer out as
       side-by-side, stacked or picture-in-picture.
 - [x] **GIF export** — a built-in GIF89a/LZW encoder with a 3-3-2 palette renders
