@@ -406,6 +406,8 @@ type EditorState = {
   replaceTimeline: (timeline: Segment[]) => void;
   undo: () => void;
   redo: () => void;
+  /** Jumps to a point in the undo stack (0 = oldest step, past.length = now). */
+  travelTo: (index: number) => void;
 };
 
 const snap = (s: EditorState): Snapshot => ({
@@ -496,7 +498,7 @@ function sliceTimeline(timeline: Segment[], cuts: number[]): Segment[] {
   return out;
 }
 
-export const useEditorStore = create<EditorState>((set) => ({
+export const useEditorStore = create<EditorState>((set, get) => ({
   clips: [],
   timeline: [],
   texts: [],
@@ -1684,6 +1686,19 @@ export const useEditorStore = create<EditorState>((set) => ({
         selectedOverlayId: item.id,
       };
     }),
+
+  travelTo: (index) => {
+    const target = Math.max(0, Math.min(index, get().past.length));
+    let diff = get().past.length - target;
+    while (diff > 0) {
+      get().undo();
+      diff--;
+    }
+    while (diff < 0) {
+      get().redo();
+      diff++;
+    }
+  },
 
   undo: () =>
     set((s) => {

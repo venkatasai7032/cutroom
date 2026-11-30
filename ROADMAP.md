@@ -248,3 +248,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 - [x] **Record + drop import** — `RecordMediaButton` records camera or screen
       through MediaRecorder into the timeline; `DropImport` accepts dropped
       video, audio and images anywhere in the editor.
+
+- [x] **Named history** — `src/lib/history.ts` diffs neighbouring snapshots into
+      labels (“Trimmed a clip”, “Changed the look”); `travelTo(index)` jumps the
+      undo stack and `HistoryPanel` lists the steps (26 cases).
+- [x] **Auto colour match** — `src/lib/colorMatch.ts` turns two frame averages
+      into brightness / temperature / tint / saturation nudges, and
+      `matchToPreviousClip` samples both clips on-device (19 cases).

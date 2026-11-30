@@ -126,6 +126,9 @@ Open `/editor` and import a video. That's it.
 - House style: save the look on any clip to the brand kit and re-apply it with
   the brand colours and font in one click
 - Help drawer: four-step tour, live shortcut cheat sheet and the privacy note
+- History panel: every undo step with a plain-language name, click to jump back
+  or forward to it
+- Colour match: grade a shot to match the one before it, sampled on-device
 - Batch export: render the same edit for Reels, feed, portrait and YouTube in
   one run, with per-format progress and downloads
 - Record: camera or screen capture straight into the timeline, and drop video /
