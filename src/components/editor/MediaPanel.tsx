@@ -11,6 +11,8 @@ import RecipePanel from "./RecipePanel";
 import StorageMeter from "./StorageMeter";
 import MagicEditButton from "./MagicEditButton";
 import LicensePanel from "./LicensePanel";
+import BatchExportPanel from "./BatchExportPanel";
+import RecordMediaButton from "./RecordMediaButton";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
 import AutoTools from "./AutoTools";
 import BeatTools from "./BeatTools";
@@ -130,6 +132,7 @@ export default function MediaPanel() {
       <StorageMeter />
       <MagicEditButton />
       <OnboardingCard />
+      <RecordMediaButton />
       <AddImageButton />
       <AddVideoOverlayButton />
       <AddVideoLayerButton />
@@ -153,6 +156,7 @@ export default function MediaPanel() {
       <BeatTools />
       <CollabPanel />
       <VersionPanel />
+      <BatchExportPanel />
       <LicensePanel />
       <ProjectBackup />
       <NewProjectButton />

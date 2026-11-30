@@ -241,3 +241,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 
 - [x] **House style** — the brand kit now stores a look (`BrandKit.look`) and
       “Apply house style” puts the look, brand colours and font on the project.
+
+- [x] **Batch export** — `src/engine/batchExport.ts` renders the project once
+      per aspect (9:16, 1:1, 4:5, 16:9), restoring the project aspect afterwards;
+      bitrate and file naming moved to `src/lib/exportQuality.ts` (11 cases).
+- [x] **Record + drop import** — `RecordMediaButton` records camera or screen
+      through MediaRecorder into the timeline; `DropImport` accepts dropped
+      video, audio and images anywhere in the editor.

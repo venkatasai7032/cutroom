@@ -8,6 +8,7 @@ import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
 import { useProjectStore } from "../../store/projectStore";
 import { PLAN_LIMITS } from "../../lib/plans";
+import { bitrateFor, exportFileName, QUALITIES, type QualityId } from "../../lib/exportQuality";
 import { totalDuration } from "../../lib/timeline";
 import { useExportStore } from "../../store/exportStore";
 
@@ -19,20 +20,13 @@ const RESOLUTIONS = [
   { value: 2160, label: "4K · Pro" },
 ];
 
-const QUALITIES = [
-  { id: "small", label: "Small file", bpp: 0.05 },
-  { id: "balanced", label: "Balanced", bpp: 0.09 },
-  { id: "high", label: "High", bpp: 0.14 },
-  { id: "max", label: "Max", bpp: 0.2 },
-] as const;
-
 export default function ExportButton() {
   const lang = useUiStore((s) => s.lang);
   const [open, setOpen] = useState(false);
   const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
   const [format, setFormat] = useState<"mp4" | "webm" | "gif">("mp4");
-  const [quality, setQuality] = useState<(typeof QUALITIES)[number]["id"]>("high");
+  const [quality, setQuality] = useState<QualityId>("high");
   const [audioBusy, setAudioBusy] = useState(false);
   const [audioMsg, setAudioMsg] = useState("");
   const startExport = useExportStore((s) => s.start);
@@ -56,8 +50,7 @@ export default function ExportButton() {
   const hasTimeline = timeline.length > 0;
 
   const duration = totalDuration(timeline);
-  const q = QUALITIES.find((x) => x.id === quality) ?? QUALITIES[2];
-  const bitrate = Math.round(shortSide * shortSide * fps * q.bpp);
+  const bitrate = bitrateFor(shortSide, fps, quality);
   const sizeMb = useMemo(
     () => (bitrate * Math.max(1, duration)) / 8 / 1_000_000,
     [bitrate, duration]
@@ -73,8 +66,7 @@ export default function ExportButton() {
     setShortSide(v);
   }
 
-  const fileName =
-    format === "gif" ? "cutroom-animation.gif" : `cutroom-${shortSide}p.${format}`;
+  const fileName = exportFileName(shortSide, format);
 
   function start() {
     if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {

@@ -6,6 +6,7 @@
  * just enough material for a first-run user to press play and export.
  */
 import { createProject } from "./persist";
+import { pickMimeType } from "../lib/recorder";
 import { applyRecipe } from "./recipes";
 import { useEditorStore } from "../store/editorStore";
 
@@ -44,25 +45,6 @@ const SCENES: Scene[] = [
     subtitle: "Ready for Reels",
   },
 ];
-
-function pickMime(): string {
-  if (typeof MediaRecorder === "undefined") return "";
-  const candidates = [
-    "video/webm;codecs=vp9,opus",
-    "video/webm;codecs=vp8,opus",
-    "video/webm;codecs=vp9",
-    "video/webm",
-    "video/mp4",
-  ];
-  for (const type of candidates) {
-    try {
-      if (MediaRecorder.isTypeSupported(type)) return type;
-    } catch {
-      // keep trying
-    }
-  }
-  return "";
-}
 
 function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, t: number, index: number) {
   const g = ctx.createLinearGradient(0, 0, W, H);
@@ -125,7 +107,7 @@ export async function makeDemoClip(index: number): Promise<Blob> {
     // silent clip is fine
   }
 
-  const mimeType = pickMime();
+  const mimeType = pickMimeType();
   if (!mimeType) {
     osc?.stop();
     void audioCtx?.close();

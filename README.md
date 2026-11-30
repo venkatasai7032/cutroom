@@ -126,6 +126,10 @@ Open `/editor` and import a video. That's it.
 - House style: save the look on any clip to the brand kit and re-apply it with
   the brand colours and font in one click
 - Help drawer: four-step tour, live shortcut cheat sheet and the privacy note
+- Batch export: render the same edit for Reels, feed, portrait and YouTube in
+  one run, with per-format progress and downloads
+- Record: camera or screen capture straight into the timeline, and drop video /
+  audio / images anywhere in the editor to import
 - Templates: six one-tap recipes (talking head, karaoke reel, product promo,
   podcast clip, travel vlog, beat montage) set the format, look, transitions
   and audio defaults
