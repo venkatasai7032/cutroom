@@ -95,6 +95,15 @@ Open `/editor` and import a video. That's it.
   Telugu, Hindi, Tamil and more
 - Voice enhance: a dialogue chain (rumble cut, mud dip, presence and air lift,
   gentle levelling) applied to clip and overlay audio in the preview and export
+- Loudness normalisation: every export is measured with ITU-R BS.1770
+  K-weighting and brought to -14 / -16 / -19 / -23 LUFS with a -0.2 dBFS peak
+  guard, so the mix is as loud as social and podcast platforms expect
+- Noise reduction: spectral denoise learns the hiss/hum floor from the quietest
+  fifth of each clip and gates it out on the device, mild or strong
+- Auto audio crossfade: hard cuts get a 60 ms equal-gain crossfade and micro
+  fades, so dialogue joins no longer click
+- Stems: export dialogue (clip sound, voice-over, voice enhance) and
+  music/effects as separate files that keep the mix balance
 - Scene detection: finds shot changes on-device, drops them as violet markers
   that snap, and cuts the timeline at every scene in one click
 

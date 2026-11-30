@@ -33,6 +33,8 @@ import { buildVoiceChain } from "../lib/voiceEq";
 import { activeAt, adjustmentActive } from "../lib/adjust";
 import { tracePen } from "../lib/pen";
 import { encodeGif, quantizeFrame } from "../lib/gif";
+import { applyGain, integratedLoudness, normalizeGain } from "../lib/loudness";
+import { spectralDenoise } from "../lib/denoise";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
@@ -102,7 +104,9 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
 }
 
 /** Mixes the whole timeline to one AudioBuffer (used by the audio export). */
-export async function renderProjectAudio(): Promise<AudioBuffer | null> {
+export async function renderProjectAudio(
+  opts: { only?: "all" | "dialogue" | "music"; normalize?: boolean } = {}
+): Promise<AudioBuffer | null> {
   const s = useEditorStore.getState();
   const total = totalDuration(s.timeline);
   if (total <= 0) return null;
@@ -114,7 +118,8 @@ export async function renderProjectAudio(): Promise<AudioBuffer | null> {
     s.audio,
     s.audioClips,
     s.overlays,
-    s.overlayAssets
+    s.overlayAssets,
+    opts
   );
 }
 
@@ -125,7 +130,8 @@ async function renderAudio(
   audio: AudioItem[],
   audioClips: AudioClip[],
   overlays: OverlayItem[],
-  overlayAssets: OverlayAsset[]
+  overlayAssets: OverlayAsset[],
+  opts: { only?: "all" | "dialogue" | "music"; normalize?: boolean } = {}
 ): Promise<AudioBuffer | null> {
   const sampleRate = 48000;
   const ctx = new AudioContext({ sampleRate });
@@ -139,12 +145,38 @@ async function renderAudio(
   };
 
   const decoded = new Map<string, AudioBuffer>();
-  for (const [id, url] of urlByClip) {
-    const b = await decode(url);
-    if (b) decoded.set(id, b);
+  if (opts.only !== "music") {
+    for (const [id, url] of urlByClip) {
+      const b = await decode(url);
+      if (b) decoded.set(id, b);
+    }
   }
+  // Optional noise reduction on the clips themselves (music and effects are
+  // left alone so their detail survives).
+  const denoise = useProjectStore.getState().denoise ?? "off";
+  if (denoise !== "off" && typeof AudioBuffer !== "undefined") {
+    const strength = denoise === "strong" ? 0.9 : 0.55;
+    for (const [id, b] of decoded) {
+      try {
+        const channels = Array.from({ length: b.numberOfChannels }, (_, i) =>
+          Float32Array.from(b.getChannelData(i))
+        );
+        spectralDenoise(channels, b.sampleRate, { strength });
+        const clean = new AudioBuffer({
+          length: b.length,
+          numberOfChannels: b.numberOfChannels,
+          sampleRate: b.sampleRate,
+        });
+        channels.forEach((data, i) => clean.copyToChannel(data, i));
+        decoded.set(id, clean);
+      } catch {
+        // if the browser cannot allocate, keep the original audio
+      }
+    }
+  }
+
   const music = new Map<string, AudioBuffer>();
-  for (const item of audio) {
+  for (const item of opts.only === "dialogue" ? [] : audio) {
     if (music.has(item.audioId)) continue;
     const clip = audioClips.find((c) => c.id === item.audioId);
     if (!clip) continue;
@@ -152,7 +184,7 @@ async function renderAudio(
     if (b) music.set(item.audioId, b);
   }
   const ovAudio = new Map<string, AudioBuffer>();
-  for (const o of overlays) {
+  for (const o of opts.only === "music" ? [] : overlays) {
     if (ovAudio.has(o.assetId) || (o.volume ?? 1) <= 0) continue;
     const a = overlayAssets.find((x) => x.id === o.assetId);
     if (!a || a.kind !== "video") continue;
@@ -209,17 +241,47 @@ async function renderAudio(
     }
   }
 
-  let at = 0;
+  // Auto crossfade: at every hard cut between two clips the outgoing audio is
+  // extended by a few milliseconds and faded out while the incoming fades in,
+  // so cuts stop clicking and dialogue joins sound continuous.
+  const joinFade = 0.06;
+  const starts: number[] = [];
+  let acc = 0;
   for (const seg of timeline) {
+    starts.push(acc);
+    acc += segDur(seg);
+  }
+  const touching = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+
+  for (let i = 0; i < timeline.length; i++) {
+    const seg = timeline[i];
+    const at = starts[i];
     const dur = seg.end - seg.start;
     const outDur = segDur(seg);
+    const prev = timeline[i - 1];
+    const next = timeline[i + 1];
+    const joinIn =
+      !!prev && touching((starts[i - 1] ?? 0) + segDur(prev), at);
+    const joinOut = !!next && touching(at + outDur, starts[i + 1] ?? 0);
     const buf = seg.reverse ? null : decoded.get(seg.clipId);
     if (buf) {
       const src = off.createBufferSource();
       src.buffer = buf;
       const gain = off.createGain();
-      ramp(gain, at, outDur, seg.volume, seg.fadeIn, seg.fadeOut);
       const keys = normalizeKeys(seg.speedKeys);
+      const rate = seg.speed ?? 1;
+      const overlap =
+        joinOut && !keys && rate === 1
+          ? Math.min(joinFade, Math.max(0, buf.duration - seg.end))
+          : 0;
+      ramp(
+        gain,
+        at,
+        outDur + overlap,
+        seg.volume ?? 1,
+        Math.max(seg.fadeIn ?? 0, joinIn ? joinFade : 0),
+        Math.max(seg.fadeOut ?? 0, joinOut ? joinFade : 0)
+      );
       if (keys && outDur > 0.01) {
         // Variable speed audio: Web Audio interpolates the rate curve for us.
         const steps = 64;
@@ -237,15 +299,15 @@ async function renderAudio(
         src.start(at, seg.start);
         src.stop(at + outDur);
       } else {
-        src.playbackRate.value = seg.speed ?? 1;
+        src.playbackRate.value = rate;
         src.connect(gain);
         gain.connect(voiceChain.input);
-        src.start(at, seg.start, dur);
+        src.start(at, seg.start, dur + overlap);
+        if (overlap > 0) src.stop(at + outDur + overlap);
       }
     }
-    at += outDur;
   }
-  for (const item of audio) {
+  for (const item of opts.only === "dialogue" ? [] : audio) {
     const buf = music.get(item.audioId);
     if (!buf || item.start >= total) continue;
     const dur = Math.min(item.duration, total - item.start);
@@ -269,7 +331,7 @@ async function renderAudio(
     gain.connect(off.destination);
     src.start(item.start, item.offset, dur);
   }
-  for (const o of overlays) {
+  for (const o of opts.only === "music" ? [] : overlays) {
     const buf = ovAudio.get(o.assetId);
     if (!buf || o.start >= total) continue;
     const dur = Math.min(o.duration, total - o.start);
@@ -281,7 +343,28 @@ async function renderAudio(
     gain.connect(voiceChain.input);
     src.start(o.start, o.offset, dur);
   }
-  return off.startRendering();
+  const rendered = await off.startRendering();
+  const normalize = opts.normalize ?? useProjectStore.getState().normalizeAudio;
+  if (normalize) {
+    const channels = Array.from(
+      { length: rendered.numberOfChannels },
+      (_, i) => rendered.getChannelData(i)
+    );
+    const target = useProjectStore.getState().targetLufs ?? -14;
+    const { gain } = normalizeGain(channels, rendered.sampleRate, target);
+    applyGain(channels, gain);
+  }
+  return rendered;
+}
+
+/** Measured loudness of the current mix, for the export dialog. */
+export async function measureProjectLoudness(): Promise<number> {
+  const buffer = await renderProjectAudio({ normalize: false });
+  if (!buffer) return -Infinity;
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
+    buffer.getChannelData(i)
+  );
+  return integratedLoudness(channels, buffer.sampleRate);
 }
 
 async function drawOverlayLayers(

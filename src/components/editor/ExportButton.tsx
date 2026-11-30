@@ -2,12 +2,13 @@
 
 import { useMemo, useRef, useState } from "react";
 import { exportProject } from "../../engine/exporter";
-import { exportAudioOnly } from "../../engine/audioExport";
+import { exportAudioOnly, exportAudioStems } from "../../engine/audioExport";
 import { exportGif } from "../../engine/exporter";
 import { useUiStore } from "../../store/uiStore";
 import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
 import { usePlanStore } from "../../store/planStore";
+import { useProjectStore } from "../../store/projectStore";
 import { PLAN_LIMITS } from "../../lib/plans";
 import { totalDuration } from "../../lib/timeline";
 
@@ -45,6 +46,12 @@ export default function ExportButton() {
   const [paused, setPaused] = useState(false);
   const plan = usePlanStore((s) => s.plan);
   const openUpgrade = usePlanStore((s) => s.openUpgrade);
+  const normalizeAudio = useProjectStore((s) => s.normalizeAudio);
+  const targetLufs = useProjectStore((s) => s.targetLufs);
+  const setNormalizeAudio = useProjectStore((s) => s.setNormalizeAudio);
+  const setTargetLufs = useProjectStore((s) => s.setTargetLufs);
+  const denoise = useProjectStore((s) => s.denoise);
+  const setDenoise = useProjectStore((s) => s.setDenoise);
   const timeline = useEditorStore((s) => s.timeline);
   const hasTimeline = timeline.length > 0;
 
@@ -156,6 +163,31 @@ export default function ExportButton() {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportStems() {
+    setAudioBusy(true);
+    setAudioMsg("");
+    useEditorStore.getState().setPlaying(false);
+    try {
+      const stems = await exportAudioStems((phase) => setAudioMsg(phase));
+      if (!stems.length) throw new Error("There is nothing to split into stems yet.");
+      for (const stem of stems) {
+        const url = URL.createObjectURL(stem.blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `cutroom-${stem.name}.${stem.ext}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+      }
+      setAudioMsg(
+        `Saved ${stems.map((s) => `${s.name}.${s.ext}`).join(" + ")} on this device.`
+      );
+    } catch (e) {
+      setAudioMsg(e instanceof Error ? e.message : "Stem export failed.");
+    } finally {
+      setAudioBusy(false);
     }
   }
 
@@ -300,6 +332,48 @@ export default function ExportButton() {
                 >
                   {audioBusy ? audioMsg || "Exporting audio…" : "Export audio only (MP3 / M4A / WAV)"}
                 </button>
+                <button
+                  onClick={exportStems}
+                  disabled={audioBusy || busy}
+                  className="w-full rounded border border-neutral-700 px-3 py-1.5 text-xs hover:bg-neutral-800 disabled:opacity-50"
+                >
+                  Export stems (dialogue + music)
+                </button>
+                <label className="flex items-center justify-between gap-2 rounded border border-neutral-800 px-2 py-1.5 text-xs text-neutral-400">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={normalizeAudio}
+                      onChange={(e) => setNormalizeAudio(e.target.checked)}
+                    />
+                    Normalise loudness
+                  </span>
+                  <select
+                    value={targetLufs}
+                    disabled={!normalizeAudio}
+                    onChange={(e) => setTargetLufs(Number(e.target.value))}
+                    className="rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 disabled:opacity-40"
+                  >
+                    <option value={-14}>-14 LUFS (social)</option>
+                    <option value={-16}>-16 LUFS (podcast)</option>
+                    <option value={-19}>-19 LUFS (TV)</option>
+                    <option value={-23}>-23 LUFS (broadcast)</option>
+                  </select>
+                </label>
+                <label className="flex items-center justify-between gap-2 rounded border border-neutral-800 px-2 py-1.5 text-xs text-neutral-400">
+                  <span>Noise reduction</span>
+                  <select
+                    value={denoise}
+                    onChange={(e) =>
+                      setDenoise(e.target.value as "off" | "mild" | "strong")
+                    }
+                    className="rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5"
+                  >
+                    <option value="off">Off</option>
+                    <option value="mild">Mild</option>
+                    <option value="strong">Strong</option>
+                  </select>
+                </label>
                 {!audioBusy && audioMsg && (
                   <p className="text-xs text-neutral-500">{audioMsg}</p>
                 )}

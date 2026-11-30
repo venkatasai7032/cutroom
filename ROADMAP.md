@@ -148,3 +148,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 
 తదుపరి: **స్పీడ్ ర్యాంప్స్, రెండో వీడియో ట్రాక్, బ్యాక్గ్రౌండ్ రిమూవల్,
 బీట్ డిటెక్షన్, ఆటో రీఫ్రేమ్**. ఏది ముందు కావాలో చెప్పండి.
+
+- [x] **Loudness normalisation & audio pro pack** — BS.1770 integrated loudness
+      (`src/lib/loudness.ts`, 400 ms blocks, absolute + relative gating) brings
+      exports to a chosen LUFS target with a true-peak ceiling; spectral denoise
+      (`src/lib/denoise.ts`, STFT + quiet-frame noise profile) cleans clip audio;
+      cuts get automatic 60 ms crossfades; dialogue and music export as stems
+      with one shared gain so their balance is untouched.

@@ -1,5 +1,7 @@
 "use client";
 
+import { useProjectStore } from "../store/projectStore";
+import { applyGain, normalizeGain } from "../lib/loudness";
 import { renderProjectAudio } from "./exporter";
 
 export type AudioExportResult = {
@@ -7,6 +9,8 @@ export type AudioExportResult = {
   ext: string;
   mime: string;
 };
+
+export type StemResult = AudioExportResult & { name: string };
 
 /** 16-bit PCM WAV, the always-available fallback. */
 function encodeWav(buffer: AudioBuffer): ArrayBuffer {
@@ -52,14 +56,7 @@ function encodeWav(buffer: AudioBuffer): ArrayBuffer {
  * Renders the timeline audio and encodes it on-device. Tries MP3, then AAC
  * (m4a), then Opus and finally falls back to WAV if the browser cannot encode.
  */
-export async function exportAudioOnly(
-  onPhase?: (phase: string) => void
-): Promise<AudioExportResult> {
-  onPhase?.("Mixing audio…");
-  const buffer = await renderProjectAudio();
-  if (!buffer) throw new Error("There is no audio in this project yet.");
-
-  onPhase?.("Encoding…");
+async function encodeBuffer(buffer: AudioBuffer): Promise<AudioExportResult> {
   try {
     const mb = await import("mediabunny");
     const candidates = [
@@ -106,7 +103,6 @@ export async function exportAudioOnly(
         await output.finalize();
         const out = output.target.buffer;
         if (out) {
-          onPhase?.("Done!");
           return { blob: new Blob([out], { type: c.mime }), ext: c.ext, mime: c.mime };
         }
       } catch {
@@ -117,10 +113,68 @@ export async function exportAudioOnly(
     // mediabunny unavailable, WAV still works
   }
 
-  onPhase?.("Done!");
   return {
     blob: new Blob([encodeWav(buffer)], { type: "audio/wav" }),
     ext: "wav",
     mime: "audio/wav",
   };
+}
+
+export async function exportAudioOnly(
+  onPhase?: (phase: string) => void
+): Promise<AudioExportResult> {
+  onPhase?.("Mixing audio…");
+  const buffer = await renderProjectAudio();
+  if (!buffer) throw new Error("There is no audio in this project yet.");
+  onPhase?.("Encoding…");
+  const res = await encodeBuffer(buffer);
+  onPhase?.("Done!");
+  return res;
+}
+
+function channelsOf(buffer: AudioBuffer): Float32Array[] {
+  return Array.from({ length: buffer.numberOfChannels }, (_, i) =>
+    buffer.getChannelData(i)
+  );
+}
+
+/**
+ * Exports two separate files — spoken audio (clip sound, voice-over, voice
+ * enhancements) and music/effects. Both keep the mix balance: one gain is
+ * measured on the full mix and applied to each stem.
+ */
+export async function exportAudioStems(
+  onPhase?: (phase: string) => void
+): Promise<StemResult[]> {
+  const { normalizeAudio, targetLufs } = useProjectStore.getState();
+  onPhase?.("Measuring the mix…");
+  const full = await renderProjectAudio({ normalize: false });
+  if (!full) throw new Error("There is no audio in this project yet.");
+
+  let gain = 1;
+  if (normalizeAudio) {
+    gain = normalizeGain(channelsOf(full), full.sampleRate, targetLufs ?? -14).gain;
+  }
+
+  const parts: { name: string; only: "dialogue" | "music" }[] = [
+    { name: "dialogue", only: "dialogue" },
+    { name: "music", only: "music" },
+  ];
+  const out: StemResult[] = [];
+  for (const part of parts) {
+    onPhase?.(`Mixing ${part.name}…`);
+    const buffer = await renderProjectAudio({ only: part.only, normalize: false });
+    if (!buffer) continue;
+    const loudest = channelsOf(buffer).reduce((max, c) => {
+      for (let i = 0; i < c.length; i += 7) max = Math.max(max, Math.abs(c[i]));
+      return max;
+    }, 0);
+    if (loudest < 0.0005) continue;
+    const channels = channelsOf(buffer);
+    if (gain !== 1) applyGain(channels, gain);
+    onPhase?.(`Encoding ${part.name}…`);
+    out.push({ ...(await encodeBuffer(buffer)), name: part.name });
+  }
+  onPhase?.("Done!");
+  return out;
 }

@@ -43,6 +43,9 @@ type SavedProject = {
   voiceEnhance?: boolean;
   fastPreview?: boolean;
   previewSoftness?: number;
+  normalizeAudio?: boolean;
+  targetLufs?: number;
+  denoise?: "off" | "mild" | "strong";
   markers?: number[];
 };
 
@@ -120,6 +123,9 @@ export async function exportProjectFile(): Promise<Blob> {
     voiceEnhance: p.voiceEnhance,
     fastPreview: p.fastPreview,
     previewSoftness: p.previewSoftness,
+    normalizeAudio: p.normalizeAudio,
+    targetLufs: p.targetLufs,
+    denoise: p.denoise,
     markers: p.markers,
     media,
   };
@@ -198,6 +204,9 @@ export async function importProjectFile(file: File): Promise<string> {
     voiceEnhance: data.voiceEnhance ?? false,
     fastPreview: data.fastPreview ?? false,
     previewSoftness: data.previewSoftness ?? 0,
+    normalizeAudio: data.normalizeAudio ?? true,
+    targetLufs: data.targetLufs ?? -14,
+    denoise: data.denoise ?? "off",
     markers: data.markers ?? [],
   });
 
@@ -269,6 +278,9 @@ async function saveProject() {
       voiceEnhance: p.voiceEnhance,
       fastPreview: p.fastPreview,
       previewSoftness: p.previewSoftness,
+      normalizeAudio: p.normalizeAudio,
+      targetLufs: p.targetLufs,
+      denoise: p.denoise,
       markers: p.markers,
     };
     await dbSet("project", data);
@@ -362,6 +374,9 @@ async function restoreProject(): Promise<boolean> {
     voiceEnhance: proj.voiceEnhance ?? false,
     fastPreview: proj.fastPreview ?? false,
     previewSoftness: proj.previewSoftness ?? 0,
+    normalizeAudio: proj.normalizeAudio ?? true,
+    targetLufs: proj.targetLufs ?? -14,
+    denoise: proj.denoise ?? "off",
     markers: proj.markers ?? [],
   });
   return true;
@@ -401,6 +416,9 @@ export function initPersistence(): Promise<boolean> {
           s.voiceEnhance !== prev.voiceEnhance ||
           s.fastPreview !== prev.fastPreview ||
           s.previewSoftness !== prev.previewSoftness ||
+          s.normalizeAudio !== prev.normalizeAudio ||
+          s.targetLufs !== prev.targetLufs ||
+          s.denoise !== prev.denoise ||
           s.markers !== prev.markers
         ) {
           schedule();
@@ -446,6 +464,9 @@ export async function newProject() {
     voiceEnhance: false,
     fastPreview: false,
     previewSoftness: 0,
+    normalizeAudio: true,
+    targetLufs: -14,
+    denoise: "off",
     markers: [],
   });
   stored.clear();
