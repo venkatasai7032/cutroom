@@ -51,6 +51,10 @@ Open `/editor` and import a video. That's it.
   driven by an on-device speech envelope of the main track
 - LUT import: load `.cube` looks (1D or 3D) and apply them per clip on the GPU
   in the preview and the export
+- Caption translation: NLLB-200 in the browser turns captions and titles into
+  20+ languages, keeping every timing
+- Offline narration: MMS voices speak a typed script into the audio track, with
+  Telugu, Hindi, Tamil and more
 - Voice enhance: a dialogue chain (rumble cut, mud dip, presence and air lift,
   gentle levelling) applied to clip and overlay audio in the preview and export
 - Scene detection: finds shot changes on-device, drops them as violet markers

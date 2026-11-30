@@ -317,6 +317,8 @@ type EditorState = {
   resetXf: (id: string) => void;
   addText: () => void;
   addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
+  /** Replaces each overlay's text with the translated line, keeping timings. */
+  translateOverlayTexts: (lines: string[]) => void;
   updateText: (id: string, patch: Partial<Omit<TextOverlay, "id">>) => void;
   updateAllText: (patch: Partial<Omit<TextOverlay, "id">>) => void;
   addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
@@ -913,6 +915,16 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((s) => ({
       ...withHistory(s),
       texts: [...s.texts, ...items.map((it) => ({ ...it, id: uid() }))],
+    })),
+
+  translateOverlayTexts: (lines) =>
+    set((s) => ({
+      ...withHistory(s),
+      texts: s.texts.map((t, i) =>
+        typeof lines[i] === "string" && lines[i].trim()
+          ? { ...t, text: lines[i] }
+          : t
+      ),
     })),
 
   updateText: (id, patch) =>

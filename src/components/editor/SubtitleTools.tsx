@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { parseSrt, toSrt } from "../../lib/srt";
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
+import { LANG_ORDER, LANGS, canSpeak } from "../../lib/langs";
+import { translateLines } from "../../engine/translate";
 
 function download(text: string, name: string, type: string) {
   const blob = new Blob([text], { type });
@@ -19,6 +21,46 @@ export default function SubtitleTools() {
   const addCaptions = useEditorStore((s) => s.addCaptions);
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
+  const [source, setSource] = useState("en");
+  const [target, setTarget] = useState("te");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const translateOverlayTexts = useEditorStore((s) => s.translateOverlayTexts);
+
+  async function translate() {
+    if (busy || texts.length === 0) {
+      if (texts.length === 0) setMsg("Add captions or text first.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setStatus("");
+    setProgress(null);
+    setMsg("");
+    try {
+      const lines = texts.map((t) => t.text);
+      const out = await translateLines(lines, {
+        from: source,
+        to: target,
+        onStatus: (m, p) => {
+          setStatus(m);
+          setProgress(typeof p === "number" ? p : null);
+        },
+      });
+      translateOverlayTexts(out);
+      setMsg(
+        `Translated ${out.length} lines to ${LANGS[target]?.label ?? target}. The original text is replaced; undo brings it back.`
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Translation failed.");
+    } finally {
+      setBusy(false);
+      setStatus("");
+      setProgress(null);
+    }
+  }
 
   async function onFile(file: File) {
     try {
@@ -86,6 +128,61 @@ export default function SubtitleTools() {
           e.target.value = "";
         }}
       />
+      <div className="mt-2 border-t border-neutral-800 pt-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+          Translate captions
+        </p>
+        <div className="mt-1 flex items-center gap-1">
+          <select
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+            className="min-w-0 flex-1 rounded bg-neutral-800 px-1.5 py-1 text-xs"
+            title="Source language"
+          >
+            {LANG_ORDER.map((c) => (
+              <option key={c} value={c}>
+                {LANGS[c].label}
+              </option>
+            ))}
+          </select>
+          <span className="text-[11px] text-neutral-600">→</span>
+          <select
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            className="min-w-0 flex-1 rounded bg-neutral-800 px-1.5 py-1 text-xs"
+            title="Target language"
+          >
+            {LANG_ORDER.map((c) => (
+              <option key={c} value={c}>
+                {LANGS[c].label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-1 flex gap-1">
+          <button
+            onClick={translate}
+            disabled={busy || texts.length === 0}
+            className="rounded bg-cyan-500/15 px-2 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-40"
+          >
+            {busy ? "Working…" : "Translate"}
+          </button>
+        </div>
+        {busy && (
+          <div className="mt-1 h-1 overflow-hidden rounded bg-neutral-800">
+            <div
+              className="h-full bg-cyan-400 transition-all"
+              style={{ width: `${Math.max(4, Math.round((progress ?? 0) * 100))}%` }}
+            />
+          </div>
+        )}
+        {status && <p className="mt-1 text-[11px] text-neutral-500">{status}</p>}
+        {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
+        <p className="mt-1 text-[10px] leading-snug text-neutral-600">
+          NLLB-200 runs in your browser. The English model downloads once, then
+          works offline. {canSpeak(target) ? "A matching offline voice is available for narration." : "No offline voice for this language yet."}
+        </p>
+      </div>
       {msg && (
         <p className="mt-1 text-[11px] leading-snug text-neutral-500">{msg}</p>
       )}

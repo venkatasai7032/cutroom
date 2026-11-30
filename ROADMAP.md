@@ -32,6 +32,10 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Caption translation** — NLLB-200 runs locally and rewrites every caption
+      in place, keeping timings; undo restores the original.
+- [x] **Offline TTS narration** — MMS voice models read a script onto the audio
+      track at the playhead.
 - [x] **Voice enhance** — broadcast-style EQ + levelling on dialogue, shared by
       the preview and the export.
 - [x] **Scene detection** — frame-difference scanning drops scene markers on
