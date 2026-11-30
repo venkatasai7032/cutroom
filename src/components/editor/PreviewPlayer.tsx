@@ -23,6 +23,7 @@ import EffectVideoCanvas from "./EffectVideoCanvas";
 import { withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
+import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -37,6 +38,7 @@ export default function PreviewPlayer() {
   const aspect = useProjectStore((s) => s.aspect);
   const luts = useLutStore((s) => s.luts);
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
+  const adjustments = useEditorStore((s) => s.adjustments);
 
   // Dialogue EQ runs in the browser on the preview element, so what you hear
   // matches the export. Attach once per element, then just re-tune the chain.
@@ -288,6 +290,45 @@ export default function PreviewPlayer() {
             }}
           />
         )}
+        {(() => {
+          const adj = activeAt(adjustments, playhead);
+          if (!adj || !adjustmentActive(adj.fx)) return null;
+          const wash = warmthWash(adj.fx);
+          const blurPx = ((adj.fx.blur ?? 0) * stageH) / 500;
+          const backdrop = [
+            `brightness(${adj.fx.brightness})`,
+            `contrast(${adj.fx.contrast})`,
+            `saturate(${adj.fx.saturation})`,
+            blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                zIndex: 9,
+                backdropFilter: backdrop,
+                WebkitBackdropFilter: backdrop,
+              }}
+            >
+              {wash && (
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: wash.color,
+                    opacity: wash.opacity,
+                    mixBlendMode: wash.mode,
+                  }}
+                />
+              )}
+              <div
+                className="absolute inset-0"
+                style={{ background: vignetteCss(adj.fx, stageW, stageH) }}
+              />
+            </div>
+          );
+        })()}
         {clip && (
           <div className="pointer-events-none absolute inset-0 z-10">
             <div className="absolute inset-0" style={{ background: vignetteCss(seg?.fx, stageW, stageH) }} />

@@ -19,6 +19,7 @@ import AudioMixTools from "./AudioMixTools";
 import LutPanel from "./LutPanel";
 import ScenePanel from "./ScenePanel";
 import VoiceTools from "./VoiceTools";
+import AdjustmentPanel from "./AdjustmentPanel";
 import ProjectBackup from "./ProjectBackup";
 
 type Meta = { duration: number; width: number; height: number };
@@ -119,6 +120,7 @@ export default function MediaPanel() {
       <LutPanel />
       <ScenePanel />
       <VoiceTools />
+      <AdjustmentPanel />
       <StickerPanel />
       <FreezeFrameButton />
       <SubtitleTools />

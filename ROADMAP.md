@@ -32,6 +32,8 @@ speed. This is the plan.
 
 ## v0.4 — edit by transcript
 
+- [x] **Adjustment layers** — timed grade spans on the ruler that grade every
+      clip beneath them; presets, sliders, undo, saved with the project.
 - [x] **Caption translation** — NLLB-200 runs locally and rewrites every caption
       in place, keeping timings; undo restores the original.
 - [x] **Offline TTS narration** — MMS voice models read a script onto the audio

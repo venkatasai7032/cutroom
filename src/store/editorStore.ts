@@ -51,6 +51,15 @@ export const DEFAULT_FX: Fx = {
   blur: 0,
 };
 
+export type Adjustment = {
+  id: string;
+  name: string;
+  start: number;
+  duration: number;
+  /** Grade + filter applied to everything under the layer. */
+  fx: Fx;
+};
+
 export type TransitionType =
   | "fade"
   | "dip-black"
@@ -235,6 +244,7 @@ type Snapshot = {
   texts: TextOverlay[];
   audio: AudioItem[];
   overlays: OverlayItem[];
+  adjustments: Adjustment[];
 };
 
 const MIN_SEG = 0.2;
@@ -269,6 +279,7 @@ type EditorState = {
   audio: AudioItem[];
   overlayAssets: OverlayAsset[];
   overlays: OverlayItem[];
+  adjustments: Adjustment[];
   selectedSegmentId: string | null;
   selectedTextId: string | null;
   selectedAudioId: string | null;
@@ -298,6 +309,12 @@ type EditorState = {
   updateSegment: (id: string, patch: Partial<Omit<Segment, "id" | "clipId">>) => void;
   toggleCutout: (id: string) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
+  addAdjustment: (opts?: { start?: number; duration?: number; fx?: Fx }) => void;
+  updateAdjustment: (
+    id: string,
+    patch: Partial<Omit<Adjustment, "id" | "fx">> & { fx?: Partial<Fx> }
+  ) => void;
+  removeAdjustment: (id: string) => void;
   setAllFx: (patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
   setSpeedKeys: (id: string, keys: SpeedKey[] | undefined) => void;
@@ -347,6 +364,7 @@ const snap = (s: EditorState): Snapshot => ({
   texts: s.texts,
   audio: s.audio,
   overlays: s.overlays,
+  adjustments: s.adjustments,
 });
 
 const withHistory = (s: EditorState) => ({
@@ -359,6 +377,7 @@ const restore = (s: EditorState, p: Snapshot) => ({
   texts: p.texts,
   audio: p.audio,
   overlays: p.overlays,
+  adjustments: p.adjustments ?? [],
   selectedSegmentId: p.timeline.some((x) => x.id === s.selectedSegmentId)
     ? s.selectedSegmentId
     : null,
@@ -430,6 +449,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   audio: [],
   overlayAssets: [],
   overlays: [],
+  adjustments: [],
   ...noSel,
   clipboard: null,
   playhead: 0,
@@ -884,6 +904,47 @@ export const useEditorStore = create<EditorState>((set) => ({
         x.id === id ? { ...x, fx: { ...DEFAULT_FX, ...x.fx, ...patch } } : x
       ),
     })),
+
+  addAdjustment: (opts) =>
+    set((s) => {
+      const at = Math.max(0, opts?.start ?? s.playhead);
+      const room = Math.max(MIN_SEG, total(s.timeline) - at);
+      const duration = Math.min(room, Math.max(MIN_SEG, opts?.duration ?? 3));
+      const layer: Adjustment = {
+        id: uid(),
+        name: "Adjustment",
+        start: at,
+        duration,
+        fx: { ...DEFAULT_FX, ...(opts?.fx ?? {}) },
+      };
+      return {
+        ...withHistory(s),
+        adjustments: [...s.adjustments, layer],
+      };
+    }),
+
+  updateAdjustment: (id, patch) =>
+    set((s) => ({
+      adjustments: s.adjustments.map((a) => {
+        if (a.id !== id) return a;
+        const next: Adjustment = {
+          ...a,
+          ...patch,
+          fx: patch.fx ? { ...a.fx, ...patch.fx } : a.fx,
+        };
+        const room = Math.max(0, total(s.timeline) - Math.max(0, next.start));
+        next.start = Math.max(0, next.start);
+        next.duration = clampNum(next.duration, MIN_SEG, Math.max(MIN_SEG, room));
+        return next;
+      }),
+    })),
+
+  removeAdjustment: (id) =>
+    set((s) => ({
+      ...withHistory(s),
+      adjustments: s.adjustments.filter((a) => a.id !== id),
+    })),
+
 
   addText: () =>
     set((s) => {

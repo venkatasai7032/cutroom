@@ -301,6 +301,7 @@ export default function Timeline() {
   const bpm = useProjectStore((s) => s.bpm);
   const beatSnap = useProjectStore((s) => s.beatSnap);
   const markers = useProjectStore((s) => s.markers);
+  const adjustments = useEditorStore((s) => s.adjustments);
   const snapBeatList = [...(beatSnap ? beats : []), ...markers];
 
   function startTrim(
@@ -566,6 +567,18 @@ export default function Timeline() {
                 />
               ))}
             </div>
+
+            {adjustments.length > 0 && (
+              <div className="relative h-2" title="Adjustment layers">
+                {adjustments.map((a) => (
+                  <span
+                    key={a.id}
+                    className="pointer-events-none absolute top-0 h-1.5 rounded-sm bg-amber-400/70"
+                    style={{ left: a.start * pps, width: Math.max(3, a.duration * pps) }}
+                  />
+                ))}
+              </div>
+            )}
 
             {overlayRows > 0 && (
               <div

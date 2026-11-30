@@ -30,6 +30,7 @@ import { drawAnimatedText } from "./textRender";
 import { getSpeechEnvelope } from "./ducking";
 import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
 import { buildVoiceChain } from "../lib/voiceEq";
+import { activeAt, adjustmentActive } from "../lib/adjust";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { resolveXf } from "../lib/xform";
@@ -592,6 +593,24 @@ async function renderFrame(
       } else {
         await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
       }
+    }
+  }
+
+  // Adjustment layers grade the composed video, under overlays and text.
+  const adjLayer = activeAt(useEditorStore.getState().adjustments, t);
+  if (adjLayer && adjustmentActive(adjLayer.fx)) {
+    const sc = getGradeScratch(W, H);
+    const sctx = sc.getContext("2d", { willReadFrequently: true });
+    if (sctx) {
+      sctx.clearRect(0, 0, W, H);
+      sctx.drawImage(ctx.canvas, 0, 0);
+      applyGradePixels(sctx, W, H, adjLayer.fx);
+      ctx.save();
+      ctx.filter = fxToCss(adjLayer.fx, H);
+      ctx.drawImage(sc, 0, 0);
+      ctx.restore();
+      ctx.filter = "none";
+      drawVignette(ctx, W, H, adjLayer.fx);
     }
   }
 

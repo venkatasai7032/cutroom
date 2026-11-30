@@ -1,5 +1,6 @@
 import {
   useEditorStore,
+  type Adjustment,
   type AudioItem,
   type OverlayAsset,
   type OverlayItem,
@@ -31,6 +32,7 @@ type SavedProject = {
   audioClips: { id: string; name: string; duration: number }[];
   overlayAssets?: Omit<OverlayAsset, "url">[];
   overlays?: OverlayItem[];
+  adjustments?: Adjustment[];
   timeline: Segment[];
   texts: TextOverlay[];
   audio: AudioItem[];
@@ -105,6 +107,7 @@ export async function exportProjectFile(): Promise<Blob> {
       duration: a.duration,
     })),
     overlays: s.overlays,
+    adjustments: s.adjustments,
     timeline: s.timeline,
     texts: s.texts,
     audio: s.audio,
@@ -172,6 +175,7 @@ export async function importProjectFile(file: File): Promise<string> {
     texts: data.texts ?? [],
     audio: (data.audio ?? []).filter((x) => audioIds.has(x.audioId)),
     overlays: (data.overlays ?? []).filter((x) => assetIds.has(x.assetId)),
+    adjustments: data.adjustments ?? [],
     selectedSegmentId: null,
     selectedTextId: null,
     selectedAudioId: null,
@@ -248,6 +252,7 @@ async function saveProject() {
         duration: a.duration,
       })),
       overlays: s.overlays,
+      adjustments: s.adjustments,
       timeline: s.timeline,
       texts: s.texts,
       audio: s.audio,
@@ -330,6 +335,7 @@ async function restoreProject(): Promise<boolean> {
     texts: proj.texts,
     audio: proj.audio.filter((x) => audioIds.has(x.audioId)),
     overlays: (proj.overlays ?? []).filter((x) => assetIds.has(x.assetId)),
+    adjustments: proj.adjustments ?? [],
     selectedSegmentId: null,
     selectedTextId: null,
     selectedAudioId: null,
@@ -367,6 +373,7 @@ export function initPersistence(): Promise<boolean> {
           s.audioClips !== prev.audioClips ||
           s.overlayAssets !== prev.overlayAssets ||
           s.overlays !== prev.overlays ||
+          s.adjustments !== prev.adjustments ||
           s.timeline !== prev.timeline ||
           s.texts !== prev.texts ||
           s.audio !== prev.audio
@@ -404,6 +411,7 @@ export async function newProject() {
     audioClips: [],
     overlayAssets: [],
     overlays: [],
+    adjustments: [],
     timeline: [],
     texts: [],
     audio: [],
