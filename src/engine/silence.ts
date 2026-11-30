@@ -1,5 +1,6 @@
 import { getAudioBuffer } from "../lib/peaks";
-import { dbToGain, peakOf } from "../lib/audio";
+import { dbToGain } from "../lib/audio";
+import { silentRuns } from "../lib/silenceRuns";
 import { useEditorStore, type Segment } from "../store/editorStore";
 import { segDur } from "../lib/timeline";
 
@@ -21,7 +22,6 @@ export type SilenceResult = {
 };
 
 const uid = () => crypto.randomUUID();
-const WINDOW = 0.02;
 
 /**
  * Auto cut silence: analyses the audio of every clip on the timeline and keeps
@@ -58,7 +58,6 @@ export async function removeSilences(
 
   for (const seg of st.timeline) {
     const speed = seg.speed ?? 1;
-    const srcDur = seg.end - seg.start;
     before += segDur(seg);
 
     const buf = buffers.get(seg.clipId);
@@ -68,49 +67,20 @@ export async function removeSilences(
       continue;
     }
 
-    const sr = buf.sampleRate;
     const channels: Float32Array[] = [];
     for (let c = 0; c < buf.numberOfChannels; c++) {
       channels.push(buf.getChannelData(c));
     }
-    const win = Math.max(1, Math.round(WINDOW * sr));
-    const total = Math.floor(srcDur * sr);
 
     // 1. Walk through the clip and find silent runs.
-    const runs: { start: number; end: number }[] = [];
-    let silentStart = -1;
-    for (let i = 0; i < total; i += win) {
-      const from = Math.floor(seg.start * sr) + i;
-      let silent = false;
-      if (from < channels[0].length - 1) {
-        let peak = 0;
-        for (const data of channels) {
-          const p = peakOf(data, from, Math.min(data.length, from + win));
-          if (p > peak) peak = p;
-        }
-        silent = peak < threshold;
-      }
-      if (silent && silentStart < 0) silentStart = i;
-      if (!silent && silentStart >= 0) {
-        const len = (i - silentStart) / sr;
-        if (len >= opts.minSilence) {
-          runs.push({
-            start: seg.start + silentStart / sr,
-            end: seg.start + i / sr,
-          });
-        }
-        silentStart = -1;
-      }
-    }
-    if (silentStart >= 0) {
-      const len = (total - silentStart) / sr;
-      if (len >= opts.minSilence) {
-        runs.push({
-          start: seg.start + silentStart / sr,
-          end: seg.start + total / sr,
-        });
-      }
-    }
+    const runs = silentRuns({
+      channels,
+      sampleRate: buf.sampleRate,
+      from: seg.start,
+      to: seg.end,
+      threshold,
+      minSilence: opts.minSilence,
+    });
 
     // 2. Invert the silent runs into the ranges we keep.
     const keep: { start: number; end: number }[] = [];

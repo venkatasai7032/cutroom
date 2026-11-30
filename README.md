@@ -75,6 +75,9 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Speed up pauses: the quiet gaps play at 2× / 3× / 4× on a speed ramp and the
+  speech drops back to normal the instant somebody talks — nothing is deleted,
+  so looks, transitions and volume stay exactly where they were
 - Linked sequences: a project inserted as a sequence remembers where it came
   from, so ⟳ re-reads the source project and swaps the run in place (one undo) —
   the rest of the edit keeps its order

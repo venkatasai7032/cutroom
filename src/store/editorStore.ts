@@ -422,6 +422,8 @@ type EditorState = {
   setAllFx: (patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
   setSpeedKeys: (id: string, keys: SpeedKey[] | undefined) => void;
+  /** Pause ramps for many clips at once — one undoable step. */
+  speedRamps: (pairs: { id: string; keys: SpeedKey[] }[]) => void;
   cutAtTimes: (times: number[]) => void;
   /** Removes output ranges from every track and closes the gaps. */
   deleteRanges: (ranges: TimeRange[]) => void;
@@ -1188,6 +1190,27 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         };
       });
       return { timeline, playhead: Math.min(s.playhead, total(timeline)) };
+    }),
+
+  speedRamps: (pairs) =>
+    set((s) => {
+      const byId = new Map(pairs.map((p) => [p.id, normalizeKeys(p.keys)]));
+      const timeline = s.timeline.map((x) => {
+        if (!byId.has(x.id)) return x;
+        const clean = byId.get(x.id) ?? null;
+        if (!clean) return { ...x, speedKeys: undefined };
+        const uniform = clean.every((k) => Math.abs(k.v - clean[0].v) < 0.001);
+        return {
+          ...x,
+          speedKeys: uniform ? undefined : clean,
+          speed: uniform ? clean[0].v : x.speed,
+        };
+      });
+      return {
+        ...withHistory(s),
+        timeline,
+        playhead: Math.min(s.playhead, total(timeline)),
+      };
     }),
 
   setTransition: (id, tr) =>

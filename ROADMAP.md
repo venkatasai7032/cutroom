@@ -389,3 +389,10 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       `pruneClips` drops media that only served the old run (27 cases). The
       media is still reused by key, so refreshing costs no extra storage, and
       the panel marks linked runs with ⛓ and refreshes them with ⟳.
+- [x] **Speed up pauses** — the silent-gap analysis moved to
+      `src/lib/silenceRuns.ts` (shared with auto cut silence, so both agree on
+      what a gap is) and `src/lib/pauseRamp.ts` turns those gaps into speed keys:
+      flat at the speech speed, a short step up to 2× / 3× / 4× inside each pause
+      and back again (33 cases). The clip is never split, so looks, transitions,
+      volume lines and xf keys all stay; one `speedRamps` action writes every
+      clip in a single undo step, and clips with an authored ramp are left alone.

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { removeSilences } from "../../engine/silence";
+import { compressPauses } from "../../engine/compressPauses";
+import { useUiStore } from "../../store/uiStore";
 
 export default function AutoTools() {
   const [open, setOpen] = useState(false);
@@ -13,6 +15,44 @@ export default function AutoTools() {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
+  const te = useUiStore((s) => s.lang) === "te";
+  const [fast, setFast] = useState(4);
+  const [speedBusy, setSpeedBusy] = useState(false);
+  const [speedMsg, setSpeedMsg] = useState("");
+  const [speedErr, setSpeedErr] = useState("");
+
+  /** Same gaps, but nothing is removed: the pauses just fly past. */
+  async function runSpeedUp() {
+    setSpeedBusy(true);
+    setSpeedErr("");
+    setSpeedMsg("");
+    useEditorStore.getState().setPlaying(false);
+    try {
+      const r = await compressPauses({
+        thresholdDb: threshold,
+        minSilence,
+        fast,
+        onStatus: setSpeedMsg,
+      });
+      setSpeedMsg(
+        r.ramped === 0
+          ? r.skipped > 0
+            ? te
+              ? "ఈ క్లిప్‌లకు ఇప్పటికే స్పీడ్ ర్యాంప్ ఉంది — ముందు undo చేసి వేరే వేగం ఎంచుకోండి."
+              : "These clips already have a speed ramp — undo first to pick another speed."
+            : te
+              ? "పెద్ద పాజ్‌లు దొరకలేదు — థ్రెషోల్డ్ తగ్గించి చూడండి."
+              : "No pauses to speed up — try a lower threshold."
+          : te
+            ? `${r.gaps} పాజ్‌లు ${fast}× — ${r.before.toFixed(1)}s → ${r.after.toFixed(1)}s (${r.saved.toFixed(1)}s ఆదా).`
+            : `${r.gaps} pauses at ${fast}× · ${r.before.toFixed(1)}s → ${r.after.toFixed(1)}s (saved ${r.saved.toFixed(1)}s)`
+      );
+    } catch (e) {
+      setSpeedErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSpeedBusy(false);
+    }
+  }
 
   async function run() {
     setBusy(true);
@@ -114,6 +154,52 @@ export default function AutoTools() {
           </button>
           {status && <p className="text-xs text-cyan-300">{status}</p>}
           {error && <p className="text-xs text-red-400">{error}</p>}
+
+          <div className="space-y-2 border-t border-neutral-800 pt-2">
+            <p className="text-xs font-semibold text-neutral-200">
+              {te ? "⏩ పాజ్‌లను వేగవంతం చేయి" : "⏩ Speed up the pauses"}
+            </p>
+            <p className="text-[11px] leading-snug text-neutral-500">
+              {te
+                ? "సైలెన్స్ తీసేయకుండా — మౌనం ఉన్న చోట వేగంగా దాటి, మాట మొదలైన వెంటనే మామూలు వేగానికి."
+                : "Nothing is cut: the clip races through each quiet gap and drops back to normal the moment somebody talks."}
+            </p>
+            <div className="flex gap-1">
+              {[2, 3, 4].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setFast(v)}
+                  disabled={speedBusy}
+                  className={`flex-1 rounded px-2 py-1 text-[11px] font-semibold disabled:opacity-50 ${
+                    fast === v
+                      ? "bg-cyan-400 text-black"
+                      : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+                  }`}
+                >
+                  {v}×
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={runSpeedUp}
+              disabled={speedBusy || !hasTimeline}
+              className={`w-full rounded px-3 py-1.5 font-semibold ${
+                speedBusy || !hasTimeline
+                  ? "bg-neutral-800 text-neutral-500"
+                  : "bg-neutral-100 text-black hover:bg-white"
+              }`}
+            >
+              {speedBusy
+                ? te
+                  ? "చూస్తోంది…"
+                  : "Analysing..."
+                : te
+                  ? "పాజ్‌లను వేగవంతం చేయి"
+                  : "Speed up the pauses"}
+            </button>
+            {speedMsg && <p className="text-xs text-cyan-300">{speedMsg}</p>}
+            {speedErr && <p className="text-xs text-red-400">{speedErr}</p>}
+          </div>
         </div>
       )}
     </div>
