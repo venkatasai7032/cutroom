@@ -277,3 +277,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       range between camera clocks (14 cases); `buildAngles` syncs each angle's
       loudness envelope to the master and `switchAngle` splits at the playhead
       and repoints the following segment, with 1-9 shortcuts while playing.
+
+- [x] **Project search and sort** — filter by name with recent / oldest / A-Z
+      ordering in the library.

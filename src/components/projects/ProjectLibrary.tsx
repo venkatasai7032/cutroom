@@ -43,6 +43,8 @@ export default function ProjectLibrary() {
   const [error, setError] = useState("");
   const [now] = useState(() => Date.now());
   const [posters, setPosters] = useState<Record<string, string | null>>({});
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"recent" | "name" | "oldest">("recent");
 
   const refresh = useCallback(async () => {
     const [list, space] = await Promise.all([listProjects(), storageUsage()]);
@@ -135,6 +137,16 @@ export default function ProjectLibrary() {
     });
 
   const usedPct = usage.quota > 0 ? Math.min(100, (usage.used / usage.quota) * 100) : 0;
+
+  const visible = projects
+    .filter((p) => (query.trim() ? p.name.toLowerCase().includes(query.trim().toLowerCase()) : true))
+    .sort((a, b) =>
+      sort === "name"
+        ? a.name.localeCompare(b.name)
+        : sort === "oldest"
+          ? a.updatedAt - b.updatedAt
+          : b.updatedAt - a.updatedAt
+    );
 
   return (
     <main className="min-h-dvh bg-neutral-950 text-neutral-100">
@@ -235,6 +247,27 @@ export default function ProjectLibrary() {
           </div>
         </section>
 
+        {projects.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={te ? "ప్రాజెక్ట్‌లను వెతకండి…" : "Search projects…"}
+              className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-sm"
+            />
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as typeof sort)}
+              className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-sm"
+              aria-label="Sort projects"
+            >
+              <option value="recent">{te ? "కొత్తవి ముందు" : "Recently edited"}</option>
+              <option value="oldest">{te ? "పాతవి ముందు" : "Oldest first"}</option>
+              <option value="name">{te ? "పేరు వరుసగా" : "Name (A-Z)"}</option>
+            </select>
+          </div>
+        )}
+
         {loading ? (
           <p className="py-16 text-center text-sm text-neutral-500">
             {te ? "లోడ్ అవుతోంది…" : "Loading…"}
@@ -252,9 +285,13 @@ export default function ProjectLibrary() {
               {te ? "మొదటి ప్రాజెక్ట్ ప్రారంభించండి" : "Start your first project"}
             </button>
           </div>
+        ) : visible.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-neutral-700 py-12 text-center text-sm text-neutral-400">
+            {te ? `“${query}” కి ఏమీ దొరకలేదు.` : `No projects match “${query}”.`}
+          </p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((p) => {
+            {visible.map((p) => {
               const hue = hueOf(p.id);
               return (
                 <li
