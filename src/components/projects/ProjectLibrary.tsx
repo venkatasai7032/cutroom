@@ -21,6 +21,7 @@ import {
 import { useUiStore } from "../../store/uiStore";
 import { RECIPES } from "../../lib/recipes";
 import { applyRecipe } from "../../engine/recipes";
+import { projectPoster } from "../../engine/projectThumbs";
 
 /** Deterministic tint so a project keeps the same colour every visit. */
 function hueOf(id: string): number {
@@ -41,6 +42,7 @@ export default function ProjectLibrary() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState("");
   const [now] = useState(() => Date.now());
+  const [posters, setPosters] = useState<Record<string, string | null>>({});
 
   const refresh = useCallback(async () => {
     const [list, space] = await Promise.all([listProjects(), storageUsage()]);
@@ -52,7 +54,18 @@ export default function ProjectLibrary() {
   useEffect(() => {
     let alive = true;
     listProjects()
-      .then((list) => alive && setProjects(list))
+      .then((list) => {
+        if (!alive) return;
+        setProjects(list);
+        // Posters are read one by one so a big library does not stall the page.
+        void (async () => {
+          for (const p of list.slice(0, 12)) {
+            const poster = await projectPoster(p.id);
+            if (!alive) return;
+            setPosters((prev) => ({ ...prev, [p.id]: poster }));
+          }
+        })();
+      })
       .finally(() => alive && setLoading(false));
     storageUsage().then((space) => alive && setUsage(space));
     return () => {
@@ -250,7 +263,7 @@ export default function ProjectLibrary() {
                 >
                   <button
                     onClick={() => open(p.id)}
-                    className="block h-28 w-full text-left"
+                    className="relative block h-32 w-full overflow-hidden text-left"
                     style={{
                       background: `linear-gradient(135deg, hsl(${hue} 70% 22%), hsl(${
                         (hue + 60) % 360
@@ -258,7 +271,15 @@ export default function ProjectLibrary() {
                     }}
                     aria-label={`Open ${p.name}`}
                   >
-                    <span className="flex h-full items-end justify-between p-3 text-[11px] text-white/70">
+                    {posters[p.id] && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={posters[p.id] ?? ""}
+                        alt=""
+                        className="absolute inset-0 h-full w-full object-cover opacity-80 transition group-hover:opacity-100"
+                      />
+                    )}
+                    <span className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-gradient-to-t from-black/80 to-transparent p-2 text-[11px] text-white/80">
                       <span>{p.aspect === "original" ? "AUTO" : p.aspect}</span>
                       <span>
                         {p.clips} {te ? "క్లిప్" : p.clips === 1 ? "clip" : "clips"} ·{" "}

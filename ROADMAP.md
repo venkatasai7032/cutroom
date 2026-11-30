@@ -269,3 +269,6 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       look, speed and transitions, and the library offers “Start from a template”.
 - [x] **Background colour** — `bgKind` / `bgColor` on the project paints the
       letterbox area in the preview and in the export.
+
+- [x] **Project posters** — `src/engine/projectThumbs.ts` reads the first clip's
+      blob and renders a 480px poster for each library card, one at a time.

@@ -149,6 +149,8 @@ Open `/editor` and import a video. That's it.
   browser supports the Web Share API
 - Storage guard: the media panel warns before the browser runs out of space
 - First-run checklist in the media panel tracks add → style → caption → export
+- Project posters: the library shows the first frame of each project, read from
+  IndexedDB on the device
 - Project library at `/projects`: many projects per browser with rename,
   duplicate, delete and a storage meter; autosave never overwrites them
 - Roll edits: hold Alt while dragging a clip edge to move the shared cut point
