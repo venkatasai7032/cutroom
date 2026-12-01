@@ -121,6 +121,13 @@ speed. This is the plan.
 
 ## Later (v1.0 — platform)
 
+- [x] **Android app (Capacitor)** — the static export (`out/`) is wrapped in a
+      WebView (`capacitor.config.ts`, `com.cutroom.app`): Cutroom launcher
+      icons at every density plus adaptive icons, media read permissions for
+      importing video/images/audio, and `MOBILE.md` with the APK build steps.
+      The same code runs in the browser as an installable PWA, so phone and
+      desktop share one build.
+
 - [x] Template gallery (“start from a reel template”): `RecipePanel`,
       `BrandTemplatePanel`, `LookLibrary` and `StickerPanel`.
 - [x] Project manager with thumbnails, duplicate and rename

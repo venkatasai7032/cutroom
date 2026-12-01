@@ -75,6 +75,8 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Android app: the same static build wrapped with Capacitor (`MOBILE.md`) —
+  installable PWA in the browser, APK for the Play Store
 - Custom easing curves: every keyframe (camera moves and layer animation) takes
   a real cubic-bezier — four presets or your own x1/y1/x2/y2, overshoot
   included — and the preview and the export read the same curve
