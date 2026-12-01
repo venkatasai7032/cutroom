@@ -1,6 +1,14 @@
 /* Cutroom service worker: the editor shell installs and opens offline. */
-const VERSION = "cutroom-v1";
-const SHELL = ["/", "/editor", "/manifest.webmanifest", "/icon.svg"];
+const VERSION = "cutroom-v2";
+const SHELL = [
+  "/",
+  "/editor",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
