@@ -1,8 +1,0 @@
-{
-  "_note": "SAMPLE private key — anyone can mint licences with it. Run `node scripts/license.mjs keygen` to replace it before selling keys.",
-  "kty": "EC",
-  "crv": "P-256",
-  "x": "oHucnh8fZAg9TjwylapMPwpEvhr10GAfbB2a2uicPr4",
-  "y": "n-kjcd3CN4mwCKA14cNlFYajyF-U9hVyx-myZWwoSlM",
-  "d": "IOQdj2vJ5hYHI0rW27lL3PZvvnZ_iH-90P-lZpw9rIY"
-}

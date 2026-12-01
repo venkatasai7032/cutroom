@@ -2,16 +2,14 @@
 
 /**
  * Magic edit: one button that does the boring 80 % of the work on a talking
- * video — trims the dead air, transcribes and captions it (when the plan
- * includes AI captions) and applies the template that suits the format.
+ * video — trims the dead air, transcribes and captions it, and applies the
+ * template that suits the format.
  * Everything runs on the device and every step can be undone.
  */
 import { generateCaptions } from "./captions";
 import { applyRecipe } from "./recipes";
 import { removeSilences } from "./silence";
 import { useEditorStore } from "../store/editorStore";
-import { usePlanStore } from "../store/planStore";
-import { PLAN_LIMITS } from "../lib/plans";
 
 export type MagicGoal = "reel" | "podcast" | "vlog";
 
@@ -54,24 +52,19 @@ export async function runMagicEdit(
   }
 
   let captions = 0;
-  const plan = usePlanStore.getState().plan;
-  if (PLAN_LIMITS[plan].autoCaptions) {
-    onStatus("2/3 · Listening for speech…");
-    try {
-      const items = await generateCaptions({
-        model: "fast",
-        language: "auto",
-        karaoke: true,
-        onStatus: (m) => onStatus(`2/3 · ${m}`),
-      });
-      useEditorStore.getState().addCaptions(items);
-      captions = items.length;
-      onStatus(`2/3 · ${items.length} captions added`);
-    } catch {
-      notes.push("Captions could not be transcribed for this audio.");
-    }
-  } else {
-    notes.push("Auto captions are a Pro step — the rest of the edit was still applied.");
+  onStatus("2/3 · Listening for speech…");
+  try {
+    const items = await generateCaptions({
+      model: "fast",
+      language: "auto",
+      karaoke: true,
+      onStatus: (m) => onStatus(`2/3 · ${m}`),
+    });
+    useEditorStore.getState().addCaptions(items);
+    captions = items.length;
+    onStatus(`2/3 · ${items.length} captions added`);
+  } catch {
+    notes.push("Captions could not be transcribed for this audio.");
   }
 
   onStatus("3/3 · Styling the edit…");

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import AspectSelect from "./AspectSelect";
 import ExportButton from "./ExportButton";
-import PlanBadge from "./PlanBadge";
 import MediaPanel from "./MediaPanel";
 import PreviewPlayer from "./PreviewPlayer";
 import PropertiesPanel from "./PropertiesPanel";
@@ -57,7 +56,6 @@ export default function EditorLayout() {
               {lang === "te" ? "ప్రాజెక్ట్‌లు" : "Projects"}
             </Link>
             <LangToggle />
-            <PlanBadge />
             <AspectSelect />
             <ExportButton />
           </div>
@@ -114,7 +112,6 @@ export default function EditorLayout() {
             {lang === "te" ? "ప్రాజెక్ట్‌లు" : "Projects"}
           </Link>
           <LangToggle />
-          <PlanBadge />
             <AspectSelect />
           <ExportButton />
         </div>

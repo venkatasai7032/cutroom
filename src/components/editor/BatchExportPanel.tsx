@@ -10,8 +10,6 @@ import {
   type BatchProgress,
 } from "../../engine/batchExport";
 import { useEditorStore } from "../../store/editorStore";
-import { usePlanStore } from "../../store/planStore";
-import { PLAN_LIMITS } from "../../lib/plans";
 import { useUiStore } from "../../store/uiStore";
 
 /** Export the same edit as Reels, square, portrait and landscape in one run. */
@@ -19,8 +17,6 @@ export default function BatchExportPanel() {
   const lang = useUiStore((s) => s.lang);
   const te = lang === "te";
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
-  const plan = usePlanStore((s) => s.plan);
-  const openUpgrade = usePlanStore((s) => s.openUpgrade);
   const [picked, setPicked] = useState<AspectId[]>(["9:16", "1:1", "16:9"]);
   const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
@@ -29,18 +25,12 @@ export default function BatchExportPanel() {
   const [job, setJob] = useState<BatchProgress | null>(null);
   const [msg, setMsg] = useState("");
 
-  const maxSide = PLAN_LIMITS[plan].maxExportShortSide;
-
   function toggle(aspect: AspectId) {
     setPicked((p) => (p.includes(aspect) ? p.filter((a) => a !== aspect) : [...p, aspect]));
   }
 
   async function run() {
     if (busy || picked.length === 0) return;
-    if (shortSide > maxSide) {
-      openUpgrade(`Exporting at ${shortSide}px is a Premium feature. 1080p is free.`);
-      return;
-    }
     setBusy(true);
     setMsg("");
     setJob(null);
@@ -106,7 +96,7 @@ export default function BatchExportPanel() {
           >
             {[480, 720, 1080, 1440, 2160].map((v) => (
               <option key={v} value={v}>
-                {v}p{v > 1080 ? " · Pro" : ""}
+                {v}p
               </option>
             ))}
           </select>

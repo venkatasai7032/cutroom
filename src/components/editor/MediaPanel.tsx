@@ -10,7 +10,6 @@ import OnboardingCard from "./OnboardingCard";
 import RecipePanel from "./RecipePanel";
 import StorageMeter from "./StorageMeter";
 import MagicEditButton from "./MagicEditButton";
-import LicensePanel from "./LicensePanel";
 import BatchExportPanel from "./BatchExportPanel";
 import RecordMediaButton from "./RecordMediaButton";
 import HistoryPanel from "./HistoryPanel";
@@ -179,7 +178,6 @@ export default function MediaPanel() {
       <HistoryPanel />
       <VersionPanel />
       <BatchExportPanel />
-      <LicensePanel />
       <ProjectBackup />
       <NewProjectButton />
       <MediaSearch />

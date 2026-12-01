@@ -1,12 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { exportAudioOnly, exportAudioStems } from "../../engine/audioExport";
 import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
-import { usePlanStore } from "../../store/planStore";
 import { useProjectStore } from "../../store/projectStore";
-import { PLAN_LIMITS } from "../../lib/plans";
 import { bitrateFor, exportFileName, QUALITIES, type QualityId } from "../../lib/exportQuality";
 import { EXPORT_PRESETS } from "../../lib/exportPresets";
 import { useUiStore } from "../../store/uiStore";
@@ -19,10 +17,36 @@ import { resolveRatio } from "../../lib/aspect";
 const RESOLUTIONS = [
   { value: 480, label: "480p · draft" },
   { value: 720, label: "720p · crisp" },
-  { value: 1080, label: "1080p HD · free" },
-  { value: 1440, label: "2K · Pro" },
-  { value: 2160, label: "4K · Pro" },
+  { value: 1080, label: "1080p HD" },
+  { value: 1440, label: "2K" },
+  { value: 2160, label: "4K" },
 ];
+
+/** H.264 level that covers each short side, for the encoder support check. */
+const AVC_CODEC: Record<number, string> = {
+  480: "avc1.640028",
+  720: "avc1.640028",
+  1080: "avc1.640028",
+  1440: "avc1.640032",
+  2160: "avc1.640034",
+};
+
+/** Output size for a short side at a given aspect ratio (mirrors the exporter). */
+function dimsFor(shortSide: number, ratio: number) {
+  let W: number;
+  let H: number;
+  if (ratio >= 1) {
+    H = shortSide;
+    W = H * ratio;
+  } else {
+    W = shortSide;
+    H = W / ratio;
+  }
+  return {
+    W: Math.max(2, Math.round(W / 2) * 2),
+    H: Math.max(2, Math.round(H / 2) * 2),
+  };
+}
 
 export default function ExportButton() {
   const lang = useUiStore((s) => s.lang);
@@ -43,8 +67,6 @@ export default function ExportButton() {
   const error = useExportStore((s) => s.error);
   const paused = useExportStore((s) => s.paused);
   const resultUrl = useExportStore((s) => s.url);
-  const plan = usePlanStore((s) => s.plan);
-  const openUpgrade = usePlanStore((s) => s.openUpgrade);
   const setAspect = useProjectStore((s) => s.setAspect);
   const aspect = useProjectStore((s) => s.aspect);
   const te = lang === "te";
@@ -66,6 +88,36 @@ export default function ExportButton() {
   const firstClip = useEditorStore((s) => s.clips[0] ?? null);
   const ratio = resolveRatio(aspect, firstClip);
 
+  // Which resolutions this device's encoder can actually produce. Anything
+  // unsupported is disabled in the picker instead of failing at export time.
+  const [supported, setSupported] = useState<Record<number, boolean>>({});
+  useEffect(() => {
+    let alive = true;
+    if (typeof VideoEncoder === "undefined") return;
+    (async () => {
+      const next: Record<number, boolean> = {};
+      for (const r of RESOLUTIONS) {
+        const { W, H } = dimsFor(r.value, ratio);
+        try {
+          const res = await VideoEncoder.isConfigSupported({
+            codec: AVC_CODEC[r.value] ?? "avc1.640028",
+            width: W,
+            height: H,
+            bitrate: 12_000_000,
+            framerate: 30,
+          });
+          next[r.value] = res.supported === true;
+        } catch {
+          next[r.value] = true;
+        }
+      }
+      if (alive) setSupported(next);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [ratio]);
+
   const duration = totalDuration(timeline);
   // A size cap works the bitrate back from the length; otherwise quality rules.
   const capPlan = useMemo(
@@ -82,12 +134,6 @@ export default function ExportButton() {
   );
 
   function pickResolution(v: number) {
-    if (v > PLAN_LIMITS[plan].maxExportShortSide) {
-      openUpgrade(
-        `Exporting in ${v >= 2160 ? "4K" : "2K"} is a Premium feature. 1080p is free.`
-      );
-      return;
-    }
     setShortSide(v);
   }
 
@@ -108,10 +154,6 @@ export default function ExportButton() {
   }
 
   function start() {
-    if (shortSide > PLAN_LIMITS[plan].maxExportShortSide) {
-      openUpgrade("That resolution is a Premium feature.");
-      return;
-    }
     const lost = lostMedia();
     if (lost.length) {
       warnLost(lost);
@@ -259,11 +301,24 @@ export default function ExportButton() {
                     onChange={(e) => pickResolution(Number(e.target.value))}
                     className={field}
                   >
-                    {RESOLUTIONS.map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.label}
-                      </option>
-                    ))}
+                    {RESOLUTIONS.map((r) => {
+                      const ok = supported[r.value] !== false;
+                      return (
+                        <option
+                          key={r.value}
+                          value={r.value}
+                          disabled={!ok}
+                          title={
+                            ok
+                              ? undefined
+                              : "This device's encoder cannot do this size — try a smaller one."
+                          }
+                        >
+                          {r.label}
+                          {ok ? "" : " (not supported)"}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">

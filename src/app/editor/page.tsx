@@ -6,7 +6,6 @@ import EditorLayout from "../../components/editor/EditorLayout";
 import ProjectPersistence from "../../components/editor/ProjectPersistence";
 import PwaRegister from "../../components/editor/PwaRegister";
 import PluginBridge from "../../components/editor/PluginBridge";
-import UpgradeModal from "../../components/editor/UpgradeModal";
 import HelpButton from "../../components/editor/HelpButton";
 import DropImport from "../../components/editor/DropImport";
 
@@ -21,7 +20,6 @@ export default function EditorPage() {
       <PwaRegister />
       <PluginBridge />
       <EditorLayout />
-      <UpgradeModal />
       <HelpButton />
       <DropImport />
     </>

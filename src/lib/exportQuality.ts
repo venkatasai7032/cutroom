@@ -11,8 +11,8 @@ export type QualityId = (typeof QUALITIES)[number]["id"];
 export const SCALES = [
   { value: 720, label: "720p" },
   { value: 1080, label: "1080p · Free" },
-  { value: 1440, label: "2K · Pro" },
-  { value: 2160, label: "4K · Pro" },
+  { value: 1440, label: "2K" },
+  { value: 2160, label: "4K" },
 ] as const;
 
 export function bitrateFor(shortSide: number, fps: number, quality: QualityId): number {
