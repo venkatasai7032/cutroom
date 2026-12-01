@@ -40,7 +40,7 @@ type ProjectFile = SavedProject & {
 };
 
 type SavedProject = {
-  version: 1;
+  version: 1 | 2;
   /** Library metadata; older saves only had the `"project"` key. */
   id?: string;
   name?: string;
@@ -160,7 +160,7 @@ export async function exportProjectFile(): Promise<Blob> {
     type: "cutroom-project",
     app: "cutroom",
     createdAt: new Date().toISOString(),
-    version: 1,
+    version: 2,
     aspect: p.aspect,
     clips: s.clips.map((c) => ({
       id: c.id,
@@ -321,7 +321,7 @@ async function saveProject() {
     }
   }
   const data: SavedProject = {
-    version: 1,
+    version: 2,
     aspect: p.aspect,
     clips: s.clips.map((c) => ({
       id: c.id,
@@ -409,7 +409,18 @@ function schedule() {
 }
 
 /** Applies a saved record to the editor stores, media blobs included. */
-async function applyRecord(proj: SavedProject): Promise<boolean> {
+function migrateProject(proj: SavedProject): SavedProject {
+  if (proj.version === 2) return proj;
+  return {
+    ...proj,
+    version: 2,
+    overlays: proj.overlays ?? [],
+    adjustments: proj.adjustments ?? [],
+  };
+}
+
+async function applyRecord(rawProj: SavedProject): Promise<boolean> {
+  const proj = migrateProject(rawProj);
   for (const k of await dbKeys()) {
     if (k.startsWith("blob:")) stored.add(k);
   }
@@ -709,7 +720,7 @@ export async function createProject(name?: string): Promise<ProjectSummary> {
     // ignore
   }
   const rec: SavedProject = {
-    version: 1,
+    version: 2,
     id,
     name: activeName,
     createdAtMs: activeCreatedAt,
@@ -1010,7 +1021,7 @@ export async function saveSelectionAsProject(
   const p = useProjectStore.getState();
   const now = Date.now();
   const record: SavedProject = {
-    version: 1,
+    version: 2,
     id,
     name: uniqueName(name.trim() || "Sequence", taken),
     createdAtMs: now,
