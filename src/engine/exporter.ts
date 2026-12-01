@@ -103,10 +103,16 @@ function seekTo(v: HTMLVideoElement, t: number): Promise<void> {
       resolve();
       return;
     }
+    let settled = false;
     const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       v.removeEventListener("seeked", done);
       resolve();
     };
+    // Guard against stalled seeked events on mobile/WebView decoders.
+    const timer = setTimeout(done, 3000);
     v.addEventListener("seeked", done);
     v.currentTime = t;
   });
