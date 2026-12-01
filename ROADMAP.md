@@ -439,3 +439,12 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       media — overlay assets nobody used plus library clips the timeline does not
       touch, which become overlay assets sharing the clip id so no file is ever
       copied — and it all lands as one undo step.
+- [x] **Custom bezier easing** — `Bezier` / `bezierEase` / `easeWith` /
+      `normalizeCurve` in `src/lib/easing.ts` give every camera and layer
+      keyframe a real cubic-bezier (Newton solve with a bisection fallback,
+      clamped control points, overshoot allowed), and `resolveXf` /
+      `resolveOverlay` now share one entry point, so the preview and the export
+      follow the identical curve (32 cases). The keyframe row offers four
+      presets plus the four numbers, the last keyframe's curve selector is
+      disabled because nothing follows it, and the curve always wins over the
+      named easing.

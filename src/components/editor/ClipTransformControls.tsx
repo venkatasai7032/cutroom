@@ -3,6 +3,8 @@
 import { useEditorStore, type Easing } from "../../store/editorStore";
 import { resolveXf, segStartOf, XF_PRESETS } from "../../lib/xform";
 import { fmtTime } from "../../lib/timeline";
+import EaseCurveRow from "./EaseCurveRow";
+import { useUiStore } from "../../store/uiStore";
 
 type SliderDef = {
   key: "scale" | "x" | "y" | "rotation";
@@ -71,6 +73,8 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
   const pasteKeys = useEditorStore((s) => s.pasteClipKeys);
   const clipboard = useEditorStore((s) => s.animClipboard);
   const setXfEase = useEditorStore((s) => s.setXfEase);
+  const setXfCurve = useEditorStore((s) => s.setXfCurve);
+  const te = useUiStore((s) => s.lang) === "te";
   const resetXf = useEditorStore((s) => s.resetXf);
   const toggleFlip = useEditorStore((s) => s.toggleFlip);
   const beginEdit = useEditorStore((s) => s.beginEdit);
@@ -178,36 +182,59 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
         ) : (
           <ul className="max-h-40 space-y-1 overflow-y-auto pr-1">
             {keys.map((k, i) => (
-              <li key={i} className="flex items-center gap-2 text-xs">
-                <button
-                  onClick={() => {
-                    setPlaying(false);
-                    setPlayhead(start + k.t);
-                  }}
-                  className={`rounded px-2 py-1 font-mono ${
-                    Math.abs(local - k.t) < 0.05
-                      ? "bg-yellow-300 text-black"
-                      : "bg-neutral-800 hover:bg-neutral-700"
-                  }`}
-                >
-                  {"\u25C6"} {fmtTime(k.t)}
-                </button>
-                <select
-                  value={k.ease ?? "ease"}
-                  onChange={(e) => setXfEase(segId, i, e.target.value as Easing)}
-                  className="rounded border border-neutral-700 bg-neutral-900 px-1 py-1"
-                >
-                  <option value="ease">Smooth</option>
-                  <option value="ease-in">Ease in</option>
-                  <option value="ease-out">Ease out</option>
-                  <option value="linear">Linear</option>
-                </select>
-                <button
-                  onClick={() => removeXfKey(segId, i)}
-                  className="ml-auto text-neutral-400 hover:text-red-400"
-                >
-                  x
-                </button>
+              <li key={i} className="text-xs">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setPlaying(false);
+                      setPlayhead(start + k.t);
+                    }}
+                    className={`rounded px-2 py-1 font-mono ${
+                      Math.abs(local - k.t) < 0.05
+                        ? "bg-yellow-300 text-black"
+                        : "bg-neutral-800 hover:bg-neutral-700"
+                    }`}
+                  >
+                    {"\u25C6"} {fmtTime(k.t)}
+                  </button>
+                  <select
+                    value={k.curve ? "curve" : (k.ease ?? "ease")}
+                    onChange={(e) => {
+                      if (e.target.value === "curve") {
+                        setXfCurve(segId, i, k.curve ?? [0.42, 0, 0.58, 1]);
+                        return;
+                      }
+                      setXfCurve(segId, i, null);
+                      setXfEase(segId, i, e.target.value as Easing);
+                    }}
+                    className="rounded border border-neutral-700 bg-neutral-900 px-1 py-1 disabled:opacity-40"
+                    disabled={i === keys.length - 1}
+                    title={
+                      i === keys.length - 1
+                        ? "The last keyframe has nothing after it"
+                        : undefined
+                    }
+                  >
+                    <option value="ease">Smooth</option>
+                    <option value="ease-in">Ease in</option>
+                    <option value="ease-out">Ease out</option>
+                    <option value="linear">Linear</option>
+                    <option value="curve">Custom ∿</option>
+                  </select>
+                  <button
+                    onClick={() => removeXfKey(segId, i)}
+                    className="ml-auto text-neutral-400 hover:text-red-400"
+                  >
+                    x
+                  </button>
+                </div>
+                {k.curve && (
+                  <EaseCurveRow
+                    curve={k.curve}
+                    onChange={(c) => setXfCurve(segId, i, c)}
+                    te={te}
+                  />
+                )}
               </li>
             ))}
           </ul>

@@ -88,6 +88,7 @@ export default function HelpButton() {
                     "⚡ కట్‌లకు పంచ్: ప్రతి కట్‌కు చిన్న జూమ్ — మీ కెమెరా మూవ్‌లు అలాగే ఉంటాయి.",
                     "⇋ మిర్రర్: సెల్ఫీ ఫుటేజీని ఎడమ-కుడి తిప్పండి — Transform లో ⇋ బటన్.",
                     "🎞 ఆటో B-రోల్: మాట లేని పాజ్‌ల మీద మీ ఖాళీ క్లిప్‌లను పై పొరగా వేస్తుంది — ఏదీ కత్తిరించదు.",
+                    "∿ కస్టమ్ కర్వ్: కీఫ్రేమ్ దగ్గర “Custom ∿” ఎంచుకుని x1/y1/x2/y2 లేదా ప్రీసెట్ ఇవ్వండి (ఓవర్‌షూట్ కూడా).",
                   ]
                 : [
                     "🎙 Multicam: sync the angles, press 1-9 to cut, ⚡ auto-cut when the speaker changes.",
@@ -103,6 +104,7 @@ export default function HelpButton() {
                     "⚡ Punch every cut: a short zoom on each new shot, while your own camera moves stay untouched.",
                     "⇋ Mirror: flip selfie footage left to right — the ⇋ button sits with the transform sliders.",
                     "🎞 Auto B-roll: your spare clips and images cover the quiet gaps as a layer, without cutting anything.",
+                    "∿ Custom curves: pick “Custom ∿” on a keyframe for real bezier handles — presets or your own x1/y1/x2/y2, overshoot allowed.",
                   ]
               ).map((line) => (
                 <li key={line}>{line}</li>

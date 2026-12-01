@@ -1,4 +1,4 @@
-import { easeValue } from "./easing";
+import { easeWith } from "./easing";
 import type {
   Keyframe,
   OverlayItem,
@@ -37,7 +37,7 @@ export function resolveOverlay(o: OverlayItem, localT: number): Pose {
     const b = ks[i + 1];
     if (localT >= a.t && localT <= b.t) {
       let p = (localT - a.t) / Math.max(1e-6, b.t - a.t);
-      p = easeValue(p, a.ease ?? "ease");
+      p = easeWith(p, a.ease ?? "ease", a.curve);
       return {
         x: lerp(a.x, b.x, p),
         y: lerp(a.y, b.y, p),

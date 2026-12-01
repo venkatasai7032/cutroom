@@ -30,6 +30,7 @@ import { sliceMask, splitMask, type Mask } from "../lib/mask";
 import { rescaleKeys } from "../lib/keyframeClip";
 import { splitLayout, type SplitPreset } from "../lib/split";
 import { normalizePoint, type PenPoint } from "../lib/pen";
+import { normalizeCurve, type Bezier } from "../lib/easing";
 import {
   inRanges,
   mapTime,
@@ -96,6 +97,8 @@ export type XfKey = {
   y: number;
   rotation: number;
   ease?: Easing;
+  /** Hand-made easing, which wins over `ease`. */
+  curve?: Bezier;
 };
 
 export type SegXf = {
@@ -257,6 +260,8 @@ export type Keyframe = {
   rotation: number;
   opacity: number;
   ease?: Easing;
+  /** Hand-made easing, which wins over `ease`. */
+  curve?: Bezier;
 };
 
 export type OverlayItem = {
@@ -443,6 +448,8 @@ type EditorState = {
   /** Camera moves for many clips at once (punch every cut) — one undo step. */
   applyXfPlan: (pairs: { id: string; keys: XfKey[] }[]) => void;
   setXfEase: (id: string, index: number, ease: Easing) => void;
+  /** Hand-made easing for one camera keyframe (null clears it). */
+  setXfCurve: (id: string, index: number, curve: Bezier | null) => void;
   resetXf: (id: string) => void;
   addText: () => void;
   addCaptions: (items: Omit<TextOverlay, "id">[]) => void;
@@ -462,6 +469,8 @@ type EditorState = {
   clearKeyframes: (id: string) => void;
   setKeyframes: (id: string, keys: Keyframe[]) => void;
   setKeyEase: (id: string, index: number, ease: Easing) => void;
+  /** Hand-made easing for one overlay keyframe (null clears it). */
+  setKeyCurve: (id: string, index: number, curve: Bezier | null) => void;
   setAllTextAnim: (
     patch: Partial<Pick<TextOverlay, "animIn" | "animOut" | "animDur">>
   ) => void;
@@ -1361,6 +1370,26 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       ),
     })),
 
+  setXfCurve: (id, index, curve) =>
+    set((s) => {
+      const clean = normalizeCurve(curve);
+      return {
+        timeline: s.timeline.map((x) =>
+          x.id === id && x.xf?.keys
+            ? {
+                ...x,
+                xf: {
+                  ...x.xf,
+                  keys: x.xf.keys.map((k, i) =>
+                    i === index ? { ...k, curve: clean ?? undefined } : k
+                  ),
+                },
+              }
+            : x
+        ),
+      };
+    }),
+
   resetXf: (id) =>
     set((s) => ({
       ...withHistory(s),
@@ -1793,6 +1822,23 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           : x
       ),
     })),
+
+  setKeyCurve: (id, index, curve) =>
+    set((s) => {
+      const clean = normalizeCurve(curve);
+      return {
+        overlays: s.overlays.map((x) =>
+          x.id === id && x.keys
+            ? {
+                ...x,
+                keys: x.keys.map((k, i) =>
+                  i === index ? { ...k, curve: clean ?? undefined } : k
+                ),
+              }
+            : x
+        ),
+      };
+    }),
 
   setAllTextAnim: (patch) =>
     set((s) => ({
