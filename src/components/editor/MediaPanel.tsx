@@ -20,6 +20,7 @@ import SequencePanel from "./SequencePanel";
 import SnapCutsPanel from "./SnapCutsPanel";
 import FitLengthPanel from "./FitLengthPanel";
 import PunchCutsPanel from "./PunchCutsPanel";
+import AutoBrollPanel from "./AutoBrollPanel";
 import HealthPanel from "./HealthPanel";
 import BackgroundPanel from "./BackgroundPanel";
 import MulticamPanel from "./MulticamPanel";
@@ -164,6 +165,7 @@ export default function MediaPanel() {
       <CaptionsButton />
       <TextEditButton />
       <AutoTools />
+      <AutoBrollPanel />
       <BeatTools />
       <CollabPanel />
       <MulticamPanel />

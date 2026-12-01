@@ -75,6 +75,9 @@ Open `/editor` and import a video. That's it.
   highlighted)
 - Project check: verify every clip still has its media, see how much space the
   browser holds and clean up files nothing points at any more
+- Auto B-roll: the quiet gaps of a talking video get covered by your own spare
+  clips and images as full-frame cutaways — nothing is cut, the voice keeps
+  playing, and one undo takes it all back
 - Mirror a shot: flip the picture left to right (selfie footage) without
   touching its camera move — the preview and every export use the same sign
 - Punch every cut: a quick zoom into each new shot (normal / tight / normal, or

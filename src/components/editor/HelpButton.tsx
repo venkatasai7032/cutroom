@@ -87,6 +87,7 @@ export default function HelpButton() {
                     "📦 టార్గెట్ సైజు: ఎక్స్‌పోర్ట్‌ను 8/16/25/50 MB లోపు కట్టడి చేయండి — బిట్‌రేట్ దానికి తగ్గట్టు లెక్కిస్తుంది.",
                     "⚡ కట్‌లకు పంచ్: ప్రతి కట్‌కు చిన్న జూమ్ — మీ కెమెరా మూవ్‌లు అలాగే ఉంటాయి.",
                     "⇋ మిర్రర్: సెల్ఫీ ఫుటేజీని ఎడమ-కుడి తిప్పండి — Transform లో ⇋ బటన్.",
+                    "🎞 ఆటో B-రోల్: మాట లేని పాజ్‌ల మీద మీ ఖాళీ క్లిప్‌లను పై పొరగా వేస్తుంది — ఏదీ కత్తిరించదు.",
                   ]
                 : [
                     "🎙 Multicam: sync the angles, press 1-9 to cut, ⚡ auto-cut when the speaker changes.",
@@ -101,6 +102,7 @@ export default function HelpButton() {
                     "📦 Target size: cap an export at 8 / 16 / 25 / 50 MB and the bitrate is worked out to fit.",
                     "⚡ Punch every cut: a short zoom on each new shot, while your own camera moves stay untouched.",
                     "⇋ Mirror: flip selfie footage left to right — the ⇋ button sits with the transform sliders.",
+                    "🎞 Auto B-roll: your spare clips and images cover the quiet gaps as a layer, without cutting anything.",
                   ]
               ).map((line) => (
                 <li key={line}>{line}</li>

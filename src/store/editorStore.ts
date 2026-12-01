@@ -453,6 +453,8 @@ type EditorState = {
   addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) => void;
   updateAudio: (id: string, patch: Partial<Omit<AudioItem, "id">>) => void;
   addOverlay: (asset: OverlayAsset, opts?: { fullFrame?: boolean }) => void;
+  /** Lays auto B-roll cutaways (and any media they brought with them) down. */
+  addBroll: (items: OverlayItem[], assets: OverlayAsset[]) => void;
   moveOverlayOrder: (id: string, dir: -1 | 1) => void;
   updateOverlay: (id: string, patch: Partial<Omit<OverlayItem, "id">>) => void;
   addKeyframe: (id: string) => void;
@@ -2074,6 +2076,19 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         overlays: [...s.overlays, item],
         ...noSel,
         selectedOverlayId: item.id,
+      };
+    }),
+
+  addBroll: (items, assets) =>
+    set((s) => {
+      if (items.length === 0) return {};
+      const known = new Set(s.overlayAssets.map((a) => a.id));
+      const added = assets.filter((a) => !known.has(a.id));
+      return {
+        ...withHistory(s),
+        overlayAssets: [...s.overlayAssets, ...added],
+        overlays: [...s.overlays, ...items],
+        selectedOverlayId: items[0]?.id ?? s.selectedOverlayId,
       };
     }),
 

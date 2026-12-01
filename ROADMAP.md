@@ -431,3 +431,11 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       the same sign and a mirror can never differ between the two (10 cases).
       `toggleFlip` is one undo step and refuses while the picture track is
       locked; the button sits with the transform sliders.
+- [x] **Auto B-roll** — `src/lib/broll.ts` places cutaways on the pauses of a
+      talking video: gaps merged and de-duplicated, already-covered moments left
+      alone, each run capped by the longer of the pause and the media itself, the
+      asset rotation skipping clips that are too short and every item full-frame,
+      silent and on the base overlay row (36 cases). The engine reuses the spare
+      media — overlay assets nobody used plus library clips the timeline does not
+      touch, which become overlay assets sharing the clip id so no file is ever
+      copied — and it all lands as one undo step.
