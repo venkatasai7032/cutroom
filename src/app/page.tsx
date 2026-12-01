@@ -204,8 +204,11 @@ export default function Home() {
           </ul>
         </section>
 
-        <footer className="pb-8 text-xs text-neutral-600">
-          Built with Next.js, WebCodecs and mediabunny.
+        <footer className="flex flex-wrap items-center gap-4 pb-8 text-xs text-neutral-600">
+          <span>Built with Next.js, WebCodecs and mediabunny.</span>
+          <Link href="/privacy" className="hover:text-cyan-300">
+            Privacy Policy
+          </Link>
         </footer>
       </div>
     </main>

@@ -947,7 +947,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   }
   if (typeof VideoEncoder === "undefined") {
     throw new Error(
-      "Export is not supported in this browser. Please use Chrome or Edge."
+      "Export needs WebCodecs, which this browser or Android version does not have. Please update Chrome or Android System WebView."
     );
   }
   const stored = useEditorStore.getState();

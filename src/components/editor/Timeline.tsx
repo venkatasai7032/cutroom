@@ -295,7 +295,7 @@ export default function Timeline() {
         await startVoiceover();
       } catch {
         alert(
-          "Microphone access was denied. Please allow the microphone in your browser."
+          "Microphone access was denied. Please allow the microphone in your browser or app settings."
         );
         return;
       }
