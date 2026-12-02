@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -9,11 +10,8 @@ export const viewport: Viewport = {
   themeColor: "#0a0a0a",
 };
 
-// TODO: Replace https://cutroom.example with the real production domain before publishing.
-const metadataBase = new URL("https://cutroom.example");
-
 export const metadata: Metadata = {
-  metadataBase,
+  metadataBase: new URL(SITE_URL),
   title: {
     template: "%s | Cutroom",
     default: "Cutroom — Free video editor in your browser",
