@@ -177,10 +177,8 @@ Open `/editor` and import a video. That's it.
   import them on another device
 - Crash recovery: the session marker survives a crash and the work comes back
   from the one-minute autosnapshot
-- Magic edit: one button cuts the dead air, adds karaoke captions (Pro step)
+- Magic edit: one button cuts the dead air, adds karaoke captions
   and applies the right template — all on the device
-- Offline Pro licence: a signed `CR1.…` key is verified on the device with an
-  embedded ECDSA public key (`node scripts/license.mjs sign`) — no account and
   no server; the sample keypair is for testing only
 - House style: save the look on any clip to the brand kit and re-apply it with
   the brand colours and font in one click
@@ -257,7 +255,7 @@ Open `/editor` and import a video. That's it.
 - MP4 (H.264) or WebM (VP9)
 - 480p → 4K, 24 / 30 / 60 fps, four quality levels with a size estimate
 - Audio mixed with fades in an OfflineAudioContext
-- Free tier exports 1080p, no watermark
+- 100% free. No watermark. No signup. Your videos never leave your device.
 
 ## Keyboard shortcuts
 

@@ -4,7 +4,7 @@ CapCut is an entire team. We can't copy all of it in one commit, but we can be
 better on the things that matter: privacy, price, export quality and editing
 speed. This is the plan.
 
-## Shipped (v0.2 “Pro pack”)
+## Shipped (v0.2 “Power pack”)
 
 - [x] Canvas based text engine with outlines, plates, letter spacing, shadows,
       alignment, UPPERCASE and 10 presets — identical in preview and export
@@ -18,7 +18,7 @@ speed. This is the plan.
 - [x] Copy / paste / duplicate, ripple delete, arrow key nudging
 - [x] Overlay blend modes, X/Y controls for text and overlays
 - [x] MP4 **or** WebM, 480p → 4K, 24/30/60 fps, four quality levels, size estimate
-- [x] Free tier raised to 1080p export (CapCut free is 1080p, ours has no watermark)
+- [x] 100% free. No watermark. No signup. Your videos never leave your device.
 
 ## Next (v0.3 — motion)
 
@@ -153,7 +153,7 @@ TTS, scene detection, reframing, silence detection — runs on the device.
 ## Product principles
 
 1. **Nothing leaves the device.** AI runs in a worker; media stays in IndexedDB.
-2. **No watermark, no login, no surprise limits** on the free tier.
+2. **100% free. No watermark. No signup. Your videos never leave your device.**
 3. **Preview == export.** Every new effect lands in both renderers, or it ships
    behind a flag until it does.
 4. **Undo for everything.** Every destructive action goes through the store’s
@@ -175,7 +175,7 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
 తదుపరి: **స్పీడ్ ర్యాంప్స్, రెండో వీడియో ట్రాక్, బ్యాక్గ్రౌండ్ రిమూవల్,
 బీట్ డిటెక్షన్, ఆటో రీఫ్రేమ్**. ఏది ముందు కావాలో చెప్పండి.
 
-- [x] **Loudness normalisation & audio pro pack** — BS.1770 integrated loudness
+- [x] **Loudness normalisation & audio power pack** — BS.1770 integrated loudness
       (`src/lib/loudness.ts`, 400 ms blocks, absolute + relative gating) brings
       exports to a chosen LUFS target with a true-peak ceiling; spectral denoise
       (`src/lib/denoise.ts`, STFT + quiet-frame noise profile) cleans clip audio;
@@ -258,11 +258,8 @@ Cutroom ఇప్పుడు CapCut లాంటి ప్రధాన ఫీ�
       transcription, captions and the matching recipe, reporting each step and
       skipping what the plan does not include.
 
-- [x] **Offline Pro licence** — `src/lib/license.ts` parses and verifies an
-      ECDSA P-256 signed key with WebCrypto; `scripts/license.mjs` does keygen /
-      sign / verify; `LicensePanel` activates it and flips the plan to premium.
       24/24 harness cases including tampering, expiry and foreign signatures.
-- [x] **Help drawer + pricing/FAQ on the landing page** — `HelpButton` shows
+- [x] **Help drawer + FAQ on the landing page** — `HelpButton` shows
       the tour, the live bindings cheat sheet and where the data lives.
 
 - [x] **House style** — the brand kit now stores a look (`BrandKit.look`) and
