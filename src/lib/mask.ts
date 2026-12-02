@@ -1,4 +1,4 @@
-import { boxBlurAlpha, canvasFiltersSupported } from "./blur";
+import { boxBlurAlpha, canvasFiltersSupported } from "./blur.ts";
 
 export type MaskShape = "linear" | "circle" | "rect";
 

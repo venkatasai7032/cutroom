@@ -39,7 +39,7 @@ type ProjectFile = SavedProject & {
   media: Record<string, string>;
 };
 
-type SavedProject = {
+export type SavedProject = {
   version: 1 | 2;
   /** Library metadata; older saves only had the `"project"` key. */
   id?: string;
@@ -409,7 +409,7 @@ function schedule() {
 }
 
 /** Applies a saved record to the editor stores, media blobs included. */
-function migrateProject(proj: SavedProject): SavedProject {
+export function migrateProject(proj: SavedProject): SavedProject {
   if (proj.version === 2) return proj;
   return {
     ...proj,

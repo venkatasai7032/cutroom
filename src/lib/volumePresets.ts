@@ -2,7 +2,7 @@
  * Ready-made volume lines. Positions are fractions of the clip, so a preset
  * drawn for a 6 s take still fades correctly on a 60 s one.
  */
-import { normalizeVolumeKeys, type VolumeKey } from "./volumeCurve";
+import { normalizeVolumeKeys, type VolumeKey } from "./volumeCurve.ts";
 
 export type VolumePreset = {
   id: string;

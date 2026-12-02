@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { SegXf, SpeedKey, XfKey } from "../store/editorStore";
-import { segDur } from "./timeline";
-import { easeWith } from "./easing";
+import { segDur } from "./timeline.ts";
+import { easeWith } from "./easing.ts";
 
 export type XfPose = {
   scale: number;

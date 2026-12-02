@@ -1,4 +1,4 @@
-import { easeWith } from "./easing";
+import { easeWith } from "./easing.ts";
 import type {
   Keyframe,
   OverlayItem,

@@ -4,7 +4,7 @@
  * attack and release so the dip never sounds like a switch. The result is a
  * normal volume line, so it can be edited by hand afterwards.
  */
-import { MAX_VOLUME_KEYS, type VolumeKey } from "./volumeCurve";
+import { MAX_VOLUME_KEYS, type VolumeKey } from "./volumeCurve.ts";
 
 export type DuckLineOptions = {
   /** How far the music drops under speech (0 - 1). */

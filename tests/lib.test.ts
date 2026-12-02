@@ -1,10 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error Node --experimental-strip-types requires explicit .ts extension
 import { bezierEase, easeWith, normalizeCurve, BEZIER_PRESETS } from "../src/lib/easing.ts";
-// @ts-expect-error Node --experimental-strip-types requires explicit .ts extension
 import { srtTime } from "../src/lib/srt.ts";
-// @ts-expect-error Node --experimental-strip-types requires explicit .ts extension
 import { AI_MODELS, isModelReady, markModelReady } from "../src/lib/modelConsent.ts";
 
 describe("easing extended", () => {

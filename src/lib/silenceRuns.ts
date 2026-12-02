@@ -2,7 +2,7 @@
  * Where a talking track goes quiet. Pure sample maths, shared by "auto cut
  * silence" and "speed up pauses", so both agree on what counts as a gap.
  */
-import { peakOf } from "./audio";
+import { peakOf } from "./audio.ts";
 
 export type SilentRun = { start: number; end: number };
 

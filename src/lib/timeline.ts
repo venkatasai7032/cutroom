@@ -7,7 +7,7 @@ import {
   sourceTimeAt as sourceTimeAtIn,
   speedAtSource,
   type TimeSeg,
-} from "./speed";
+} from "./speed.ts";
 
 export const speedOf = (s: Segment) => s.speed ?? 1;
 

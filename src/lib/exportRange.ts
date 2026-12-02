@@ -10,8 +10,8 @@ import type {
   Segment,
   TextOverlay,
 } from "../store/editorStore";
-import { segDur, sourceTimeAt } from "./timeline";
-import { trimVolumeKeys } from "./volumeCurve";
+import { segDur, sourceTimeAt } from "./timeline.ts";
+import { trimVolumeKeys } from "./volumeCurve.ts";
 
 export type Range = { start: number; end: number };
 
