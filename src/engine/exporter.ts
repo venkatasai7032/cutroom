@@ -696,18 +696,21 @@ async function drawSegFrame(
 ) {
   // Sequential-decode fast path: draw the mediabunny CanvasSink frame at or
   // before `sourceTime`, decoded once in presentation order instead of
-  // seeking the video element to every export frame.
+  // seeking the video element to every export frame. Disabled by default
+  // behind USE_SEQUENTIAL_DECODE.
   let source: CanvasImageSource | null = null;
   let sw = 0;
   let sh = 0;
-  const seq = seqSources.get(seg.clipId);
-  if (seq) {
-    const frame = await seq.frameAtOrBefore(sourceTime);
-    if (frame) {
-      const s = Math.min(W / frame.width, H / frame.height);
-      source = frame;
-      sw = frame.width * s;
-      sh = frame.height * s;
+  if (USE_SEQUENTIAL_DECODE) {
+    const seq = seqSources.get(seg.clipId);
+    if (seq) {
+      const frame = await seq.frameAtOrBefore(sourceTime);
+      if (frame) {
+        const s = Math.min(W / frame.width, H / frame.height);
+        source = frame;
+        sw = frame.width * s;
+        sh = frame.height * s;
+      }
     }
   }
   if (!source) {
@@ -1003,6 +1006,11 @@ function toChunkWritable(
  *  per-frame seek path and log the max pixel difference. */
 const __EXPORT_DIFF__ = false;
 
+/** Sequential-decode fast path. OFF by default: exports behave exactly as
+ *  before (HTMLVideoElement seek path). Flip locally to validate against a
+ *  real browser before enabling. */
+const USE_SEQUENTIAL_DECODE = false;
+
 /** Times an async step and logs the result when `__EXPORT_DIFF__` is on. */
 async function benchDiff<T>(label: string, task: () => Promise<T>): Promise<T> {
   if (!__EXPORT_DIFF__) return task();
@@ -1239,8 +1247,10 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       if (!clip) continue;
       urlByClip.set(id, clip.url);
       videos.set(id, await loadVideo(clip.url));
-      const seq = await createSequentialDecoder(clip.url);
-      if (seq) seqSources.set(id, seq);
+      if (USE_SEQUENTIAL_DECODE) {
+        const seq = await createSequentialDecoder(clip.url);
+        if (seq) seqSources.set(id, seq);
+      }
     }
     for (const o of overlays) {
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
