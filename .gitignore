@@ -48,3 +48,8 @@ android/capacitor-cordova-android-plugins/build/
 *.iml
 .idea/
 local.properties
+
+# Android signing
+keystore.properties
+*.jks
+*.keystore
