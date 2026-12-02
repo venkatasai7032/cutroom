@@ -107,7 +107,14 @@ export const useExportStore = create<ExportState>((set, get) => ({
           a.download = req.fileName;
           a.click();
         } else {
-          set({ phase: cancelled ? "Cancelled" : "Nothing to export" });
+          // `exportProject` returns `null` both when the export was cancelled
+          // and when it was streamed straight to a file (no Blob). A
+          // non-cancelled null result means it was saved to the picked file.
+          set({
+            phase: cancelled
+              ? "Cancelled"
+              : "Saved to file",
+          });
         }
       } catch (e) {
         set({

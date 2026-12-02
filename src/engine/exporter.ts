@@ -1,4 +1,4 @@
-import type { AudioBufferSource } from "mediabunny";
+import type { AudioBufferSource, BufferTarget, StreamTargetChunk } from "mediabunny";
 import {
   useEditorStore,
   type Adjustment,
@@ -62,6 +62,12 @@ export type ExportOptions = {
   /** Lets the UI hold the render between frames without losing progress. */
   isPaused?: () => boolean;
   isCancelled: () => boolean;
+  /** Optional destination for streaming the encoded output (e.g. a
+   *  `showSaveFilePicker` file stream). When given, the muxed file is written
+   *  sequentially to this stream instead of being held in RAM, and `null` is
+   *  returned. When omitted, a `BufferTarget` is used and a `Blob` is returned
+   *  (the existing behaviour). */
+  outputStream?: WritableStream<Uint8Array>;
 };
 
 type OverlayRuntime = {
@@ -939,6 +945,39 @@ async function renderFrame(
   }
 }
 
+/** Dev-only benchmarking flag. Flip to `true` locally to time export phases. */
+const __EXPORT_BENCH__ = false;
+
+/** Times an async step and logs the result when `__EXPORT_BENCH__` is on. */
+async function bench<T>(label: string, task: () => Promise<T>): Promise<T> {
+  if (!__EXPORT_BENCH__) return task();
+  console.time(label);
+  try {
+    return await task();
+  } finally {
+    console.timeEnd(label);
+  }
+}
+
+/** Adapts a byte sink (e.g. from `showSaveFilePicker`) into the chunk stream
+ *  that mediabunny's `StreamTarget` expects, writing sequentially (no RAM buffer). */
+function toChunkWritable(
+  sink: WritableStream<Uint8Array>
+): WritableStream<StreamTargetChunk> {
+  const writer = sink.getWriter();
+  return new WritableStream<StreamTargetChunk>({
+    write(chunk: StreamTargetChunk) {
+      return writer.write(chunk.data);
+    },
+    close() {
+      return writer.close();
+    },
+    abort(err?: unknown) {
+      return writer.abort(err);
+    },
+  });
+}
+
 export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
@@ -1037,15 +1076,17 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     if (!ctx) throw new Error("Could not create the canvas");
 
     opts.onProgress(0, 1, "Mixing audio");
-    const audioBuffer = await renderAudio(
-      timeline,
-      urlByClip,
-      total,
-      audio,
-      audioClips,
-      overlays,
-      overlayAssets,
-      { shift: range?.start ?? 0 }
+    const audioBuffer = await bench("Mixing audio", () =>
+      renderAudio(
+        timeline,
+        urlByClip,
+        total,
+        audio,
+        audioClips,
+        overlays,
+        overlayAssets,
+        { shift: range?.start ?? 0 }
+      )
     );
 
     const webm = opts.format === "webm";
@@ -1071,11 +1112,14 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       );
     }
 
+    const streamed = Boolean(opts.outputStream);
     const output = new mb.Output({
       format: webm
         ? new mb.WebMOutputFormat()
         : new mb.Mp4OutputFormat(),
-      target: new mb.BufferTarget(),
+      target: streamed
+        ? new mb.StreamTarget(toChunkWritable(opts.outputStream!))
+        : new mb.BufferTarget(),
     });
     const videoSource = new mb.CanvasSource(canvas, {
       codec: videoCodec,
@@ -1119,9 +1163,13 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
 
     videoSource.close();
     audioSource?.close();
-    await output.finalize();
+    await bench("Finalize", () => output.finalize());
 
-    const buffer = output.target.buffer;
+    if (streamed) {
+      // Written sequentially to the caller's stream: nothing held in RAM.
+      return null;
+    }
+    const buffer = (output.target as BufferTarget).buffer;
     if (!buffer) throw new Error("Could not create the export file");
     return new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" });
   } finally {
