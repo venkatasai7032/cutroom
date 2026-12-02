@@ -1,49 +1,91 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import { useEditorStore, type TextOverlay } from "../../store/editorStore";
+import { useEffect, useRef, useState } from "react";
+import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
+import { useLutStore } from "../../store/lutStore";
+import ScopesPanel from "./ScopesPanel";
+import { useProxyStore } from "../../store/proxyStore";
+import { useUiStore } from "../../store/uiStore";
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
 import { vignetteCss } from "../../lib/grade";
-import { locate, totalDuration } from "../../lib/timeline";
+import {
+  locate,
+  outputLocalAtSource,
+  segDur,
+  seekSourceTime,
+  sourceTimeAt,
+  speedAtSource,
+  totalDuration,
+} from "../../lib/timeline";
 import { transitionAt, transitionStyles } from "../../lib/transition";
 import OverlayLayer from "./OverlayLayer";
-import { withXf } from "../../lib/xform";
-import { textAnimState, textTransform, typedParts } from "../../lib/animation";
-
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+import { PreviewGuideLines } from "./PreviewGuides";
+import TextLayer from "./TextLayer";
+import EffectVideoCanvas from "./EffectVideoCanvas";
+import { cssFlip, withXf } from "../../lib/xform";
+import { fadeGain } from "../../lib/audio";
+import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
+import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
+import { penClipPath, penSvgPoints } from "../../lib/pen";
+import { needsMixer } from "../../lib/jlCut";
+import { gainAt } from "../../lib/volumeCurve";
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const video2Ref = useRef<HTMLVideoElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
+  const lang = useUiStore((s) => s.lang);
 
   const timeline = useEditorStore((s) => s.timeline);
+  // J/L cuts move the sound off the picture, so the Web Audio mixer takes over.
+  const soundOffPicture = useEditorStore((s) => needsMixer(s.timeline));
+  const masterAudio = useProjectStore((s) => s.masterAudio);
   const clips = useEditorStore((s) => s.clips);
-  const texts = useEditorStore((s) => s.texts);
-  const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const aspect = useProjectStore((s) => s.aspect);
+  const bgKind = useProjectStore((s) => s.bgKind);
+  const bgColor = useProjectStore((s) => s.bgColor);
+  const luts = useLutStore((s) => s.luts);
+  const proxyUrls = useProxyStore((s) => s.urls);
+  const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
+  const fastPreview = useProjectStore((s) => s.fastPreview);
+  const softness = useProjectStore((s) => s.previewSoftness);
+  const adjustments = useEditorStore((s) => s.adjustments);
+  const penEditId = useEditorStore((s) => s.penEditId);
+  const addPenPoint = useEditorStore((s) => s.addPenPoint);
+
+  // Dialogue EQ runs in the browser on the preview element, so what you hear
+  // matches the export. Attach once per element, then just re-tune the chain.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (voiceEnhance) attachVoiceEq(v);
+    setPreviewVoiceEq(voiceEnhance);
+  }, [voiceEnhance]);
 
   const loc = locate(timeline, playhead);
   const seg = loc ? timeline[loc.index] : null;
   const clip = seg ? clips.find((c) => c.id === seg.clipId) : null;
-  const sourceTime =
-    seg && loc ? seg.start + loc.offset * (seg.speed ?? 1) : 0;
+  const rawSource = seg && loc ? sourceTimeAt(seg, loc.offset) : 0;
+  const sourceTime = seg ? seekSourceTime(seg, rawSource) : 0;
 
   const firstClip = clips.find((c) => c.id === timeline[0]?.clipId) ?? null;
   const ratio = resolveRatio(aspect, firstClip);
-  const stageW = Math.max(0, Math.min(box.w, box.h * ratio));
+  const fitW = Math.max(0, Math.min(box.w, box.h * ratio));
+  // Proxy preview: render the stage smaller so the GPU has far less to do.
+  const stageW = fastPreview ? Math.min(fitW, 854) : fitW;
   const stageH = stageW / ratio;
+  const heavyFx = !fastPreview;
   const fxCss = fxToPreviewCss(seg?.fx, stageH, seg?.id);
+  // Preview softness blurs only the preview, so exports stay crisp.
+  const soft = softness > 0.01 ? `blur(${(softness * 0.45).toFixed(2)}px)` : "";
+  const softFilter = (base: string) =>
+    soft ? `${base === "none" ? "" : base} ${soft}`.trim() : base;
+  const lutFor = (id?: string) => luts.find((l) => l.id === id) ?? null;
 
   // Transition state (outgoing = a, incoming = b)
   const tr = transitionAt(timeline, playhead);
@@ -53,13 +95,19 @@ export default function PreviewPlayer() {
   const otherClip = otherSeg
     ? clips.find((c) => c.id === otherSeg.clipId)
     : null;
-  const otherTime = other?.time ?? 0;
+  const otherTime = otherSeg
+    ? seekSourceTime(otherSeg, other?.time ?? 0)
+    : (other?.time ?? 0);
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
-  const mainLocal = seg ? Math.max(0, (sourceTime - seg.start) / (seg.speed ?? 1)) : 0;
+  const mainLocal = seg && loc ? Math.max(0, Math.min(segDur(seg), loc.offset)) : 0;
   const mainStyle = withXf(ts ? (mainIsA ? ts.a : ts.b) : {}, seg?.xf, mainLocal);
-  const otherLocal = otherSeg ? Math.max(0, (otherTime - otherSeg.start) / (otherSeg.speed ?? 1)) : 0;
+  if (seg?.flipX) mainStyle.transform = cssFlip(mainStyle.transform, true);
+  const otherLocal = otherSeg
+    ? Math.max(0, outputLocalAtSource(otherSeg, other?.time ?? 0))
+    : 0;
   const otherStyle = withXf(ts ? (mainIsA ? ts.b : ts.a) : {}, otherSeg?.xf, otherLocal);
+  if (otherSeg?.flipX) otherStyle.transform = cssFlip(otherStyle.transform, true);
 
   // Available space track cheyyadam (stage size kosam)
   useEffect(() => {
@@ -76,8 +124,14 @@ export default function PreviewPlayer() {
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (!seg || !clip) {
+    if (!seg || !clip || !clip.url) {
+      // Offline media has no source: drop the stale frame instead of showing it.
       v.pause();
+      if (v.hasAttribute("data-url")) {
+        v.removeAttribute("data-url");
+        v.removeAttribute("src");
+        v.load();
+      }
       return;
     }
     const go = () => {
@@ -85,20 +139,25 @@ export default function PreviewPlayer() {
       const l = locate(st.timeline, st.playhead);
       const s = l ? st.timeline[l.index] : null;
       if (!l || !s) return;
-      const target = s.start + l.offset * (s.speed ?? 1);
+      const raw = sourceTimeAt(s, l.offset);
+      const target = seekSourceTime(s, raw);
       if (Math.abs(v.currentTime - target) > 0.15) v.currentTime = target;
-      v.playbackRate = s.speed ?? 1;
-      if (st.isPlaying) v.play().catch(() => {});
+      v.playbackRate = Math.max(
+        0.0625,
+        Math.min(16, speedAtSource(s, raw))
+      );
+      if (st.isPlaying && !s.reverse) v.play().catch(() => {});
     };
-    if (v.getAttribute("data-url") !== clip.url) {
-      v.setAttribute("data-url", clip.url);
-      v.src = clip.url;
+    const src = proxyUrls[clip.id] ?? clip.url;
+    if (v.getAttribute("data-url") !== src) {
+      v.setAttribute("data-url", src);
+      v.src = src;
       v.addEventListener("loadedmetadata", go, { once: true });
     } else {
       go();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seg?.id, clip?.url]);
+  }, [seg?.id, clip?.url, proxyUrls]);
 
   // Transition lo "other" clip frozen frame
   useEffect(() => {
@@ -107,31 +166,74 @@ export default function PreviewPlayer() {
     const apply = () => {
       if (Math.abs(v.currentTime - otherTime) > 0.03) v.currentTime = otherTime;
     };
-    if (v.getAttribute("data-url") !== otherClip.url) {
-      v.setAttribute("data-url", otherClip.url);
-      v.src = otherClip.url;
+    if (!otherClip.url) {
+      v.pause();
+      if (v.hasAttribute("data-url")) {
+        v.removeAttribute("data-url");
+        v.removeAttribute("src");
+        v.load();
+      }
+      return;
+    }
+    const otherSrc = proxyUrls[otherClip.id] ?? otherClip.url;
+    if (v.getAttribute("data-url") !== otherSrc) {
+      v.setAttribute("data-url", otherSrc);
+      v.src = otherSrc;
       v.addEventListener("loadedmetadata", apply, { once: true });
     } else {
       apply();
     }
-  }, [otherClip?.url, otherTime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otherClip?.url, otherTime, proxyUrls]);
 
-  // Segment volume + speed
-  useEffect(() => {
-    const v = videoRef.current;
-    if (v) {
-      v.volume = seg?.volume ?? 1;
-      v.playbackRate = seg?.speed ?? 1;
-    }
-  }, [seg?.id, seg?.volume, seg?.speed]);
-
-  // Play / pause
+  // Segment volume (+ fade in / out) and speed
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (isPlaying) v.play().catch(() => {});
+    if (!seg) {
+      v.volume = 1;
+      return;
+    }
+    const dur = segDur(seg);
+    const local = Math.max(
+      0,
+      Math.min(dur, playhead - (loc?.segStart ?? 0))
+    );
+    v.volume = Math.max(
+      0,
+      Math.min(
+        1,
+        seg.volume *
+          gainAt(seg.volumeKeys, dur > 0 ? local / dur : 0, 1) *
+          fadeGain(local, dur, seg.fadeIn, seg.fadeOut)
+      )
+    );
+    v.playbackRate = Math.max(
+      0.0625,
+      Math.min(16, speedAtSource(seg, seg.reverse ? rawSource : sourceTime))
+    );
+    // Speed ramps make the media element drift; gently pull it back.
+    if (isPlaying && Math.abs(v.currentTime - sourceTime) > 0.35) {
+      v.currentTime = sourceTime;
+    }
+  }, [seg, playhead, sourceTime, rawSource, isPlaying, loc?.segStart]);
+
+  // Play / pause (reversed clips are driven by seeking instead)
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (isPlaying && !seg?.reverse) v.play().catch(() => {});
     else v.pause();
-  }, [isPlaying]);
+  }, [isPlaying, seg?.reverse]);
+
+  // Reversed clips: follow the playhead backwards by seeking.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !seg?.reverse || !clip) return;
+    if (v.readyState > 0 && Math.abs(v.currentTime - sourceTime) > 0.02) {
+      v.currentTime = sourceTime;
+    }
+  }, [sourceTime, seg?.reverse, clip]);
 
   // Paused unnappudu playhead ki video frame seek
   useEffect(() => {
@@ -163,36 +265,6 @@ export default function PreviewPlayer() {
     return () => cancelAnimationFrame(raf);
   }, [isPlaying]);
 
-  function startDrag(e: ReactPointerEvent, t: TextOverlay) {
-    e.preventDefault();
-    e.stopPropagation();
-    const st = useEditorStore.getState();
-    st.selectText(t.id);
-    st.beginEdit();
-    const sx = e.clientX;
-    const sy = e.clientY;
-    const ox = t.x;
-    const oy = t.y;
-    const w = stageW || 1;
-    const h = stageH || 1;
-    const move = (ev: PointerEvent) => {
-      useEditorStore.getState().updateText(t.id, {
-        x: clamp(ox + ((ev.clientX - sx) / w) * 100, 0, 100),
-        y: clamp(oy + ((ev.clientY - sy) / h) * 100, 0, 100),
-      });
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  }
-
-  const visible = texts.filter(
-    (t) => playhead >= t.start && playhead < t.start + t.duration
-  );
-
   return (
     <div
       ref={wrapRef}
@@ -200,11 +272,27 @@ export default function PreviewPlayer() {
     >
       <div
         className="relative overflow-hidden bg-black ring-1 ring-neutral-800"
-        style={{ width: stageW, height: stageH }}
+        style={{
+          width: stageW,
+          height: stageH,
+          background: bgKind === "colour" ? bgColor : "#000",
+        }}
       >
+        <ScopesPanel videoRef={videoRef} />
+        <PreviewGuideLines />
         {!clip && (
           <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-neutral-500">
             Import a video to preview
+          </p>
+        )}
+        {clip?.offline && (
+          <p className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/70 p-4 text-center text-sm text-amber-200">
+            <span className="text-lg">🔗</span>
+            <span>
+              {lang === "te"
+                ? "మీడియా ఆఫ్‌లైన్ — ప్రాజెక్ట్ తనిఖీలో ఫైల్ లింక్ చేయండి"
+                : "Media offline — relink the file in Project check"}
+            </span>
           </p>
         )}
         <video
@@ -215,52 +303,182 @@ export default function PreviewPlayer() {
           className="pointer-events-none absolute inset-0 h-full w-full object-contain"
           style={{
             visibility: tr && otherClip ? "visible" : "hidden",
-            filter: fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id),
+            filter: softFilter(
+              fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id)
+            ),
             zIndex: mainTop ? 1 : 2,
             ...otherStyle,
           }}
         />
+        {heavyFx &&
+          tr &&
+          otherSeg &&
+          (otherSeg.cutout ||
+            otherSeg.mask?.enabled ||
+            otherSeg.lutId ||
+            (otherSeg.portraitBlur ?? 0) > 0 ||
+            (otherSeg.maskBlur ?? 0) > 0) && (
+          <EffectVideoCanvas
+            videoRef={video2Ref}
+            width={stageW}
+            height={stageH}
+            fit="contain"
+            mask={otherSeg.mask}
+            localTime={otherLocal}
+            lut={lutFor(otherSeg.lutId)}
+            lutStrength={(otherSeg.lutStrength ?? 100) / 100}
+            subject={!!otherSeg.cutout}
+            portraitBlur={otherSeg.portraitBlur ?? 0}
+            maskBlur={otherSeg.maskBlur ?? 0}
+            className="pointer-events-none absolute inset-0"
+            style={{
+              filter: softFilter(
+                fxToPreviewCss(otherSeg?.fx, stageH, otherSeg?.id)
+              ),
+              zIndex: mainTop ? 1 : 2,
+              ...otherStyle,
+            }}
+          />
+        )}
         <video
           ref={videoRef}
           playsInline
+          muted={soundOffPicture || masterAudio !== null}
           className={`absolute inset-0 h-full w-full object-contain ${
             clip ? "" : "hidden"
           }`}
-          style={{ filter: fxCss, zIndex: mainTop ? 2 : 1, ...mainStyle }}
+          style={{
+            filter: softFilter(fxCss),
+            zIndex: mainTop ? 2 : 1,
+            ...mainStyle,
+            clipPath: penClipPath(seg?.pen),
+            ...(heavyFx &&
+            (seg?.cutout ||
+              seg?.mask?.enabled ||
+              seg?.lutId ||
+              (seg?.portraitBlur ?? 0) > 0 ||
+              (seg?.maskBlur ?? 0) > 0)
+              ? { opacity: 0 }
+              : null),
+          }}
         />
+        {heavyFx &&
+          seg &&
+          (seg.cutout ||
+            seg.mask?.enabled ||
+            seg.lutId ||
+            (seg.portraitBlur ?? 0) > 0 ||
+            (seg.maskBlur ?? 0) > 0) && (
+          <EffectVideoCanvas
+            videoRef={videoRef}
+            width={stageW}
+            height={stageH}
+            fit="contain"
+            mask={seg.mask}
+            localTime={mainLocal}
+            lut={lutFor(seg.lutId)}
+            lutStrength={(seg.lutStrength ?? 100) / 100}
+            subject={!!seg.cutout}
+            portraitBlur={seg.portraitBlur ?? 0}
+            maskBlur={seg.maskBlur ?? 0}
+            className="pointer-events-none absolute inset-0"
+            style={{
+              filter: softFilter(fxCss),
+              zIndex: mainTop ? 2 : 1,
+              ...mainStyle,
+              clipPath: penClipPath(seg?.pen),
+            }}
+          />
+        )}
+        {seg && penEditId === seg.id && (
+          <div
+            className="absolute inset-0 z-30 cursor-crosshair"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              addPenPoint(seg.id, {
+                x: ((e.clientX - r.left) / r.width) * 100,
+                y: ((e.clientY - r.top) / r.height) * 100,
+              });
+            }}
+          >
+            <svg
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <polygon
+                points={penSvgPoints(seg.pen)}
+                fill="rgba(34,211,238,0.18)"
+                stroke="#22d3ee"
+                strokeWidth="0.4"
+                vectorEffect="non-scaling-stroke"
+              />
+              {(seg.pen ?? []).map((p, i) => (
+                <circle
+                  key={i}
+                  cx={p.x}
+                  cy={p.y}
+                  r="0.9"
+                  fill={i === 0 ? "#fbbf24" : "#22d3ee"}
+                />
+              ))}
+            </svg>
+            <p className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-cyan-200">
+              Click to add points · 3+ closes the mask
+            </p>
+          </div>
+        )}
+        {(() => {
+          const adj = activeAt(adjustments, playhead);
+          if (!adj || !adjustmentActive(adj.fx)) return null;
+          const wash = warmthWash(adj.fx);
+          const blurPx = ((adj.fx.blur ?? 0) * stageH) / 500;
+          const backdrop = [
+            `brightness(${adj.fx.brightness})`,
+            `contrast(${adj.fx.contrast})`,
+            `saturate(${adj.fx.saturation})`,
+            blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                zIndex: 9,
+                backdropFilter: backdrop,
+                WebkitBackdropFilter: backdrop,
+              }}
+            >
+              {wash && (
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: wash.color,
+                    opacity: wash.opacity,
+                    mixBlendMode: wash.mode,
+                  }}
+                />
+              )}
+              <div
+                className="absolute inset-0"
+                style={{ background: vignetteCss(adj.fx, stageW, stageH) }}
+              />
+            </div>
+          );
+        })()}
         {clip && (
           <div className="pointer-events-none absolute inset-0 z-10">
             <div className="absolute inset-0" style={{ background: vignetteCss(seg?.fx, stageW, stageH) }} />
             <OverlayLayer />
           </div>
         )}
-        {clip &&
-          visible.map((t) => (
-            <div
-              key={t.id}
-              onPointerDown={(e) => startDrag(e, t)}
-              className={`absolute z-20 cursor-move touch-none select-none whitespace-pre-wrap text-center leading-tight ${
-                t.id === selectedTextId
-                  ? "outline outline-dashed outline-cyan-400"
-                  : ""
-              }`}
-              style={{
-                left: `${t.x}%`,
-                top: `${t.y}%`,
-                transform: textTransform(t, playhead, stageH),
-                opacity: textAnimState(t, playhead).opacity,
-                width: "max-content",
-                maxWidth: "95%",
-                fontSize: (stageH * t.size) / 100,
-                color: t.color,
-                fontWeight: t.bold ? 700 : 400,
-                fontFamily: t.font,
-                textShadow: "0 1px 4px rgba(0,0,0,0.8)",
-              }}
-            >
-              {typedParts(t, playhead)[0]}<span style={{ visibility: "hidden" }}>{typedParts(t, playhead)[1]}</span>
-            </div>
-          ))}
+        {clip && <TextLayer width={stageW} height={stageH} />}
+        {fastPreview && (
+          <span className="pointer-events-none absolute right-1 top-1 z-40 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-amber-300">
+            proxy preview · effects simplified
+          </span>
+        )}
       </div>
     </div>
   );

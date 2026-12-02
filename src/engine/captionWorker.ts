@@ -62,11 +62,12 @@ async function load(
 }
 
 self.onmessage = async (e: MessageEvent) => {
-  const { type, audio, model, language } = e.data as {
+  const { type, audio, model, language, wordTimestamps } = e.data as {
     type: string;
     audio: Float32Array;
     model: keyof typeof MODELS;
     language: string;
+    wordTimestamps?: boolean;
   };
   if (type !== "transcribe") return;
 
@@ -93,7 +94,7 @@ self.onmessage = async (e: MessageEvent) => {
 
     send({ type: "status", message: "Transcribing speech" });
     const opts: Record<string, unknown> = {
-      return_timestamps: true,
+      return_timestamps: wordTimestamps ? "word" : true,
       chunk_length_s: 30,
       stride_length_s: 5,
       task: "transcribe",

@@ -6,7 +6,47 @@ import { fmtTime } from "../../lib/timeline";
 import CaptionsButton from "./CaptionsButton";
 import NewProjectButton from "./NewProjectButton";
 import AddImageButton from "./AddImageButton";
+import OnboardingCard from "./OnboardingCard";
+import RecipePanel from "./RecipePanel";
+import StorageMeter from "./StorageMeter";
+import MagicEditButton from "./MagicEditButton";
+import BatchExportPanel from "./BatchExportPanel";
+import RecordMediaButton from "./RecordMediaButton";
+import HistoryPanel from "./HistoryPanel";
+import { styleLatestSegment } from "../../engine/recipes";
+import StoryboardPanel from "./StoryboardPanel";
+import SequencePanel from "./SequencePanel";
+import SnapCutsPanel from "./SnapCutsPanel";
+import FitLengthPanel from "./FitLengthPanel";
+import PunchCutsPanel from "./PunchCutsPanel";
+import AutoBrollPanel from "./AutoBrollPanel";
+import HealthPanel from "./HealthPanel";
+import BackgroundPanel from "./BackgroundPanel";
+import MulticamPanel from "./MulticamPanel";
 import AddVideoOverlayButton from "./AddVideoOverlayButton";
+import AutoTools from "./AutoTools";
+import BeatTools from "./BeatTools";
+import AddVideoLayerButton from "./AddVideoLayerButton";
+import StickerPanel from "./StickerPanel";
+import SubtitleTools from "./SubtitleTools";
+import FreezeFrameButton from "./FreezeFrameButton";
+import TextEditButton from "./TextEditButton";
+import BrandTemplatePanel from "./BrandTemplatePanel";
+import AudioMixTools from "./AudioMixTools";
+import LutPanel from "./LutPanel";
+import ScenePanel from "./ScenePanel";
+import VoiceTools from "./VoiceTools";
+import AdjustmentPanel from "./AdjustmentPanel";
+import PreviewQuality from "./PreviewQuality";
+import ShortcutEditor from "./ShortcutEditor";
+import CollabPanel from "./CollabPanel";
+import VersionPanel from "./VersionPanel";
+import LookLibrary from "./LookLibrary";
+import HighlightButton from "./HighlightButton";
+import ProjectBackup from "./ProjectBackup";
+import { useUiStore } from "../../store/uiStore";
+import { t } from "../../lib/i18n";
+import MediaSearch from "./MediaSearch";
 
 type Meta = { duration: number; width: number; height: number };
 
@@ -39,6 +79,7 @@ function readAudioDuration(url: string): Promise<number> {
 export default function MediaPanel() {
   const videoInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
+  const lang = useUiStore((s) => s.lang);
   const clips = useEditorStore((s) => s.clips);
   const addClip = useEditorStore((s) => s.addClip);
   const addAudio = useEditorStore((s) => s.addAudio);
@@ -51,6 +92,7 @@ export default function MediaPanel() {
       const url = URL.createObjectURL(file);
       const meta = await readMeta(url);
       addClip({ id: crypto.randomUUID(), name: file.name, url, ...meta });
+      styleLatestSegment();
     }
     e.target.value = "";
   }
@@ -90,36 +132,76 @@ export default function MediaPanel() {
         onClick={() => videoInput.current?.click()}
         className="rounded bg-cyan-400 px-3 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
       >
-        + Import video
+        + {t(lang, "importVideo")}
       </button>
       <button
         onClick={() => audioInput.current?.click()}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
-        + Add music
+        + {t(lang, "addMusic")}
       </button>
+      <StorageMeter />
+      <MagicEditButton />
+      <OnboardingCard />
+      <RecordMediaButton />
       <AddImageButton />
       <AddVideoOverlayButton />
+      <AddVideoLayerButton />
+      <RecipePanel />
+      <BrandTemplatePanel />
+      <AudioMixTools />
+      <LutPanel />
+      <ScenePanel />
+      <VoiceTools />
+      <HighlightButton />
+      <LookLibrary />
+      <AdjustmentPanel />
+      <PreviewQuality />
+      <ShortcutEditor />
+      <StickerPanel />
+      <FreezeFrameButton />
+      <SubtitleTools />
       <CaptionsButton />
+      <TextEditButton />
+      <AutoTools />
+      <AutoBrollPanel />
+      <BeatTools />
+      <CollabPanel />
+      <MulticamPanel />
+      <BackgroundPanel />
+      <SequencePanel />
+      <SnapCutsPanel />
+      <FitLengthPanel />
+      <PunchCutsPanel />
+      <HealthPanel />
+      <StoryboardPanel />
+      <HistoryPanel />
+      <VersionPanel />
+      <BatchExportPanel />
+      <ProjectBackup />
       <NewProjectButton />
+      <MediaSearch />
       <ul className="flex-1 space-y-2 overflow-y-auto">
         {clips.map((c) => (
           <li
             key={c.id}
             className="flex items-center justify-between rounded border border-neutral-800 px-2 py-2 text-sm"
           >
-            <span className="truncate">{c.name}</span>
+            <span className={`truncate ${c.offline ? "text-amber-300" : ""}`}>
+              {c.offline ? "🔗 " : ""}
+              {c.name}
+            </span>
             <span className="ml-2 flex items-center gap-2 text-neutral-400">
               {fmtTime(c.duration)}
               <button
-                title="Add to timeline"
+                title={t(lang, "addToTimeline")}
                 onClick={() => addToTimeline(c.id)}
                 className="rounded bg-neutral-800 px-2 hover:text-cyan-400"
               >
                 +
               </button>
               <button
-                title="Remove"
+                title={t(lang, "remove")}
                 onClick={() => removeClip(c.id)}
                 className="hover:text-red-400"
               >

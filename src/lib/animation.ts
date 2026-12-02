@@ -1,5 +1,5 @@
+import { easeWith } from "./easing.ts";
 import type {
-  Easing,
   Keyframe,
   OverlayItem,
   TextAnim,
@@ -37,7 +37,7 @@ export function resolveOverlay(o: OverlayItem, localT: number): Pose {
     const b = ks[i + 1];
     if (localT >= a.t && localT <= b.t) {
       let p = (localT - a.t) / Math.max(1e-6, b.t - a.t);
-      if ((a.ease ?? "ease") === ("ease" as Easing)) p = smooth(p);
+      p = easeWith(p, a.ease ?? "ease", a.curve);
       return {
         x: lerp(a.x, b.x, p),
         y: lerp(a.y, b.y, p),

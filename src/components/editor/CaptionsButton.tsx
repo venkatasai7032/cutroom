@@ -3,27 +3,24 @@
 import { useState } from "react";
 import { generateCaptions } from "../../engine/captions";
 import { useEditorStore } from "../../store/editorStore";
-import { usePlanStore } from "../../store/planStore";
-import { PLAN_LIMITS } from "../../lib/plans";
+import { useModelConsent } from "../../lib/useModelConsent";
+import { ModelDownloadDialog } from "./ModelDownloadDialog";
+
 
 export default function CaptionsButton() {
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState<"fast" | "better">("fast");
   const [language, setLanguage] = useState("auto");
+  const [karaoke, setKaraoke] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
-  const plan = usePlanStore((s) => s.plan);
-  const openUpgrade = usePlanStore((s) => s.openUpgrade);
-
+  const { model: aiModel, ready, dialogOpen, request, onConfirm, onCancel } =
+    useModelConsent("whisper");
   function openDialog() {
-    if (!PLAN_LIMITS[plan].autoCaptions) {
-      openUpgrade("AI auto captions is a Premium feature.");
-      return;
-    }
     setError("");
     setStatus("");
     setProgress(null);
@@ -31,6 +28,8 @@ export default function CaptionsButton() {
   }
 
   async function start() {
+    const consented = await request();
+    if (!consented) return; // user cancelled — abort cleanly, no error toast
     setBusy(true);
     setError("");
     setProgress(null);
@@ -40,6 +39,7 @@ export default function CaptionsButton() {
       const items = await generateCaptions({
         model,
         language,
+        karaoke,
         onStatus: (m, p) => {
           setStatus(m);
           setProgress(p ?? null);
@@ -66,10 +66,19 @@ export default function CaptionsButton() {
   return (
     <>
       <button
-        onClick={openDialog}
+        onClick={async () => {
+          const consented = await request();
+          if (!consented) return;
+          openDialog();
+        }}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
-        Auto captions{plan === "free" && (<span className="ml-2 rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-black">PRO</span>)}
+        Auto captions
+        {ready && (
+          <span className="ml-2 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
+            • Ready offline
+          </span>
+        )}
       </button>
 
       {toast && (
@@ -117,6 +126,22 @@ export default function CaptionsButton() {
                     </option>
                   </select>
                 </div>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={karaoke}
+                    disabled={busy}
+                    onChange={(e) => setKaraoke(e.target.checked)}
+                    className="mt-0.5 accent-cyan-400"
+                  />
+                  <span>
+                    Karaoke captions (word by word highlight)
+                    <span className="block text-xs text-neutral-500">
+                      Uses word level timestamps from Whisper. Turn off for
+                      plain sentence captions.
+                    </span>
+                  </span>
+                </label>
                 <p className="text-xs text-neutral-500">
                   The AI model downloads once on first use (internet required) and is
                   cached afterwards. Your audio is processed on your device and is
@@ -163,6 +188,17 @@ export default function CaptionsButton() {
             </div>
           </div>
         </div>
+      )}
+
+      {dialogOpen && (
+        <ModelDownloadDialog
+          model={aiModel}
+          onConfirm={async () => {
+            onConfirm();
+            openDialog();
+          }}
+          onCancel={onCancel}
+        />
       )}
     </>
   );

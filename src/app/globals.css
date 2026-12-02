@@ -6,3 +6,51 @@ body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Phones: no 300ms delay, no accidental text selection while dragging clips. */
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.touch-none {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Keep the mobile sheet clear of the home indicator / notch. */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Bundled on-device fonts so Telugu & Devanagari captions never depend on
+ * system fonts. Subsetted woff2 (regular + bold), SIL OFL 1.1 — see
+ * public/fonts/LICENSE.txt. */
+@font-face {
+  font-family: "Noto Sans Telugu";
+  src: url("/fonts/NotoSansTelugu-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Telugu";
+  src: url("/fonts/NotoSansTelugu-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  src: url("/fonts/NotoSansDevanagari-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  src: url("/fonts/NotoSansDevanagari-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

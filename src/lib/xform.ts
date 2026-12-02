@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
-import type { SegXf, XfKey } from "../store/editorStore";
+import type { SegXf, SpeedKey, XfKey } from "../store/editorStore";
+import { segDur } from "./timeline.ts";
+import { easeWith } from "./easing.ts";
 
 export type XfPose = {
   scale: number;
@@ -10,8 +12,28 @@ export type XfPose = {
 
 export const DEFAULT_XF: XfPose = { scale: 1, x: 0, y: 0, rotation: 0 };
 
+/**
+ * Scale sign for a pose. A mirrored clip is the same picture drawn the other
+ * way round — the preview (CSS) and the export (canvas) both use this, so a
+ * mirror can never look different in the file.
+ */
+export function xfScale(
+  pose: Pick<XfPose, "scale">,
+  flipX?: boolean
+): { sx: number; sy: number } {
+  return { sx: flipX ? -pose.scale : pose.scale, sy: pose.scale };
+}
+
+/** Appends the mirror to an existing CSS transform string. */
+export function cssFlip(
+  transform: string | undefined,
+  flipX?: boolean
+): string | undefined {
+  if (!flipX) return transform;
+  return [transform, "scaleX(-1)"].filter(Boolean).join(" ");
+}
+
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
-const smooth = (p: number) => p * p * (3 - 2 * p);
 
 const pickPose = (k: XfPose): XfPose => ({
   scale: k.scale,
@@ -32,7 +54,7 @@ export function resolveXf(xf: SegXf | undefined, localT: number): XfPose {
     const b = ks[i + 1];
     if (localT >= a.t && localT <= b.t) {
       let p = (localT - a.t) / Math.max(1e-6, b.t - a.t);
-      if ((a.ease ?? "ease") === "ease") p = smooth(p);
+      p = easeWith(p, a.ease ?? "ease", a.curve);
       return {
         scale: Math.max(0.05, lerp(a.scale, b.scale, p)),
         x: lerp(a.x, b.x, p),
@@ -63,13 +85,19 @@ export function withXf(
 }
 
 export function segStartOf(
-  tl: { id: string; start: number; end: number; speed?: number }[],
+  tl: {
+    id: string;
+    start: number;
+    end: number;
+    speed?: number;
+    speedKeys?: SpeedKey[];
+  }[],
   id: string
 ): number {
   let acc = 0;
   for (const s of tl) {
     if (s.id === id) return acc;
-    acc += (s.end - s.start) / (s.speed ?? 1);
+    acc += segDur(s);
   }
   return 0;
 }
@@ -94,6 +122,33 @@ export function splitXf(
     { ...xf, keys: left },
     { ...xf, keys: right },
   ];
+}
+
+/** Keyframes for the part of a segment between two output-local times. */
+export function sliceXf(
+  xf: SegXf | undefined,
+  from: number,
+  to: number
+): SegXf | undefined {
+  if (!xf) return undefined;
+  const base: SegXf = {
+    scale: xf.scale,
+    x: xf.x,
+    y: xf.y,
+    rotation: xf.rotation,
+  };
+  if (!xf.keys || xf.keys.length === 0) return base;
+  const span = Math.max(0.001, to - from);
+  const startPose = resolveXf(xf, from);
+  const endPose = resolveXf(xf, to);
+  const keys: XfKey[] = [
+    { t: 0, ...startPose, ease: "ease" },
+    ...xf.keys
+      .filter((k) => k.t > from + 0.01 && k.t < to - 0.01)
+      .map((k) => ({ ...k, t: k.t - from })),
+    { t: span, ...endPose, ease: "ease" },
+  ];
+  return { ...base, keys };
 }
 
 const key = (t: number, p: Partial<XfPose>): XfKey => ({

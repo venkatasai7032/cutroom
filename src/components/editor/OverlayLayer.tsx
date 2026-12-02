@@ -13,6 +13,11 @@ import {
 } from "../../store/editorStore";
 import { applyChroma } from "../../lib/chroma";
 import { resolveOverlay } from "../../lib/animation";
+import { CSS_OBJECT_FIT, drawFitted, type FitMode } from "../../lib/fit";
+import { applyMask, maskFor } from "../../engine/cutout";
+import { applyShapeMask, clipShapeMask, resolveMask, type Mask } from "../../lib/mask";
+import { blurRadius } from "../../lib/portrait";
+import { useAiStore } from "../../store/aiStore";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -20,17 +25,26 @@ function VideoOverlay({
   o,
   asset,
   visible,
+  boxW,
+  boxH,
+  fit,
 }: {
   o: OverlayItem;
   asset: OverlayAsset;
   visible: boolean;
+  boxW: number;
+  boxH: number;
+  fit: FitMode;
 }) {
   const vRef = useRef<HTMLVideoElement>(null);
   const cRef = useRef<HTMLCanvasElement>(null);
   const playhead = useEditorStore((s) => s.playhead);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const chroma = o.chroma?.enabled ? o.chroma : null;
-  const enabled = chroma !== null;
+  const cutout = !!o.cutout;
+  const chromaOn = chroma !== null;
+  const enabled = chromaOn || cutout || !!o.mask?.enabled || (o.maskBlur ?? 0) > 0;
+  const aiStatus = useAiStore((st) => st.status);
   const key = chroma
     ? `${chroma.color}|${chroma.similarity}|${chroma.smoothness}`
     : "";
@@ -65,51 +79,206 @@ function VideoOverlay({
     if (!v || !c) return;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
-    const cfg = useEditorStore
-      .getState()
-      .overlays.find((x) => x.id === o.id)?.chroma;
-    if (!cfg) return;
-    let raf = 0;
+    const src = document.createElement("canvas");
+    const sctx = src.getContext("2d", { willReadFrequently: true });
+    if (!sctx) return;
+
+    let mask: HTMLCanvasElement | null = null;
+    let busy = false;
+    let lastMask = 0;
     let last = "";
-    const loop = () => {
-      if (v.readyState >= 2 && v.videoWidth > 0) {
-        const scale = Math.min(1, 640 / v.videoWidth);
-        const cw = Math.max(2, Math.round(v.videoWidth * scale));
-        const ch = Math.max(2, Math.round(v.videoHeight * scale));
-        const stamp = `${v.currentTime}|${cw}|${key}`;
-        if (stamp !== last) {
-          last = stamp;
-          if (c.width !== cw || c.height !== ch) {
-            c.width = cw;
-            c.height = ch;
-          }
-          ctx.clearRect(0, 0, cw, ch);
-          ctx.drawImage(v, 0, 0, cw, ch);
-          applyChroma(ctx, cw, ch, cfg);
+    let raf = 0;
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (v.readyState < 2 || v.videoWidth === 0) return;
+      const scale = Math.min(1, 640 / Math.max(1, boxW));
+      const cw = Math.max(2, Math.round(boxW * scale));
+      const ch = Math.max(2, Math.round(boxH * scale));
+      if (c.width !== cw || c.height !== ch) {
+        c.width = cw;
+        c.height = ch;
+      }
+      if (src.width !== cw || src.height !== ch) {
+        src.width = cw;
+        src.height = ch;
+      }
+      const stamp = `${v.currentTime}|${cw}|${ch}|${key}|${fit}|${cutout}`;
+      const redraw = !chromaOn || stamp !== last;
+      if (redraw) {
+        last = stamp;
+        sctx.clearRect(0, 0, cw, ch);
+        drawFitted(sctx, v, v.videoWidth, v.videoHeight, 0, 0, cw, ch, fit);
+        const cfg = useEditorStore
+          .getState()
+          .overlays.find((x) => x.id === o.id)?.chroma;
+        if (cfg?.enabled) applyChroma(sctx, cw, ch, cfg);
+      }
+      if (cutout && aiStatus !== "error" && !busy && now - lastMask > 300) {
+        lastMask = now;
+        busy = true;
+        const small = document.createElement("canvas");
+        const k = Math.min(1, 320 / Math.max(cw, ch));
+        small.width = Math.max(2, Math.round(cw * k));
+        small.height = Math.max(2, Math.round(ch * k));
+        const smallCtx = small.getContext("2d");
+        if (smallCtx) {
+          smallCtx.drawImage(src, 0, 0, small.width, small.height);
+          maskFor(small, 320)
+            .then((m) => {
+              mask = m;
+            })
+            .catch(() => {
+              // keep the previous mask and retry on the next tick
+            })
+            .finally(() => {
+              busy = false;
+            });
+        } else {
+          busy = false;
         }
       }
-      raf = requestAnimationFrame(loop);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(src, 0, 0);
+      if (mask) applyMask(ctx, mask, cw, ch);
+      const shape = useEditorStore.getState().overlays.find((x) => x.id === o.id)?.mask;
+      const shapeBlur =
+        useEditorStore.getState().overlays.find((x) => x.id === o.id)?.maskBlur ?? 0;
+      if (shape?.enabled && shapeBlur > 0) {
+        const t = useEditorStore.getState().playhead;
+        const bc = document.createElement("canvas");
+        bc.width = cw;
+        bc.height = ch;
+        const bctx = bc.getContext("2d");
+        if (bctx) {
+          bctx.filter = `blur(${blurRadius(shapeBlur, ch)}px)`;
+          bctx.drawImage(c, 0, 0);
+          ctx.save();
+          clipShapeMask(ctx, cw, ch, shape, t - o.start);
+          ctx.drawImage(bc, 0, 0);
+          ctx.restore();
+        }
+      } else if (shape?.enabled) {
+        const t = useEditorStore.getState().playhead;
+        applyShapeMask(ctx, cw, ch, shape, t - o.start);
+      }
     };
+
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [enabled, key, o.id]);
+  }, [enabled, cutout, chromaOn, aiStatus, key, o.id, o.start, boxW, boxH, fit]);
 
   return (
     <>
       <video
         ref={vRef}
-        src={asset.url}
+        src={asset.offline ? undefined : asset.url}
         playsInline
         preload="auto"
         className={
           enabled
             ? "pointer-events-none absolute h-px w-px opacity-0"
-            : "pointer-events-none h-full w-full select-none object-fill"
+            : "pointer-events-none h-full w-full select-none"
         }
+        style={enabled ? undefined : { objectFit: CSS_OBJECT_FIT[fit] }}
       />
       {enabled && <canvas ref={cRef} className="h-full w-full" />}
     </>
   );
+}
+
+const imageCache = new Map<string, HTMLImageElement>();
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  const cached = imageCache.get(url);
+  if (cached?.complete && cached.naturalWidth > 0) return Promise.resolve(cached);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      imageCache.set(url, img);
+      resolve(img);
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+function ImageEffect({
+  asset,
+  fit,
+  boxW,
+  boxH,
+  cutout,
+  mask,
+  localTime,
+  maskBlur = 0,
+}: {
+  asset: OverlayAsset;
+  fit: FitMode;
+  boxW: number;
+  boxH: number;
+  cutout: boolean;
+  mask?: Mask;
+  localTime: number;
+  maskBlur?: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const status = useAiStore((s) => s.status);
+  const resolved = mask?.enabled ? resolveMask(mask, localTime) : null;
+  const maskKey = resolved
+    ? `${mask?.shape}|${mask?.invert}|${resolved.x.toFixed(1)}|${resolved.y.toFixed(1)}|${resolved.w.toFixed(1)}|${resolved.h.toFixed(1)}|${resolved.rotation.toFixed(1)}|${resolved.feather.toFixed(1)}|${resolved.angle.toFixed(1)}`
+    : "";
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const w = Math.max(2, Math.round(boxW));
+    const h = Math.max(2, Math.round(boxH));
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return;
+    let cancelled = false;
+    loadImage(asset.url)
+      .then((img) => {
+        if (cancelled) return;
+        ctx.clearRect(0, 0, w, h);
+        drawFitted(ctx, img, img.naturalWidth, img.naturalHeight, 0, 0, w, h, fit);
+        if (mask?.enabled && maskBlur > 0) {
+          const bc = document.createElement("canvas");
+          bc.width = w;
+          bc.height = h;
+          const bctx = bc.getContext("2d");
+          if (bctx) {
+            bctx.filter = `blur(${blurRadius(maskBlur, h)}px)`;
+            bctx.drawImage(c, 0, 0);
+            ctx.save();
+            clipShapeMask(ctx, w, h, mask, localTime);
+            ctx.drawImage(bc, 0, 0);
+            ctx.restore();
+          }
+        } else if (mask?.enabled) {
+          applyShapeMask(ctx, w, h, mask, localTime);
+        }
+        if (cutout && status !== "error") {
+          maskFor(c, 384)
+            .then((m) => {
+              if (!cancelled) applyMask(ctx, m, w, h);
+            })
+            .catch(() => {
+              // keep the uncut image; the toggle explains the error
+            });
+        }
+      })
+      .catch(() => {
+        // unreadable image
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [asset.url, fit, boxW, boxH, status, cutout, mask, localTime, maskKey, maskBlur]);
+
+  return <canvas ref={ref} className="h-full w-full" />;
 }
 
 export default function OverlayLayer() {
@@ -193,8 +362,9 @@ export default function OverlayLayer() {
         if (!a || a.width <= 0) return null;
         const visible = playhead >= o.start && playhead < o.start + o.duration;
         const r = resolveOverlay(o, playhead - o.start);
+        const fit: FitMode = o.fit ?? "natural";
         const w = r.scale * size.w;
-        const h = w * (a.height / a.width);
+        const h = fit === "natural" ? w * (a.height / a.width) : r.scale * size.h;
         const selected = o.id === selectedId;
         return (
           <div
@@ -211,20 +381,40 @@ export default function OverlayLayer() {
               width: w,
               height: h,
               opacity: r.opacity,
+              mixBlendMode: (o.blend ?? "normal") as React.CSSProperties["mixBlendMode"],
               visibility: visible ? "visible" : "hidden",
               pointerEvents: visible ? "auto" : "none",
               transform: `translate(-50%, -50%) rotate(${r.rotation}deg)`,
             }}
           >
             {a.kind === "video" ? (
-              <VideoOverlay o={o} asset={a} visible={visible} />
+              <VideoOverlay
+                o={o}
+                asset={a}
+                visible={visible}
+                boxW={w}
+                boxH={h}
+                fit={fit}
+              />
+            ) : o.cutout || o.mask?.enabled || (o.maskBlur ?? 0) > 0 ? (
+              <ImageEffect
+                asset={a}
+                fit={fit}
+                boxW={w}
+                boxH={h}
+                cutout={!!o.cutout}
+                mask={o.mask}
+                maskBlur={o.maskBlur ?? 0}
+                localTime={playhead - o.start}
+              />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={a.url}
+                src={a.offline ? undefined : a.url}
                 alt=""
                 draggable={false}
                 className="h-full w-full select-none"
+                style={{ objectFit: CSS_OBJECT_FIT[fit] }}
               />
             )}
             {selected && visible && (

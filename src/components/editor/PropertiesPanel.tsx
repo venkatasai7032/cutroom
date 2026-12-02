@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { JL_PRESETS } from "../../lib/jlCut";
 import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
 import TransitionControls from "./TransitionControls";
@@ -8,14 +10,42 @@ import ClipTransformControls from "./ClipTransformControls";
 import OverlayVideoControls from "./OverlayVideoControls";
 import KeyframeControls from "./KeyframeControls";
 import TextAnimControls from "./TextAnimControls";
+import TextStyleControls from "./TextStyleControls";
+import SpeedControls from "./SpeedControls";
+import VolumeCurveEditor, { VolumeCurve } from "./VolumeCurveEditor";
+import AutoDuckButton from "./AutoDuckButton";
+import CutoutControl from "./CutoutControl";
+import TrackButton from "./TrackButton";
+import SyncAudioButton from "./SyncAudioButton";
+import MatchLookButton from "./MatchLookButton";
+import MaskControls from "./MaskControls";
+import PenMaskControls from "./PenMaskControls";
+import SplitScreenControls from "./SplitScreenControls";
+import StabilizeButton from "./StabilizeButton";
+import AutoReframeButton from "./AutoReframeButton";
+import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
+import { useUiStore } from "../../store/uiStore";
+import { t } from "../../lib/i18n";
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
+  { label: "Arial Black", value: "'Arial Black', Arial, sans-serif" },
   { label: "Georgia", value: "Georgia, serif" },
   { label: "Impact", value: "Impact, sans-serif" },
+  { label: "Verdana", value: "Verdana, sans-serif" },
+  { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
   { label: "Courier New", value: "'Courier New', monospace" },
-  { label: "Nirmala UI (Telugu)", value: "'Nirmala UI', sans-serif" },
+  { label: "Poppins / system", value: "Poppins, 'Segoe UI', sans-serif" },
+  { label: "Montserrat / system", value: "Montserrat, 'Segoe UI', sans-serif" },
+  {
+    label: "Telugu (Noto / Nirmala)",
+    value: "'Noto Sans Telugu', 'Nirmala UI', sans-serif",
+  },
+  {
+    label: "Hindi (Noto / Nirmala)",
+    value: "'Noto Sans Devanagari', 'Nirmala UI', sans-serif",
+  },
 ];
 
 export default function PropertiesPanel() {
@@ -28,7 +58,10 @@ export default function PropertiesPanel() {
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const setVolume = useEditorStore((s) => s.setVolume);
-  const setSpeed = useEditorStore((s) => s.setSpeed);
+  const setAudioOverlap = useEditorStore((s) => s.setAudioOverlap);
+  const applyOverlapsToAll = useEditorStore((s) => s.applyOverlapsToAll);
+  const [jlMsg, setJlMsg] = useState("");
+  const updateSegment = useEditorStore((s) => s.updateSegment);
   const updateText = useEditorStore((s) => s.updateText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
@@ -48,7 +81,17 @@ export default function PropertiesPanel() {
     s.overlayAssets.find((a) => a.id === overlayItem?.assetId)
   );
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
+  const toggleCutout = useEditorStore((s) => s.toggleCutout);
+  const moveOverlayOrder = useEditorStore((s) => s.moveOverlayOrder);
   const playhead = useEditorStore((s) => s.playhead);
+  const selectedIds = useEditorStore((s) => s.selectedSegmentIds);
+  const groupSelected = useEditorStore((s) => s.groupSelected);
+  const ungroupSelected = useEditorStore((s) => s.ungroupSelected);
+  const renameGroup = useEditorStore((s) => s.renameGroup);
+  const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
+  const lang = useUiStore((s) => s.lang);
+  const multiCount =
+    selectedIds.length + (seg && !selectedIds.includes(seg.id) ? 1 : 0);
 
   const label = "mb-1 flex justify-between text-neutral-500";
   const field =
@@ -66,6 +109,139 @@ export default function PropertiesPanel() {
           <p className="truncate">{overlayAsset?.name}</p>
           <OverlayVideoControls overlayId={o.id} />
           <KeyframeControls overlayId={o.id} />
+        </div>
+        <MaskControls
+          value={o.mask}
+          localTime={Math.max(0, playhead - o.start)}
+          onChange={(mask) => updateOverlay(o.id, { mask })}
+          blur={o.maskBlur ?? 0}
+          onBlur={(v) => updateOverlay(o.id, { maskBlur: v })}
+        />
+        <CutoutControl
+          active={!!o.cutout}
+          onChange={(on) => updateOverlay(o.id, { cutout: on })}
+          note="Cuts the subject out of this layer on your device. Great for product shots, stickers and full-frame video layers."
+        />
+        <TrackButton overlayId={o.id} />
+        <div>
+          <p className={label}>Frame</p>
+          <div className="grid grid-cols-4 gap-1">
+            {(["natural", "cover", "contain", "stretch"] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => {
+                  beginEdit();
+                  updateOverlay(o.id, { fit: f });
+                }}
+                className={`rounded px-1 py-1 text-[11px] capitalize ${
+                  (o.fit ?? "natural") === f
+                    ? "bg-cyan-400 text-black"
+                    : "bg-neutral-800 hover:bg-neutral-700"
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-2 gap-1">
+            <button
+              onClick={() => {
+                beginEdit();
+                updateOverlay(o.id, {
+                  fit: "cover",
+                  scale: 1,
+                  x: 50,
+                  y: 50,
+                  rotation: 0,
+                });
+              }}
+              className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700"
+            >
+              Fill frame
+            </button>
+            <button
+              onClick={() => {
+                beginEdit();
+                updateOverlay(o.id, { scale: 0.35, fit: "natural" });
+              }}
+              className="rounded bg-neutral-800 px-2 py-1 text-[11px] hover:bg-neutral-700"
+            >
+              Picture in picture
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+            A full-frame layer works like a second video track. Use the order
+            buttons below to decide what sits on top.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          <button
+            onClick={() => moveOverlayOrder(o.id, -1)}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Bring forward
+          </button>
+          <button
+            onClick={() => moveOverlayOrder(o.id, 1)}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Send back
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>X</span>
+              <span>{Math.round(r.x)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={r.x}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateOverlay(o.id, { x: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Y</span>
+              <span>{Math.round(r.y)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={r.y}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateOverlay(o.id, { y: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+        </div>
+        <div>
+          <p className={label}>Blend mode</p>
+          <select
+            value={o.blend ?? "normal"}
+            onChange={(e) => {
+              beginEdit();
+              updateOverlay(o.id, { blend: e.target.value });
+            }}
+            className={field}
+          >
+            {["normal", "screen", "multiply", "overlay", "soft-light", "hard-light", "lighten", "darken", "color-dodge", "difference", "exclusion", "hue", "saturation", "color", "luminosity"].map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <p className={label}>
@@ -205,6 +381,61 @@ export default function PropertiesPanel() {
             className="w-full accent-cyan-400"
           />
         </div>
+        <AutoDuckButton
+          start={a.start}
+          duration={a.duration}
+          onKeys={(keys) => {
+            beginEdit();
+            updateAudio(a.id, { volumeKeys: keys });
+          }}
+        />
+        <VolumeCurve
+          keys={a.volumeKeys}
+          level={a.volume ?? 1}
+          label="Music level line"
+          onChange={(keys) => {
+            beginEdit();
+            updateAudio(a.id, { volumeKeys: keys });
+          }}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>Fade in</span>
+              <span>{(a.fadeIn ?? 0).toFixed(1)}s</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.1, Math.min(5, a.duration))}
+              step={0.1}
+              value={a.fadeIn ?? 0}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateAudio(a.id, { fadeIn: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Fade out</span>
+              <span>{(a.fadeOut ?? 0).toFixed(1)}s</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0.1, Math.min(5, a.duration))}
+              step={0.1}
+              value={a.fadeOut ?? 0}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateAudio(a.id, { fadeOut: Number(e.target.value) })
+              }
+              className="w-full accent-cyan-400"
+            />
+          </div>
+        </div>
         <button
           onClick={deleteSelected}
           className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
@@ -291,6 +522,40 @@ export default function PropertiesPanel() {
             <span>Bold</span>
           </label>
         </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <p className={label}>
+              <span>X</span>
+              <span>{Math.round(t.x)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={t.x}
+              onPointerDown={beginEdit}
+              onChange={(e) => updateText(t.id, { x: Number(e.target.value) })}
+              className="w-full accent-cyan-400"
+            />
+          </div>
+          <div>
+            <p className={label}>
+              <span>Y</span>
+              <span>{Math.round(t.y)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={t.y}
+              onPointerDown={beginEdit}
+              onChange={(e) => updateText(t.id, { y: Number(e.target.value) })}
+              className="w-full accent-cyan-400"
+            />
+          </div>
+        </div>
         <div>
           <p className={label}>
             <span>Start</span>
@@ -325,6 +590,7 @@ export default function PropertiesPanel() {
             className="w-full accent-cyan-400"
           />
         </div>
+        <TextStyleControls textId={t.id} />
         <button
           onClick={deleteSelected}
           className="w-full rounded bg-neutral-800 px-3 py-1.5 hover:text-red-400"
@@ -338,13 +604,71 @@ export default function PropertiesPanel() {
     );
   }
 
+  if (multiCount > 1) {
+    const grouped = selectedIds.some(
+      (id) => timeline.find((x) => x.id === id)?.groupId
+    );
+    return (
+      <div className="space-y-3 text-sm">
+        <h2 className="font-semibold">Properties</h2>
+        <p className="text-neutral-400">
+          {multiCount} clips selected{grouped ? " · group" : ""}
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            onClick={() => groupSelected()}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Group
+          </button>
+          <button
+            onClick={ungroupSelected}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700 disabled:opacity-40"
+            disabled={!grouped}
+          >
+            Ungroup
+          </button>
+          <button
+            onClick={duplicateSelected}
+            className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          >
+            Duplicate
+          </button>
+          <button
+            onClick={deleteSelected}
+            className="rounded bg-red-500/15 px-2 py-1.5 text-xs text-red-300 hover:bg-red-500/25"
+          >
+            Delete
+          </button>
+        </div>
+        {selectedIds.some(
+          (id) => timeline.find((x) => x.id === id)?.groupId
+        ) && (
+          <input
+            placeholder="Group name (compound clip)"
+            onChange={(e) => renameGroup(e.target.value)}
+            className="w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs"
+          />
+        )}
+        <p className="text-xs leading-snug text-neutral-500">
+          Shift-click clips on the timeline to add them. Grouped clips select,
+          duplicate and delete together.
+        </p>
+        <button
+          onClick={() => useEditorStore.getState().selectSegment(seg?.id ?? null)}
+          className="text-xs text-neutral-500 underline hover:text-neutral-300"
+        >
+          Edit just the highlighted clip
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 text-sm">
       <h2 className="font-semibold">Properties</h2>
       {!seg ? (
-        <p className="text-neutral-500">
-          Select a clip, text or audio on the timeline
-        </p>
+        <p className="text-neutral-500">{t(lang, "selectHint")}</p>
       ) : (
         <>
           <div>
@@ -365,6 +689,71 @@ export default function PropertiesPanel() {
               <p>{fmtTime(segDur(seg))}</p>
             </div>
           </div>
+          <VolumeCurveEditor segId={seg.id} />
+          <div>
+            <p className={label}>
+              <span>J / L cut</span>
+              <span className="text-[10px] text-neutral-500">sound vs picture</span>
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-neutral-400">
+              {(
+                [
+                  { key: "lead" as const, title: "J · sound early", value: seg.audioLead ?? 0 },
+                  { key: "tail" as const, title: "L · sound late", value: seg.audioTail ?? 0 },
+                ]
+              ).map((row) => (
+                <label key={row.key} className="block">
+                  <span className="flex justify-between">
+                    <span>{row.title}</span>
+                    <span className="font-mono">{row.value.toFixed(2)}s</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1.5}
+                    step={0.05}
+                    value={row.value}
+                    onPointerDown={beginEdit}
+                    onChange={(e) =>
+                      setAudioOverlap(seg.id, { [row.key]: Number(e.target.value) })
+                    }
+                    className="w-full accent-cyan-400"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {JL_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    beginEdit();
+                    setAudioOverlap(seg.id, { lead: p.lead, tail: p.tail });
+                  }}
+                  className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
+                >
+                  {p.labelTe}
+                </button>
+              ))}
+              <button
+                onClick={() => {
+                  const preset = JL_PRESETS[2];
+                  beginEdit();
+                  applyOverlapsToAll(preset.lead, preset.tail);
+                  setJlMsg("పోడ్‌క్యాస్ట్ జాయిన్స్ అన్ని కట్స్‌కి వర్తించాయి.");
+                }}
+                className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
+                title="Set the podcast overlap on every cut in the timeline"
+              >
+                ⇄ అన్ని కట్స్‌కి
+              </button>
+            </div>
+            {jlMsg && <p className="mt-1 text-[10px] text-cyan-300">{jlMsg}</p>}
+            <p className="mt-1 text-[10px] leading-snug text-neutral-500">
+              Sound can only reach into the clip&apos;s own handles; trim a little
+              extra first if a slider stops early.
+            </p>
+          </div>
           <div>
             <p className={label}>
               <span>Volume</span>
@@ -381,41 +770,102 @@ export default function PropertiesPanel() {
               className="w-full accent-cyan-400"
             />
           </div>
-        <div>
+        <SpeedControls segId={seg.id} />
+          <button
+            onClick={() => {
+              beginEdit();
+              updateSegment(seg.id, { reverse: !seg.reverse });
+            }}
+            className={`w-full rounded px-2 py-1.5 text-xs font-semibold ${
+              seg.reverse
+                ? "bg-amber-400 text-black"
+                : "bg-neutral-800 hover:bg-neutral-700"
+            }`}
+          >
+            {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
+          </button>
+          <StabilizeButton segId={seg.id} />
+          <SplitScreenControls segId={seg.id} />
+          <MatchLookButton segId={seg.id} />
+          <SyncAudioButton segId={seg.id} />
+          <PenMaskControls segId={seg.id} />
+          <MaskControls
+            value={seg.mask}
+            localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}
+            onChange={(mask) => updateSegment(seg.id, { mask })}
+            blur={seg.maskBlur ?? 0}
+            onBlur={(v) => updateSegment(seg.id, { maskBlur: v })}
+          />
+          <CutoutControl
+            active={!!seg.cutout}
+            onChange={() => toggleCutout(seg.id)}
+            note="Removes the background from this clip on your device and keeps the subject over whatever is underneath. Export re-runs the model for every frame, so it is slower."
+          />
+          <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
             <p className={label}>
-              <span>Speed</span>
-              <span>{(seg.speed ?? 1).toFixed(2)}x</span>
+              <span>Portrait blur</span>
+              <span>{Math.round(seg.portraitBlur ?? 0)}%</span>
             </p>
-            <div className="mb-2 grid grid-cols-5 gap-1">
-              {[0.5, 1, 1.5, 2, 3].map((v) => (
-                <button
-                  key={v}
-                  onClick={() => {
-                    beginEdit();
-                    setSpeed(seg.id, v);
-                  }}
-                  className={`rounded px-1 py-1 text-xs ${
-                    (seg.speed ?? 1) === v
-                      ? "bg-cyan-400 text-black"
-                      : "bg-neutral-800 hover:bg-neutral-700"
-                  }`}
-                >
-                  {v}x
-                </button>
-              ))}
-            </div>
             <input
               type="range"
-              min={0.25}
-              max={4}
-              step={0.05}
-              value={seg.speed ?? 1}
-              onPointerDown={beginEdit}
-              onChange={(e) => setSpeed(seg.id, Number(e.target.value))}
+              min={0}
+              max={100}
+              step={1}
+              value={seg.portraitBlur ?? 0}
+              onPointerDown={() => beginEdit()}
+              onChange={(e) =>
+                updateSegment(seg.id, { portraitBlur: Number(e.target.value) })
+              }
               className="w-full accent-cyan-400"
             />
+            <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+              Keeps the subject sharp and blurs the background with the same
+              on-device matte as background removal. 0% is off.
+            </p>
           </div>
+          <details className="rounded border border-neutral-800 p-2">
+            <summary className="cursor-pointer font-semibold">Audio fades</summary>
+            <div className="mt-3 space-y-3">
+              <div>
+                <p className={label}>
+                  <span>Fade in</span>
+                  <span>{(seg.fadeIn ?? 0).toFixed(1)}s</span>
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0.1, Math.min(5, segDur(seg) / 2))}
+                  step={0.1}
+                  value={seg.fadeIn ?? 0}
+                  onPointerDown={beginEdit}
+                  onChange={(e) =>
+                    updateSegment(seg.id, { fadeIn: Number(e.target.value) })
+                  }
+                  className="w-full accent-cyan-400"
+                />
+              </div>
+              <div>
+                <p className={label}>
+                  <span>Fade out</span>
+                  <span>{(seg.fadeOut ?? 0).toFixed(1)}s</span>
+                </p>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0.1, Math.min(5, segDur(seg) / 2))}
+                  step={0.1}
+                  value={seg.fadeOut ?? 0}
+                  onPointerDown={beginEdit}
+                  onChange={(e) =>
+                    updateSegment(seg.id, { fadeOut: Number(e.target.value) })
+                  }
+                  className="w-full accent-cyan-400"
+                />
+              </div>
+            </div>
+          </details>
           <ClipTransformControls segId={seg.id} />
+          <AutoReframeButton segId={seg.id} />
           <TransitionControls segId={seg.id} />
           <FxControls segId={seg.id} />
         </>
