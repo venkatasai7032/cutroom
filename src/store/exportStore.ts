@@ -12,6 +12,10 @@ export type ExportRequest = {
   fileName: string;
   /** Only this portion of the timeline, in seconds. */
   range?: { start: number; end: number } | null;
+  /** When set, the encoded output is streamed straight to this writable
+   *  (e.g. a `showSaveFilePicker` file stream) instead of being held in RAM.
+   *  GIF exports ignore it and always return a Blob. */
+  outputStream?: WritableStream<Uint8Array>;
 };
 
 type ExportState = {
@@ -98,6 +102,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
                 onProgress,
                 isCancelled: () => cancelled,
                 isPaused: () => paused,
+                outputStream: req.outputStream,
               });
         if (blob) {
           const url = URL.createObjectURL(blob);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { exportAudioOnly, exportAudioStems } from "../../engine/audioExport";
 import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
@@ -13,6 +13,21 @@ import { markedRange, useExportStore } from "../../store/exportStore";
 import { offlineAudio, offlineClips } from "../../lib/relink";
 import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
 import { resolveRatio } from "../../lib/aspect";
+
+/** TS 5.9's lib.dom has FileSystem* types but not `window.showSaveFilePicker`. */
+declare global {
+  interface Window {
+    showSaveFilePicker?: (
+      options?: {
+        suggestedName?: string;
+        types?: Array<{
+          accept: Record<string, string[]>;
+          description?: string;
+        }>;
+      }
+    ) => Promise<FileSystemFileHandle>;
+  }
+}
 
 const RESOLUTIONS = [
   { value: 480, label: "480p · draft" },
@@ -85,6 +100,9 @@ export default function ExportButton() {
   const markOut = useExportStore((s) => s.markOut);
   const clearRange = useExportStore((s) => s.clearRange);
   const [sizeCap, setSizeCap] = useState<number | null>(null);
+  // Holds the writable-stream writer while a file-streamed export runs so
+  // Cancel can abort it (and any partial file) immediately.
+  const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
   const firstClip = useEditorStore((s) => s.clips[0] ?? null);
   const ratio = resolveRatio(aspect, firstClip);
 
@@ -153,7 +171,7 @@ export default function ExportButton() {
     );
   }
 
-  function start() {
+  async function start() {
     const lost = lostMedia();
     if (lost.length) {
       warnLost(lost);
@@ -167,6 +185,46 @@ export default function ExportButton() {
       );
       return;
     }
+
+    // Stream long exports straight to a user-picked file so they never fill RAM.
+    // GIF export does not support streaming, so it keeps the Blob path.
+    let outputStream: WritableStream<Uint8Array> | undefined;
+    const longExport = duration > 15 * 60; // more than 15 minutes
+    if (format !== "gif" && typeof window.showSaveFilePicker !== "undefined") {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types: [
+            {
+              accept: {
+                "video/mp4": [".mp4"],
+                "video/webm": [".webm"],
+              },
+            },
+          ],
+        });
+        const writable = await handle.createWritable();
+        writerRef.current = writable.getWriter();
+        outputStream = writable;
+        notify(
+          te
+            ? "మీ ఫైల్‌కు ఎక్స్‌పోర్ట్ స్ట్రీమింగ్ అవుతోంది…"
+            : "Streaming the export to your file…"
+        );
+      } catch {
+        // User cancelled the picker or the API is unavailable: fall back to a Blob download.
+        writerRef.current = null;
+      }
+    }
+
+    if (longExport && !outputStream) {
+      notify(
+        te
+          ? "15 నిమిట్లకు ఎక్కువ ఎక్స్‌పోర్ట్‌లు మెమరీలో ఉంచబడతాయి — చాలా పొడవైన ఎక్స్‌పోర్ట్‌ల కోసం ఫైల్‌గా సేవ్ చేయండి।"
+          : "Exports over 15 minutes are held in memory — save straight to a file instead."
+      );
+    }
+
     startExport({
       shortSide,
       fps,
@@ -174,7 +232,17 @@ export default function ExportButton() {
       bitrate,
       fileName,
       range: markedRange(useExportStore.getState()),
+      outputStream,
     });
+  }
+
+  function handleCancel() {
+    // Abort the file stream so a cancelled export leaves no partial file.
+    if (writerRef.current) {
+      writerRef.current.abort().catch(() => undefined);
+      writerRef.current = null;
+    }
+    cancelExport();
   }
 
   async function exportStems() {
@@ -576,7 +644,7 @@ export default function ExportButton() {
                     {paused ? "Resume" : "Pause"}
                   </button>
                   <button
-                    onClick={cancelExport}
+                    onClick={handleCancel}
                     className="rounded bg-neutral-800 px-4 py-1.5 hover:bg-neutral-700"
                   >
                     Cancel
