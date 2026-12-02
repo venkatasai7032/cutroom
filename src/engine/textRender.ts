@@ -309,3 +309,21 @@ export function drawAnimatedText(
   const bh = blockH * anim.scale;
   return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
 }
+
+/** Await document.fonts.load() for each font family before canvas text render/export. */
+export async function ensureFontsLoaded(families: string[]): Promise<void> {
+  if (typeof document === "undefined" || !("fonts" in document)) return;
+  const unique = Array.from(new Set(families.filter(Boolean)));
+  await Promise.all(
+    unique.map((f) => document.fonts.load(`16px "${f}"`).catch(() => []))
+  );
+}
+
+/** Split text into grapheme clusters (safe for Telugu/Devanagari conjuncts). */
+export function splitGraphemes(text: string): string[] {
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+    return Array.from(seg.segment(text), (x) => x.segment);
+  }
+  return Array.from(text);
+}
