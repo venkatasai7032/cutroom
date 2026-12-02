@@ -1,4 +1,4 @@
-import type { AudioBufferSource, BufferTarget, StreamTargetChunk } from "mediabunny";
+import type { AudioBufferSource, BufferTarget, StreamTargetChunk, WrappedCanvas } from "mediabunny";
 import {
   useEditorStore,
   type Adjustment,
@@ -691,32 +691,50 @@ async function drawSegFrame(
   H: number,
   seg: Segment,
   sourceTime: number,
-  videos: Map<string, HTMLVideoElement>
+  videos: Map<string, HTMLVideoElement>,
+  seqSources: Map<string, SequentialFrameSource> = new Map()
 ) {
-  const v = videos.get(seg.clipId);
-  if (!v) return;
-  const seekTime = seekSourceTime(seg, sourceTime);
-  const target = Math.min(
-    Math.max(0, seekTime),
-    Math.max(0, v.duration - 0.001)
-  );
-  await seekTo(v, target);
-  const s = Math.min(W / v.videoWidth, H / v.videoHeight);
-  const dw = v.videoWidth * s;
-  const dh = v.videoHeight * s;
+  // Sequential-decode fast path: draw the mediabunny CanvasSink frame at or
+  // before `sourceTime`, decoded once in presentation order instead of
+  // seeking the video element to every export frame.
+  let source: CanvasImageSource | null = null;
+  let sw = 0;
+  let sh = 0;
+  const seq = seqSources.get(seg.clipId);
+  if (seq) {
+    const frame = await seq.frameAtOrBefore(sourceTime);
+    if (frame) {
+      const s = Math.min(W / frame.width, H / frame.height);
+      source = frame;
+      sw = frame.width * s;
+      sh = frame.height * s;
+    }
+  }
+  if (!source) {
+    // Seek-path fallback (existing behaviour, unchanged).
+    const v = videos.get(seg.clipId);
+    if (!v) return;
+    const seekTime = seekSourceTime(seg, sourceTime);
+    const target = Math.min(
+      Math.max(0, seekTime),
+      Math.max(0, v.duration - 0.001)
+    );
+    await seekTo(v, target);
+    const s = Math.min(W / v.videoWidth, H / v.videoHeight);
+    source = v;
+    sw = v.videoWidth * s;
+    sh = v.videoHeight * s;
+  }
   const local = Math.max(0, outputLocalAtSource(seg, sourceTime));
   const xf = resolveXf(seg.xf, local);
 
-  let source: CanvasImageSource = v;
-  let sw = dw;
-  let sh = dh;
   if (hasGrade(seg.fx)) {
     const sc = getGradeScratch(W, H);
     const sctx = sc.getContext("2d", { willReadFrequently: true });
     if (sctx) {
       sctx.filter = "none";
       sctx.clearRect(0, 0, W, H);
-      sctx.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      sctx.drawImage(source, (W - sw) / 2, (H - sh) / 2, sw, sh);
       applyGradePixels(sctx, W, H, seg.fx);
       source = sc;
       sw = W;
@@ -768,22 +786,23 @@ async function drawSegComposited(
   H: number,
   seg: Segment,
   sourceTime: number,
-  videos: Map<string, HTMLVideoElement>
+  videos: Map<string, HTMLVideoElement>,
+  seqSources: Map<string, SequentialFrameSource> = new Map()
 ) {
   const portrait = seg.portraitBlur ?? 0;
   const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
   if (!seg.cutout && !seg.mask?.enabled && portrait <= 0) {
-    await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
+    await drawSegFrame(ctx, W, H, seg, sourceTime, videos, seqSources);
     return;
   }
   const sc = getCutoutScratch(W, H);
   const sctx = sc.getContext("2d", { willReadFrequently: true });
   if (!sctx) {
-    await drawSegFrame(ctx, W, H, seg, sourceTime, videos);
+    await drawSegFrame(ctx, W, H, seg, sourceTime, videos, seqSources);
     return;
   }
   sctx.clearRect(0, 0, W, H);
-  await drawSegFrame(sctx, W, H, seg, sourceTime, videos);
+  await drawSegFrame(sctx, W, H, seg, sourceTime, videos, seqSources);
   if (seg.cutout || portrait > 0) {
     const mask = await maskFor(sc, 512);
     if (seg.cutout) {
@@ -839,7 +858,8 @@ async function renderFrame(
   videos: Map<string, HTMLVideoElement>,
   texts: TextOverlay[],
   rt: OverlayRuntime,
-  adjustments?: Adjustment[]
+  adjustments?: Adjustment[],
+  seqSources: Map<string, SequentialFrameSource> = new Map()
 ) {
   const bg = useProjectStore.getState();
   ctx.fillStyle = bg.bgKind === "colour" ? bg.bgColor : "#000";
@@ -864,7 +884,8 @@ async function renderFrame(
           H,
           timeline[which.index],
           which.time,
-          videos
+          videos,
+          seqSources
         );
       }
       const p = tr.progress;
@@ -914,7 +935,7 @@ async function renderFrame(
     if (loc) {
       const seg = timeline[loc.index];
       const sourceTime = sourceTimeAt(seg, loc.offset);
-      await drawSegComposited(ctx, W, H, seg, sourceTime, videos);
+      await drawSegComposited(ctx, W, H, seg, sourceTime, videos, seqSources);
     }
   }
 
@@ -978,6 +999,180 @@ function toChunkWritable(
   });
 }
 
+/** Dev-only: flip to `true` to compare sequential-decode frames against the
+ *  per-frame seek path and log the max pixel difference. */
+const __EXPORT_DIFF__ = false;
+
+/** Times an async step and logs the result when `__EXPORT_DIFF__` is on. */
+async function benchDiff<T>(label: string, task: () => Promise<T>): Promise<T> {
+  if (!__EXPORT_DIFF__) return task();
+  console.time(label);
+  try {
+    return await task();
+  } finally {
+    console.timeEnd(label);
+  }
+}
+
+/** Max absolute difference between two same-sized ImageData buffers. */
+function imageDataMaxDiff(a: ImageData, b: ImageData): number {
+  let max = 0;
+  const len = a.data.length;
+  for (let i = 0; i < len; i += 4) {
+    const d = Math.abs(a.data[i] - b.data[i]) +
+      Math.abs(a.data[i + 1] - b.data[i + 1]) +
+      Math.abs(a.data[i + 2] - b.data[i + 2]);
+    if (d > max) max = d;
+  }
+  return max;
+}
+
+/** Dev-only: render one frame at `t` via sequential decode and via the seek
+ *  path, then report the max pixel difference between them. */
+async function compareSequentialVsSeek(
+  url: string,
+  timestamps: number[]
+): Promise<void> {
+  if (!__EXPORT_DIFF__) return;
+  try {
+    const mb = await import("mediabunny");
+    const input = new mb.Input({
+      formats: mb.ALL_FORMATS,
+      source: new mb.UrlSource(url),
+    });
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) {
+      input.dispose();
+      return;
+    }
+    const sink = new mb.CanvasSink(track);
+    const iter = sink.canvases(0);
+    let peek: Awaited<ReturnType<typeof iter.next>>["value"] | null = null;
+    async function frameAtOrBefore(
+      t: number
+    ): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
+      while (peek === null && iter) {
+        const r = await iter.next();
+        if (r.done) { iter.return?.(); break; }
+        peek = r.value;
+      }
+      let latest: typeof peek = null;
+      while (peek && peek.timestamp <= t) {
+        latest = peek;
+        peek = null;
+        if (iter) {
+          const r = await iter.next();
+          if (!r.done) peek = r.value;
+        }
+      }
+      return latest?.canvas ?? null;
+    }
+    await benchDiff("sequential-vs-seek diff", async () => {
+      for (const t of timestamps) {
+        const seq = await frameAtOrBefore(t);
+        const wrapped = await sink.getCanvas(t);
+        if (!seq || !wrapped) continue;
+        const W = Math.max(seq.width, wrapped.canvas.width);
+        const H = Math.max(seq.height, wrapped.canvas.height);
+        const da = document.createElement("canvas");
+        da.width = W; da.height = H;
+        const db = document.createElement("canvas");
+        db.width = W; db.height = H;
+        da.getContext("2d")!.drawImage(seq, 0, 0, W, H);
+        db.getContext("2d")!.drawImage(wrapped.canvas, 0, 0, W, H);
+        const diff = imageDataMaxDiff(
+          da.getContext("2d")!.getImageData(0, 0, W, H)!,
+          db.getContext("2d")!.getImageData(0, 0, W, H)!
+        );
+        console.log(
+          `[export-diff] t=${t.toFixed(3)}s maxPixelDiff=${diff.toFixed(1)}`
+        );
+      }
+    });
+    iter.return?.();
+    input.dispose();
+  } catch (e) {
+    if (__EXPORT_DIFF__) console.warn("export diff comparison skipped:", e);
+  }
+}
+
+/**
+ * Decodes one clip's video sequentially via mediabunny `Input` + `CanvasSink`,
+ * yielding the latest frame at-or-before a requested source time.
+ * Frames are produced in presentation order (each packet decoded at most once),
+ * which is far faster than seeking the video element to every export frame.
+ * Falls back to `null` so the caller can use the seek path instead.
+ */
+class SequentialFrameSource {
+  private iter: AsyncGenerator<WrappedCanvas, void, unknown> | null;
+  private input: { dispose(): void };
+  private peek: WrappedCanvas | null = null;
+
+  constructor(
+    input: { dispose(): void },
+    iter: AsyncGenerator<WrappedCanvas, void, unknown>
+  ) {
+    this.input = input;
+    this.iter = iter;
+  }
+
+  async frameAtOrBefore(
+    t: number
+  ): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
+    while (this.peek === null && this.iter) {
+      const r = await this.iter.next();
+      if (r.done) {
+        this.iter.return?.();
+        this.iter = null;
+        break;
+      }
+      this.peek = r.value;
+    }
+    let latest: WrappedCanvas | null = null;
+    while (this.peek && this.peek.timestamp <= t) {
+      latest = this.peek;
+      this.peek = null;
+      if (this.iter) {
+        const r = await this.iter.next();
+        if (!r.done) this.peek = r.value;
+      }
+    }
+    return latest?.canvas ?? null;
+  }
+
+  dispose() {
+    if (this.iter) {
+      this.iter.return?.();
+      this.iter = null;
+    }
+    try {
+      this.input.dispose();
+    } catch {}
+  }
+}
+
+async function createSequentialDecoder(
+  url: string
+): Promise<SequentialFrameSource | null> {
+  try {
+    const mb = await import("mediabunny");
+    const input = new mb.Input({
+      formats: mb.ALL_FORMATS,
+      source: new mb.UrlSource(url),
+    });
+    const track = await input.getPrimaryVideoTrack();
+    if (!track) {
+      input.dispose();
+      return null;
+    }
+    const sink = new mb.CanvasSink(track);
+    const iter = sink.canvases(0);
+    return new SequentialFrameSource(input, iter);
+  } catch {
+    return null;
+  }
+}
+
 export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
@@ -1024,6 +1219,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   const mb = await import("mediabunny");
   const videos = new Map<string, HTMLVideoElement>();
   const urlByClip = new Map<string, string>();
+  // Sequential-decode fast path: mediabunny Input + CanvasSink per clip, with
+  // the HTMLVideoElement seek path preserved as the fallback.
+  const seqSources = new Map<string, SequentialFrameSource>();
   const rt: OverlayRuntime = {
     items: overlays,
     images: new Map(),
@@ -1041,6 +1239,8 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       if (!clip) continue;
       urlByClip.set(id, clip.url);
       videos.set(id, await loadVideo(clip.url));
+      const seq = await createSequentialDecoder(clip.url);
+      if (seq) seqSources.set(id, seq);
     }
     for (const o of overlays) {
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
@@ -1048,6 +1248,20 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       if (!a) continue;
       if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
       else rt.videos.set(a.id, await loadVideo(a.url));
+    }
+
+    // Dev-only: verify sequential decode matches the seek path before rendering.
+    if (__EXPORT_DIFF__ && timeline.length > 0) {
+      const firstClip = clips.find((c) => c.id === timeline[0].clipId);
+      if (firstClip) {
+        const dur = Math.min(5, total);
+        await compareSequentialVsSeek(firstClip.url, [
+          0,
+          dur / 3,
+          (2 * dur) / 3,
+          Math.max(0, dur - 0.01),
+        ]);
+      }
     }
 
     const first = videos.get(timeline[0].clipId);
@@ -1157,7 +1371,18 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         return null;
       }
       const t = Math.min(i / opts.fps, total - 0.001);
-      await renderFrame(ctx, W, H, t, timeline, videos, texts, rt, adjustments);
+      await renderFrame(
+        ctx,
+        W,
+        H,
+        t,
+        timeline,
+        videos,
+        texts,
+        rt,
+        adjustments,
+        seqSources
+      );
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
         opts.onProgress(i + 1, frames, "Rendering frames");
@@ -1178,6 +1403,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   } finally {
     videos.forEach(release);
     rt.videos.forEach(release);
+    seqSources.forEach((s) => s.dispose());
   }
 }
 
