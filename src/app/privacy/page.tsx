@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         </Link>
         <h1 className="mt-4 text-2xl font-bold">Privacy Policy</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          గోప్యతా విధానం · Last updated: December 2025
+          గోప్యతా విధానం · Last updated: December 2026
         </p>
 
         <section className="mt-8 space-y-6 text-sm leading-relaxed text-neutral-300">
@@ -83,6 +83,21 @@ export default function PrivacyPage() {
             <p className="mt-1">
               Questions about this policy: open an issue on the project
               repository, or use the in-app help.
+            </p>
+          </div>
+          <div>
+            <h2 className="font-semibold text-neutral-100">On-device AI models</h2>
+            <p className="mt-1">
+              Optional AI features (Whisper auto captions, MODNet background removal, CLIP clip
+              search, translation and text-to-speech) download their model weights once from
+              Hugging Face the first time you use them, and cache them locally on your device.
+              No user media, audio, or personal data is ever sent during this download or during
+              inference.
+            </p>
+            <p className="mt-1 text-neutral-400">
+              AI ఫీచర్లు (క్యాప్షన్స్, బ్యాక్‌గ్రౌండ్ రిమూవల్, క్లిప్ సెర్చ్) మొదటిసారి వాడినప్పుడు మాత్రమే
+              Hugging Face నుండి మోడల్స్ మీ ఫోన్‌లో డౌన్‌లోడ్ అవుతాయి. ఆ తర్వాత ఆఫ్‌లైన్‌లో పనిచేస్తాయి;
+              మీ వీడియోలు లేదా వ్యక్తిగత డేటా ఎక్కడికీ పంపబడదు.
             </p>
           </div>
         </section>
