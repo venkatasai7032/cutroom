@@ -13,6 +13,7 @@ import { markedRange, useExportStore } from "../../store/exportStore";
 import { offlineAudio, offlineClips } from "../../lib/relink";
 import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
 import { resolveRatio } from "../../lib/aspect";
+import { Input, CanvasSink, UrlSource, ALL_FORMATS } from "mediabunny";
 
 /** TS 5.9's lib.dom has FileSystem* types but not `window.showSaveFilePicker`. */
 declare global {
@@ -82,6 +83,30 @@ export default function ExportButton() {
   const error = useExportStore((s) => s.error);
   const paused = useExportStore((s) => s.paused);
   const resultUrl = useExportStore((s) => s.url);
+  const fastPathUsed = useExportStore((s) => s.fastPathUsed);
+  const fastPathTotal = useExportStore((s) => s.fastPathTotal);
+  const fastPathFellBack = useExportStore((s) => s.fastPathFellBack);
+
+  /** Experimental fast-path toggle, persisted in localStorage (default off). */
+  const [useFastPath, setUseFastPath] = useState(() => {
+    try {
+      return localStorage.getItem("cutroom.fastPathExport") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  // Persist the toggle whenever it changes (never throws).
+  useEffect(() => {
+    try {
+      localStorage.setItem("cutroom.fastPathExport", String(useFastPath));
+    } catch {}
+  }, [useFastPath]);
+
+  /** Dev compare button is only shown with ?dev=1 in the URL. */
+  const isDev = typeof window !== "undefined" && window.location.search.includes("dev=1");
+
+  const [compareResult, setCompareResult] = useState<string | null>(null);
   const setAspect = useProjectStore((s) => s.setAspect);
   const aspect = useProjectStore((s) => s.aspect);
   const te = lang === "te";
@@ -233,7 +258,84 @@ export default function ExportButton() {
       fileName,
       range: markedRange(useExportStore.getState()),
       outputStream,
+      useSequentialDecode: useFastPath,
     });
+  }
+
+  /** Dev-only: render 4 frames via sequential decode and via the seek path,
+   *  then show the max pixel difference on screen. */
+  async function runDevCompare() {
+    if (!isDev) return;
+    const firstClip = useEditorStore.getState().clips[0];
+    if (!firstClip) {
+      setCompareResult("No clip to compare.");
+      return;
+    }
+    setCompareResult("Comparing…");
+    try {
+      const mbInput = new Input({
+        formats: ALL_FORMATS,
+        source: new UrlSource(firstClip.url),
+      });
+      const track = await mbInput.getPrimaryVideoTrack();
+      if (!track) {
+        mbInput.dispose();
+        setCompareResult("No video track.");
+        return;
+      }
+      const sink = new CanvasSink(track);
+      const iter = sink.canvases(0);
+      const duration = Math.min(5, totalDuration(useEditorStore.getState().timeline));
+      const timestamps = [0, duration / 3, (2 * duration) / 3, Math.max(0, duration - 0.01)];
+      let maxDiff = 0;
+      let peek: Awaited<ReturnType<typeof iter.next>>["value"] | null = null;
+      async function frameAtOrBefore(t: number): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
+        while (peek === null && iter) {
+          const r = await iter.next();
+          if (r.done) { iter.return?.(); break; }
+          peek = r.value;
+        }
+        let latest: typeof peek = null;
+        while (peek && peek.timestamp <= t + 1e-4) {
+          latest = peek;
+          peek = null;
+          if (iter) {
+            const r = await iter.next();
+            if (!r.done) peek = r.value;
+          }
+        }
+        return latest?.canvas ?? null;
+      }
+      for (const t of timestamps) {
+        const seq = await frameAtOrBefore(t);
+        const wrapped = await sink.getCanvas(t);
+        if (!seq || !wrapped) continue;
+        const W = Math.max(seq.width, wrapped.canvas.width);
+        const H = Math.max(seq.height, wrapped.canvas.height);
+        const da = document.createElement("canvas");
+        da.width = W; da.height = H;
+        const db = document.createElement("canvas");
+        db.width = W; db.height = H;
+        da.getContext("2d")!.drawImage(seq, 0, 0, W, H);
+        db.getContext("2d")!.drawImage(wrapped.canvas, 0, 0, W, H);
+        const daData = da.getContext("2d")!.getImageData(0, 0, W, H)!;
+        const dbData = db.getContext("2d")!.getImageData(0, 0, W, H)!;
+        let frameMax = 0;
+        const len = daData.data.length;
+        for (let i = 0; i < len; i += 4) {
+          const d = Math.abs(daData.data[i] - dbData.data[i]) +
+            Math.abs(daData.data[i + 1] - dbData.data[i + 1]) +
+            Math.abs(daData.data[i + 2] - dbData.data[i + 2]);
+          if (d > frameMax) frameMax = d;
+        }
+        if (frameMax > maxDiff) maxDiff = frameMax;
+      }
+      iter.return?.();
+      mbInput.dispose();
+      setCompareResult(`Max pixel difference across 4 frames: ${maxDiff.toFixed(1)}`);
+    } catch (e) {
+      setCompareResult(`Compare failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   function handleCancel() {
@@ -510,6 +612,30 @@ export default function ExportButton() {
 
                 <div>
                   <p className={label}>
+                    {te ? "అధునాతన" : "Advanced"}
+                  </p>
+                  <label className="flex items-center gap-2 rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-xs text-neutral-400">
+                    <input
+                      type="checkbox"
+                      checked={useFastPath}
+                      onChange={(e) => setUseFastPath(e.target.checked)}
+                      disabled={busy}
+                    />
+                    <span>
+                      {te
+                        ? "వేగవంతమైన ఎక్స్‌పోర్ట్ (ప్రయోగాత్మకం)"
+                        : "Faster export (experimental)"}
+                    </span>
+                  </label>
+                  <p className="mt-1 text-[10px] leading-snug text-neutral-500">
+                    {te
+                      ? "మ crosslink క్లిప్‌లకు మాత్రమే వర్తిస్తుంది. రివర్స్, ఫ్రోజన్, పునరావృత క్లిప్‌లను స్కిప్ చేస్తుంది."
+                      : "Applies to forward-playing single-use clips only. Skips reversed, frozen and repeated clips."}
+                  </p>
+                </div>
+
+                <div>
+                  <p className={label}>
                     <span>Export portion</span>
                     <span className="text-[10px] text-neutral-500">
                       {rangeIn !== null && rangeOut !== null
@@ -560,6 +686,22 @@ export default function ExportButton() {
                       {phase} {Math.round(progress * 100)}%
                     </p>
                   </div>
+                )}
+
+                {!busy && progress > 0 && useFastPath && fastPathTotal > 0 && (
+                  <p className="mt-1 text-cyan-300 text-xs">
+                    {te
+                      ? `వేగవంతమైన మార్గం ${fastPathUsed} / ${fastPathTotal} క్లిప్‌లకు ఉపయోగించబడింది`
+                      : `Used fast path for ${fastPathUsed} / ${fastPathTotal} clips`}
+                  </p>
+                )}
+
+                {!busy && fastPathFellBack && (
+                  <p className="mt-1 text-amber-300 text-xs">
+                    {te
+                      ? "ఫాస్ట్ పేథ్ కొన్ని క్లిప్‌లకు పనిచేయలేదు — సాధారణ మార్గం ఉపయోగించబడింది"
+                      : "Fast path fell back for some clips — normal path was used"}
+                  </p>
                 )}
 
                 {busy && (
@@ -631,6 +773,11 @@ export default function ExportButton() {
                     Download again
                   </a>
                 )}
+                {isDev && compareResult && (
+                  <p className="mt-2 text-[10px] text-neutral-400 break-all">
+                    {compareResult}
+                  </p>
+                )}
               </>
             )}
 
@@ -664,6 +811,15 @@ export default function ExportButton() {
                       className="rounded bg-cyan-400 px-4 py-1.5 font-semibold text-black hover:bg-cyan-300"
                     >
                       Start export
+                    </button>
+                  )}
+                  {isDev && (
+                    <button
+                      onClick={runDevCompare}
+                      className="ml-2 rounded bg-neutral-700 px-3 py-1.5 text-xs text-neutral-100 hover:bg-neutral-600 disabled:opacity-50"
+                      disabled={busy}
+                    >
+                      Dev: compare fast path
                     </button>
                   )}
                 </>

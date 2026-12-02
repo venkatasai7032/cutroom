@@ -74,6 +74,19 @@ export type ExportOptions = {
    *  returned. When omitted, a `BufferTarget` is used and a `Blob` is returned
    *  (the existing behaviour). */
   outputStream?: WritableStream<Uint8Array>;
+  /** Use the sequential-decode fast path for eligible clips (default off).
+   *  Reversed, frozen and repeated clips are never eligible. */
+  useSequentialDecode?: boolean;
+};
+
+/** Stats reported back about sequential-decode fast-path usage. */
+export type FastPathStats = {
+  /** Clips that successfully used the fast path at least once. */
+  used: number;
+  /** Total eligible clips (only counted when useSequentialDecode is on). */
+  total: number;
+  /** Any clip fell back to the seek path due to a decode error. */
+  fellBack: boolean;
 };
 
 type OverlayRuntime = {
@@ -691,6 +704,14 @@ function getGradeScratch(W: number, H: number) {
   return scratchG;
 }
 
+/** Mutable accumulator for fast-path stats during a single export. */
+type FastPathAccum = {
+  /** Clip ids that successfully produced at least one fast-path frame. */
+  clipIds: Set<string>;
+  /** Set to true if any clip fell back to the seek path due to an error. */
+  fellBack: boolean;
+};
+
 async function drawSegFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -700,17 +721,19 @@ async function drawSegFrame(
   videos: Map<string, HTMLVideoElement>,
   seqSources: Map<string, SequentialFrameSource> = new Map(),
   eligibleIds: Set<string> = new Set(),
-  urlByClip: Map<string, string> = new Map()
+  urlByClip: Map<string, string> = new Map(),
+  fastPath: FastPathAccum = { clipIds: new Set(), fellBack: false },
+  useSequentialDecode: boolean = false
 ) {
   // Sequential-decode fast path: draw the mediabunny CanvasSink frame at or
   // before `sourceTime`, decoded once in presentation order instead of
-  // seeking the video element to every export frame. Disabled by default
-  // behind USE_SEQUENTIAL_DECODE; skipped for reversed, frozen or
+  // seeking the video element to every export frame. Enabled only when
+  // useSequentialDecode is true; skipped for reversed, frozen or
   // non-monotonic segments (handled by eligibleIds).
   let source: CanvasImageSource | null = null;
   let sw = 0;
   let sh = 0;
-  if (USE_SEQUENTIAL_DECODE && eligibleIds.has(seg.clipId)) {
+  if (useSequentialDecode && eligibleIds.has(seg.clipId)) {
     let seq: SequentialFrameSource | undefined = seqSources.get(
       seg.clipId
     );
@@ -731,6 +754,7 @@ async function drawSegFrame(
         const seqTime = seqSourceTime(seg, sourceTime);
         const frame = await seq.frameAtOrBefore(seqTime);
         if (frame) {
+          fastPath.clipIds.add(seg.clipId);
           const s = Math.min(W / frame.width, H / frame.height);
           source = frame;
           sw = frame.width * s;
@@ -739,6 +763,7 @@ async function drawSegFrame(
       } catch {
         // Any decode/iterator error: drop this source and fall back to the
         // seek path for the rest of the export.
+        fastPath.fellBack = true;
         seq.dispose();
         seqSources.delete(seg.clipId);
       }
@@ -823,7 +848,9 @@ async function drawSegComposited(
   videos: Map<string, HTMLVideoElement>,
   seqSources: Map<string, SequentialFrameSource> = new Map(),
   eligibleIds: Set<string> = new Set(),
-  urlByClip: Map<string, string> = new Map()
+  urlByClip: Map<string, string> = new Map(),
+  fastPath: FastPathAccum = { clipIds: new Set(), fellBack: false },
+  useSequentialDecode: boolean = false
 ) {
   const portrait = seg.portraitBlur ?? 0;
   const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
@@ -837,7 +864,9 @@ async function drawSegComposited(
       videos,
       seqSources,
       eligibleIds,
-      urlByClip
+      urlByClip,
+      fastPath,
+      useSequentialDecode
     );
     return;
   }
@@ -853,7 +882,9 @@ async function drawSegComposited(
       videos,
       seqSources,
       eligibleIds,
-      urlByClip
+      urlByClip,
+      fastPath,
+      useSequentialDecode
     );
     return;
   }
@@ -867,7 +898,9 @@ async function drawSegComposited(
     videos,
     seqSources,
     eligibleIds,
-    urlByClip
+    urlByClip,
+    fastPath,
+    useSequentialDecode
   );
   if (seg.cutout || portrait > 0) {
     const mask = await maskFor(sc, 512);
@@ -927,7 +960,9 @@ async function renderFrame(
   adjustments?: Adjustment[],
   seqSources: Map<string, SequentialFrameSource> = new Map(),
   eligibleIds: Set<string> = new Set(),
-  urlByClip: Map<string, string> = new Map()
+  urlByClip: Map<string, string> = new Map(),
+  fastPath: FastPathAccum = { clipIds: new Set(), fellBack: false },
+  useSequentialDecode: boolean = false
 ) {
   const bg = useProjectStore.getState();
   ctx.fillStyle = bg.bgKind === "colour" ? bg.bgColor : "#000";
@@ -955,7 +990,9 @@ async function renderFrame(
           videos,
           seqSources,
           eligibleIds,
-          urlByClip
+          urlByClip,
+          fastPath,
+          useSequentialDecode
         );
       }
       const p = tr.progress;
@@ -1014,7 +1051,9 @@ async function renderFrame(
         videos,
         seqSources,
         eligibleIds,
-        urlByClip
+        urlByClip,
+        fastPath,
+        useSequentialDecode
       );
     }
   }
@@ -1079,109 +1118,10 @@ function toChunkWritable(
   });
 }
 
-/** Dev-only: flip to `true` to compare sequential-decode frames against the
- *  per-frame seek path and log the max pixel difference. */
-const __EXPORT_DIFF__ = false;
-
-/** Sequential-decode fast path. OFF by default: exports behave exactly as
- *  before (HTMLVideoElement seek path). Flip locally to validate against a
- *  real browser before enabling. */
-const USE_SEQUENTIAL_DECODE = false;
-
-/** Times an async step and logs the result when `__EXPORT_DIFF__` is on. */
-async function benchDiff<T>(label: string, task: () => Promise<T>): Promise<T> {
-  if (!__EXPORT_DIFF__) return task();
-  console.time(label);
-  try {
-    return await task();
-  } finally {
-    console.timeEnd(label);
-  }
-}
-
-/** Max absolute difference between two same-sized ImageData buffers. */
-function imageDataMaxDiff(a: ImageData, b: ImageData): number {
-  let max = 0;
-  const len = a.data.length;
-  for (let i = 0; i < len; i += 4) {
-    const d = Math.abs(a.data[i] - b.data[i]) +
-      Math.abs(a.data[i + 1] - b.data[i + 1]) +
-      Math.abs(a.data[i + 2] - b.data[i + 2]);
-    if (d > max) max = d;
-  }
-  return max;
-}
-
-/** Dev-only: render one frame at `t` via sequential decode and via the seek
- *  path, then report the max pixel difference between them. */
-async function compareSequentialVsSeek(
-  url: string,
-  timestamps: number[]
-): Promise<void> {
-  if (!__EXPORT_DIFF__) return;
-  try {
-    const mb = await import("mediabunny");
-    const input = new mb.Input({
-      formats: mb.ALL_FORMATS,
-      source: new mb.UrlSource(url),
-    });
-    const track = await input.getPrimaryVideoTrack();
-    if (!track) {
-      input.dispose();
-      return;
-    }
-    const sink = new mb.CanvasSink(track);
-    const iter = sink.canvases(0);
-    let peek: Awaited<ReturnType<typeof iter.next>>["value"] | null = null;
-    async function frameAtOrBefore(
-      t: number
-    ): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
-      while (peek === null && iter) {
-        const r = await iter.next();
-        if (r.done) { iter.return?.(); break; }
-        peek = r.value;
-      }
-      let latest: typeof peek = null;
-      while (peek && peek.timestamp <= t) {
-        latest = peek;
-        peek = null;
-        if (iter) {
-          const r = await iter.next();
-          if (!r.done) peek = r.value;
-        }
-      }
-      return latest?.canvas ?? null;
-    }
-    await benchDiff("sequential-vs-seek diff", async () => {
-      for (const t of timestamps) {
-        const seq = await frameAtOrBefore(t);
-        const wrapped = await sink.getCanvas(t);
-        if (!seq || !wrapped) continue;
-        const W = Math.max(seq.width, wrapped.canvas.width);
-        const H = Math.max(seq.height, wrapped.canvas.height);
-        const da = document.createElement("canvas");
-        da.width = W; da.height = H;
-        const db = document.createElement("canvas");
-        db.width = W; db.height = H;
-        da.getContext("2d")!.drawImage(seq, 0, 0, W, H);
-        db.getContext("2d")!.drawImage(wrapped.canvas, 0, 0, W, H);
-        const diff = imageDataMaxDiff(
-          da.getContext("2d")!.getImageData(0, 0, W, H)!,
-          db.getContext("2d")!.getImageData(0, 0, W, H)!
-        );
-        console.log(
-          `[export-diff] t=${t.toFixed(3)}s maxPixelDiff=${diff.toFixed(1)}`
-        );
-      }
-    });
-    iter.return?.();
-    input.dispose();
-  } catch (e) {
-    if (__EXPORT_DIFF__) console.warn("export diff comparison skipped:", e);
-  }
-}
-
-export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
+export async function exportProject(opts: ExportOptions): Promise<{
+  blob: Blob | null;
+  fastPath: FastPathStats;
+}> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
   const lost = offlineClips(st0.timeline, st0.clips);
@@ -1229,10 +1169,12 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   const urlByClip = new Map<string, string>();
   // Sequential-decode fast path: mediabunny Input + CanvasSink per clip,
   // created lazily (only for eligible clips) with the HTMLVideoElement seek
-  // path preserved as the fallback. Disabled by default behind
-  // USE_SEQUENTIAL_DECODE.
+  // path preserved as the fallback. Enabled only when opts.useSequentialDecode
+  // is true; reversed, frozen and repeated clips are never eligible.
   const seqSources = new Map<string, SequentialFrameSource>();
-  const eligibleIds = USE_SEQUENTIAL_DECODE
+  const fastPathClipIds = new Set<string>();
+  const fastPathFellBack = false;
+  const eligibleIds = opts.useSequentialDecode
     ? new Set(eligibleSequentialClipIds(timeline))
     : new Set<string>();
   const rt: OverlayRuntime = {
@@ -1259,20 +1201,6 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       if (!a) continue;
       if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
       else rt.videos.set(a.id, await loadVideo(a.url));
-    }
-
-    // Dev-only: verify sequential decode matches the seek path before rendering.
-    if (__EXPORT_DIFF__ && timeline.length > 0) {
-      const firstClip = clips.find((c) => c.id === timeline[0].clipId);
-      if (firstClip) {
-        const dur = Math.min(5, total);
-        await compareSequentialVsSeek(firstClip.url, [
-          0,
-          dur / 3,
-          (2 * dur) / 3,
-          Math.max(0, dur - 0.01),
-        ]);
-      }
     }
 
     const first = videos.get(timeline[0].clipId);
@@ -1372,6 +1300,11 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     await output.start();
     if (audioSource && audioBuffer) await audioSource.add(audioBuffer);
 
+    const fastPath: FastPathAccum = {
+      clipIds: fastPathClipIds,
+      fellBack: fastPathFellBack,
+    };
+
     const frames = Math.max(1, Math.round(total * opts.fps));
     for (let i = 0; i < frames; i++) {
       while (!opts.isCancelled() && opts.isPaused?.()) {
@@ -1379,7 +1312,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       }
       if (opts.isCancelled()) {
         await output.cancel();
-        return null;
+        return { blob: null, fastPath: { used: 0, total: 0, fellBack: false } };
       }
       const t = Math.min(i / opts.fps, total - 0.001);
       await renderFrame(
@@ -1394,7 +1327,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         adjustments,
         seqSources,
         eligibleIds,
-        urlByClip
+        urlByClip,
+        fastPath,
+        opts.useSequentialDecode
       );
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
@@ -1408,11 +1343,25 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
 
     if (streamed) {
       // Written sequentially to the caller's stream: nothing held in RAM.
-      return null;
+      return {
+        blob: null,
+        fastPath: {
+          used: fastPath.clipIds.size,
+          total: eligibleIds.size,
+          fellBack: fastPath.fellBack,
+        },
+      };
     }
     const buffer = (output.target as BufferTarget).buffer;
     if (!buffer) throw new Error("Could not create the export file");
-    return new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" });
+    return {
+      blob: new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" }),
+      fastPath: {
+        used: fastPath.clipIds.size,
+        total: eligibleIds.size,
+        fellBack: fastPath.fellBack,
+      },
+    };
   } finally {
     videos.forEach(release);
     rt.videos.forEach(release);
