@@ -1,4 +1,4 @@
-import type { AudioBufferSource, BufferTarget, StreamTargetChunk, WrappedCanvas } from "mediabunny";
+import type { AudioBufferSource, BufferTarget, StreamTargetChunk } from "mediabunny";
 import {
   useEditorStore,
   type Adjustment,
@@ -33,6 +33,12 @@ import { applyMask, maskFor } from "./cutout";
 import { applyShapeMask, clipShapeMask } from "../lib/mask";
 import { resolveOverlay } from "../lib/animation";
 import { drawAnimatedText, loadTextFonts } from "./textRender";
+import {
+  SequentialFrameSource,
+  createSequentialDecoder,
+  eligibleSequentialClipIds,
+  seqSourceTime,
+} from "../lib/sequential";
 import { getSpeechEnvelope } from "./ducking";
 import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
 import { buildVoiceChain } from "../lib/voiceEq";
@@ -692,24 +698,49 @@ async function drawSegFrame(
   seg: Segment,
   sourceTime: number,
   videos: Map<string, HTMLVideoElement>,
-  seqSources: Map<string, SequentialFrameSource> = new Map()
+  seqSources: Map<string, SequentialFrameSource> = new Map(),
+  eligibleIds: Set<string> = new Set(),
+  urlByClip: Map<string, string> = new Map()
 ) {
   // Sequential-decode fast path: draw the mediabunny CanvasSink frame at or
   // before `sourceTime`, decoded once in presentation order instead of
   // seeking the video element to every export frame. Disabled by default
-  // behind USE_SEQUENTIAL_DECODE.
+  // behind USE_SEQUENTIAL_DECODE; skipped for reversed, frozen or
+  // non-monotonic segments (handled by eligibleIds).
   let source: CanvasImageSource | null = null;
   let sw = 0;
   let sh = 0;
-  if (USE_SEQUENTIAL_DECODE) {
-    const seq = seqSources.get(seg.clipId);
+  if (USE_SEQUENTIAL_DECODE && eligibleIds.has(seg.clipId)) {
+    let seq: SequentialFrameSource | undefined = seqSources.get(
+      seg.clipId
+    );
+    if (!seq) {
+      // Create lazily on first use for this eligible clip.
+      const url = urlByClip.get(seg.clipId);
+      if (url) {
+        const created = await createSequentialDecoder(url);
+        if (created) {
+          seq = created;
+          seqSources.set(seg.clipId, seq);
+        }
+      }
+    }
     if (seq) {
-      const frame = await seq.frameAtOrBefore(sourceTime);
-      if (frame) {
-        const s = Math.min(W / frame.width, H / frame.height);
-        source = frame;
-        sw = frame.width * s;
-        sh = frame.height * s;
+      try {
+        // Same source-time mapping as the seek fallback below.
+        const seqTime = seqSourceTime(seg, sourceTime);
+        const frame = await seq.frameAtOrBefore(seqTime);
+        if (frame) {
+          const s = Math.min(W / frame.width, H / frame.height);
+          source = frame;
+          sw = frame.width * s;
+          sh = frame.height * s;
+        }
+      } catch {
+        // Any decode/iterator error: drop this source and fall back to the
+        // seek path for the rest of the export.
+        seq.dispose();
+        seqSources.delete(seg.clipId);
       }
     }
   }
@@ -790,22 +821,54 @@ async function drawSegComposited(
   seg: Segment,
   sourceTime: number,
   videos: Map<string, HTMLVideoElement>,
-  seqSources: Map<string, SequentialFrameSource> = new Map()
+  seqSources: Map<string, SequentialFrameSource> = new Map(),
+  eligibleIds: Set<string> = new Set(),
+  urlByClip: Map<string, string> = new Map()
 ) {
   const portrait = seg.portraitBlur ?? 0;
   const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
   if (!seg.cutout && !seg.mask?.enabled && portrait <= 0) {
-    await drawSegFrame(ctx, W, H, seg, sourceTime, videos, seqSources);
+    await drawSegFrame(
+      ctx,
+      W,
+      H,
+      seg,
+      sourceTime,
+      videos,
+      seqSources,
+      eligibleIds,
+      urlByClip
+    );
     return;
   }
   const sc = getCutoutScratch(W, H);
   const sctx = sc.getContext("2d", { willReadFrequently: true });
   if (!sctx) {
-    await drawSegFrame(ctx, W, H, seg, sourceTime, videos, seqSources);
+    await drawSegFrame(
+      ctx,
+      W,
+      H,
+      seg,
+      sourceTime,
+      videos,
+      seqSources,
+      eligibleIds,
+      urlByClip
+    );
     return;
   }
   sctx.clearRect(0, 0, W, H);
-  await drawSegFrame(sctx, W, H, seg, sourceTime, videos, seqSources);
+  await drawSegFrame(
+    sctx,
+    W,
+    H,
+    seg,
+    sourceTime,
+    videos,
+    seqSources,
+    eligibleIds,
+    urlByClip
+  );
   if (seg.cutout || portrait > 0) {
     const mask = await maskFor(sc, 512);
     if (seg.cutout) {
@@ -862,7 +925,9 @@ async function renderFrame(
   texts: TextOverlay[],
   rt: OverlayRuntime,
   adjustments?: Adjustment[],
-  seqSources: Map<string, SequentialFrameSource> = new Map()
+  seqSources: Map<string, SequentialFrameSource> = new Map(),
+  eligibleIds: Set<string> = new Set(),
+  urlByClip: Map<string, string> = new Map()
 ) {
   const bg = useProjectStore.getState();
   ctx.fillStyle = bg.bgKind === "colour" ? bg.bgColor : "#000";
@@ -888,7 +953,9 @@ async function renderFrame(
           timeline[which.index],
           which.time,
           videos,
-          seqSources
+          seqSources,
+          eligibleIds,
+          urlByClip
         );
       }
       const p = tr.progress;
@@ -938,7 +1005,17 @@ async function renderFrame(
     if (loc) {
       const seg = timeline[loc.index];
       const sourceTime = sourceTimeAt(seg, loc.offset);
-      await drawSegComposited(ctx, W, H, seg, sourceTime, videos, seqSources);
+      await drawSegComposited(
+        ctx,
+        W,
+        H,
+        seg,
+        sourceTime,
+        videos,
+        seqSources,
+        eligibleIds,
+        urlByClip
+      );
     }
   }
 
@@ -1104,83 +1181,6 @@ async function compareSequentialVsSeek(
   }
 }
 
-/**
- * Decodes one clip's video sequentially via mediabunny `Input` + `CanvasSink`,
- * yielding the latest frame at-or-before a requested source time.
- * Frames are produced in presentation order (each packet decoded at most once),
- * which is far faster than seeking the video element to every export frame.
- * Falls back to `null` so the caller can use the seek path instead.
- */
-class SequentialFrameSource {
-  private iter: AsyncGenerator<WrappedCanvas, void, unknown> | null;
-  private input: { dispose(): void };
-  private peek: WrappedCanvas | null = null;
-
-  constructor(
-    input: { dispose(): void },
-    iter: AsyncGenerator<WrappedCanvas, void, unknown>
-  ) {
-    this.input = input;
-    this.iter = iter;
-  }
-
-  async frameAtOrBefore(
-    t: number
-  ): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
-    while (this.peek === null && this.iter) {
-      const r = await this.iter.next();
-      if (r.done) {
-        this.iter.return?.();
-        this.iter = null;
-        break;
-      }
-      this.peek = r.value;
-    }
-    let latest: WrappedCanvas | null = null;
-    while (this.peek && this.peek.timestamp <= t) {
-      latest = this.peek;
-      this.peek = null;
-      if (this.iter) {
-        const r = await this.iter.next();
-        if (!r.done) this.peek = r.value;
-      }
-    }
-    return latest?.canvas ?? null;
-  }
-
-  dispose() {
-    if (this.iter) {
-      this.iter.return?.();
-      this.iter = null;
-    }
-    try {
-      this.input.dispose();
-    } catch {}
-  }
-}
-
-async function createSequentialDecoder(
-  url: string
-): Promise<SequentialFrameSource | null> {
-  try {
-    const mb = await import("mediabunny");
-    const input = new mb.Input({
-      formats: mb.ALL_FORMATS,
-      source: new mb.UrlSource(url),
-    });
-    const track = await input.getPrimaryVideoTrack();
-    if (!track) {
-      input.dispose();
-      return null;
-    }
-    const sink = new mb.CanvasSink(track);
-    const iter = sink.canvases(0);
-    return new SequentialFrameSource(input, iter);
-  } catch {
-    return null;
-  }
-}
-
 export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
@@ -1227,9 +1227,14 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   const mb = await import("mediabunny");
   const videos = new Map<string, HTMLVideoElement>();
   const urlByClip = new Map<string, string>();
-  // Sequential-decode fast path: mediabunny Input + CanvasSink per clip, with
-  // the HTMLVideoElement seek path preserved as the fallback.
+  // Sequential-decode fast path: mediabunny Input + CanvasSink per clip,
+  // created lazily (only for eligible clips) with the HTMLVideoElement seek
+  // path preserved as the fallback. Disabled by default behind
+  // USE_SEQUENTIAL_DECODE.
   const seqSources = new Map<string, SequentialFrameSource>();
+  const eligibleIds = USE_SEQUENTIAL_DECODE
+    ? new Set(eligibleSequentialClipIds(timeline))
+    : new Set<string>();
   const rt: OverlayRuntime = {
     items: overlays,
     images: new Map(),
@@ -1247,10 +1252,6 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       if (!clip) continue;
       urlByClip.set(id, clip.url);
       videos.set(id, await loadVideo(clip.url));
-      if (USE_SEQUENTIAL_DECODE) {
-        const seq = await createSequentialDecoder(clip.url);
-        if (seq) seqSources.set(id, seq);
-      }
     }
     for (const o of overlays) {
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
@@ -1391,7 +1392,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         texts,
         rt,
         adjustments,
-        seqSources
+        seqSources,
+        eligibleIds,
+        urlByClip
       );
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
