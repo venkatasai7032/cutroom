@@ -2,6 +2,8 @@
 
 import { useAiStore } from "../../store/aiStore";
 import { preloadCutout } from "../../engine/cutout";
+import { useModelConsent } from "../../lib/useModelConsent";
+import { ModelDownloadDialog } from "./ModelDownloadDialog";
 
 /**
  * Toggle for on-device AI background removal, with model download progress.
@@ -20,15 +22,25 @@ export default function CutoutControl({
   const progress = useAiStore((s) => s.progress);
   const device = useAiStore((s) => s.device);
   const error = useAiStore((s) => s.error);
+  const { model, ready, dialogOpen, request, onConfirm, onCancel } =
+    useModelConsent("modnet");
+
+  async function handleToggle() {
+    const next = !active;
+    if (next) {
+      const consented = await request();
+      if (!consented) return; // user cancelled — abort cleanly
+      onChange(true);
+      preloadCutout();
+    } else {
+      onChange(false);
+    }
+  }
 
   return (
     <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
       <button
-        onClick={() => {
-          const next = !active;
-          onChange(next);
-          if (next) preloadCutout();
-        }}
+        onClick={handleToggle}
         className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-xs font-semibold ${
           active
             ? "bg-fuchsia-500 text-black"
@@ -39,6 +51,11 @@ export default function CutoutControl({
         <span className="text-[10px] uppercase opacity-80">
           {active ? "on" : "off"}
         </span>
+        {ready && !active && (
+          <span className="ml-2 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
+            • Ready offline
+          </span>
+        )}
       </button>
 
       {active && status === "loading" && (
@@ -68,6 +85,17 @@ export default function CutoutControl({
       )}
       {!active && (
         <p className="mt-2 text-[11px] leading-snug text-neutral-500">{note}</p>
+      )}
+
+      {dialogOpen && (
+        <ModelDownloadDialog
+          model={model}
+          onConfirm={async () => {
+            onConfirm();
+            handleToggle();
+          }}
+          onCancel={onCancel}
+        />
       )}
     </div>
   );

@@ -6,6 +6,8 @@ import { LANG_ORDER, LANGS, canSpeak } from "../../lib/langs";
 import { splitSentences, joinWithGap } from "../../lib/textChunks";
 import { synthesize } from "../../engine/tts";
 import { float32ToWav } from "../../lib/wav";
+import { useModelConsent } from "../../lib/useModelConsent";
+import { ModelDownloadDialog } from "./ModelDownloadDialog";
 
 let ctx: AudioContext | null = null;
 
@@ -17,9 +19,13 @@ export default function VoiceTools() {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const { model, ready, dialogOpen, request, onConfirm, onCancel } =
+    useModelConsent("tts");
 
   async function generate() {
     if (busy) return;
+    const consented = await request();
+    if (!consented) return; // user cancelled — abort cleanly
     const chunks = splitSentences(text);
     if (chunks.length === 0) {
       setError("Type the narration first.");
@@ -109,6 +115,11 @@ export default function VoiceTools() {
           className="rounded bg-cyan-500/15 px-2 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-40"
         >
           {busy ? "Speaking…" : "Narrate"}
+          {ready && (
+            <span className="ml-1 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
+              • Ready offline
+            </span>
+          )}
         </button>
       </div>
       {busy && (
@@ -126,6 +137,14 @@ export default function VoiceTools() {
         MMS voices run in your browser — the model downloads once per language and
         then works offline. Long scripts are split into sentences.
       </p>
+
+      {dialogOpen && (
+        <ModelDownloadDialog
+          model={model}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
+      )}
     </div>
   );
 }

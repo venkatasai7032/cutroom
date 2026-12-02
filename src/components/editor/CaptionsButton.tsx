@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { generateCaptions } from "../../engine/captions";
 import { useEditorStore } from "../../store/editorStore";
+import { useModelConsent } from "../../lib/useModelConsent";
+import { ModelDownloadDialog } from "./ModelDownloadDialog";
+
 
 export default function CaptionsButton() {
   const [open, setOpen] = useState(false);
@@ -15,6 +18,8 @@ export default function CaptionsButton() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
+  const { model: aiModel, ready, dialogOpen, request, onConfirm, onCancel } =
+    useModelConsent("whisper");
   function openDialog() {
     setError("");
     setStatus("");
@@ -23,6 +28,8 @@ export default function CaptionsButton() {
   }
 
   async function start() {
+    const consented = await request();
+    if (!consented) return; // user cancelled — abort cleanly, no error toast
     setBusy(true);
     setError("");
     setProgress(null);
@@ -59,10 +66,19 @@ export default function CaptionsButton() {
   return (
     <>
       <button
-        onClick={openDialog}
+        onClick={async () => {
+          const consented = await request();
+          if (!consented) return;
+          openDialog();
+        }}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
         Auto captions
+        {ready && (
+          <span className="ml-2 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
+            • Ready offline
+          </span>
+        )}
       </button>
 
       {toast && (
@@ -172,6 +188,17 @@ export default function CaptionsButton() {
             </div>
           </div>
         </div>
+      )}
+
+      {dialogOpen && (
+        <ModelDownloadDialog
+          model={aiModel}
+          onConfirm={async () => {
+            onConfirm();
+            openDialog();
+          }}
+          onCancel={onCancel}
+        />
       )}
     </>
   );

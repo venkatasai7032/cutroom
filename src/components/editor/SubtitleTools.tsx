@@ -5,6 +5,8 @@ import { parseSrt, toSrt } from "../../lib/srt";
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
 import { LANG_ORDER, LANGS, canSpeak } from "../../lib/langs";
 import { translateLines } from "../../engine/translate";
+import { useModelConsent } from "../../lib/useModelConsent";
+import { ModelDownloadDialog } from "./ModelDownloadDialog";
 
 function download(text: string, name: string, type: string) {
   const blob = new Blob([text], { type });
@@ -28,12 +30,16 @@ export default function SubtitleTools() {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const translateOverlayTexts = useEditorStore((s) => s.translateOverlayTexts);
+  const { model, ready, dialogOpen, request, onConfirm, onCancel } =
+    useModelConsent("translate");
 
   async function translate() {
     if (busy || texts.length === 0) {
       if (texts.length === 0) setMsg("Add captions or text first.");
       return;
     }
+    const consented = await request();
+    if (!consented) return; // user cancelled — abort cleanly
     setBusy(true);
     setError("");
     setStatus("");
@@ -166,6 +172,11 @@ export default function SubtitleTools() {
             className="rounded bg-cyan-500/15 px-2 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/25 disabled:opacity-40"
           >
             {busy ? "Working…" : "Translate"}
+            {ready && (
+              <span className="ml-1 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
+                • Ready offline
+              </span>
+            )}
           </button>
         </div>
         {busy && (
@@ -185,6 +196,14 @@ export default function SubtitleTools() {
       </div>
       {msg && (
         <p className="mt-1 text-[11px] leading-snug text-neutral-500">{msg}</p>
+      )}
+
+      {dialogOpen && (
+        <ModelDownloadDialog
+          model={model}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
       )}
     </div>
   );

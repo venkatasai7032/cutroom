@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { searchClips } from "../../engine/clipSearch";
 import { useEditorStore } from "../../store/editorStore";
+import { useModelConsent } from "../../lib/useModelConsent";
+import { ModelDownloadDialog } from "./ModelDownloadDialog";
 
 /**
  * Semantic media search. CLIP runs on the device; when the model is not
@@ -19,8 +21,12 @@ export default function MediaSearch() {
   );
   const [ai, setAi] = useState(true);
   const [message, setMessage] = useState("");
+  const { model, ready, dialogOpen, request, onConfirm, onCancel } =
+    useModelConsent("clip");
 
   async function run() {
+    const consented = await request();
+    if (!consented) return; // user cancelled — abort cleanly
     const q = query.trim();
     if (!q) {
       setResults(null);
@@ -68,6 +74,11 @@ export default function MediaSearch() {
           className="rounded bg-neutral-800 px-2 text-xs hover:bg-neutral-700 disabled:opacity-40"
         >
           {busy ? "…" : "Go"}
+          {ready && (
+            <span className="ml-1 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
+              • Ready offline
+            </span>
+          )}
         </button>
       </div>
       {progress && <p className="text-[11px] text-neutral-500">{progress}</p>}
@@ -109,6 +120,14 @@ export default function MediaSearch() {
             : "Model unavailable — matched by filename instead."}
           {message ? ` ${message}` : ""}
         </p>
+      )}
+
+      {dialogOpen && (
+        <ModelDownloadDialog
+          model={model}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
       )}
     </div>
   );
