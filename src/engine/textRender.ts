@@ -1,11 +1,11 @@
 import type { TextOverlay } from "../store/editorStore";
-import { textAnimState } from "../lib/animation";
+import { textAnimState } from "../lib/animation.ts";
 import {
   activeWordIndex,
   resolveTextStyle,
   timedWords,
   type TimedWord,
-} from "../lib/textStyles";
+} from "../lib/textStyles.ts";
 
 export type TextRect = { x: number; y: number; w: number; h: number };
 
@@ -13,6 +13,28 @@ type Word = TimedWord & { width: number };
 type Line = { words: Word[]; width: number };
 
 const SPACE = 1;
+
+/** Font families bundled for Telugu / Devanagari captions. */
+const TEXT_FONT_FAMILIES = ["Noto Sans Telugu", "Noto Sans Devanagari"];
+
+/** Kick off font loading as soon as the renderer module is imported so the
+ *  fonts are ready before the first preview frame or export frame is drawn. */
+let textFontsReady: Promise<void>;
+if (typeof document !== "undefined" && "fonts" in document) {
+  textFontsReady = ensureFontsLoaded(TEXT_FONT_FAMILIES).catch(() => undefined);
+} else {
+  textFontsReady = Promise.resolve();
+}
+
+/** Awaits the bundled text fonts before measuring / drawing canvas text. */
+export async function loadTextFonts(): Promise<void> {
+  await textFontsReady;
+}
+
+function flushLine(lines: Line[], line: Line) {
+  if (line.words.length > 0) lines.push(line);
+  return { words: [], width: 0 };
+}
 
 function layoutLines(
   ctx: CanvasRenderingContext2D,
@@ -28,14 +50,29 @@ function layoutLines(
       line.words.length > 0 &&
       (w.breakBefore || line.width + add > maxW)
     ) {
-      lines.push(line);
-      line = { words: [w], width: w.width };
+      line = flushLine(lines, line);
+    }
+    if (w.width > maxW) {
+      // Word is wider than the line: split it into grapheme clusters so we
+      // never break inside a Telugu / Devanagari conjunct or vowel sign.
+      const clusters = splitGraphemes(w.text);
+      let clusterLine: Line = { words: [], width: 0 };
+      for (const g of clusters) {
+        const gw = ctx.measureText(g).width;
+        const gadd = clusterLine.words.length ? spaceW + gw : gw;
+        if (clusterLine.words.length > 0 && clusterLine.width + gadd > maxW) {
+          clusterLine = flushLine(lines, clusterLine);
+        }
+        clusterLine.words.push({ ...w, text: g, width: gw });
+        clusterLine.width += gadd;
+      }
+      line = flushLine(lines, clusterLine);
     } else {
       line.words.push(w);
       line.width += add;
     }
   }
-  if (line.words.length > 0) lines.push(line);
+  flushLine(lines, line);
   return lines;
 }
 

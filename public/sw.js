@@ -1,5 +1,5 @@
 /* Cutroom service worker: the editor shell installs and opens offline. */
-const VERSION = "cutroom-v2";
+const VERSION = "cutroom-v3";
 const SHELL = [
   "/",
   "/editor",
@@ -8,6 +8,11 @@ const SHELL = [
   "/icon-192.png",
   "/icon-512.png",
   "/apple-touch-icon.png",
+  // Bundled text fonts for offline caption rendering (Telugu / Devanagari).
+  "/fonts/NotoSansTelugu-Regular.woff2",
+  "/fonts/NotoSansTelugu-Bold.woff2",
+  "/fonts/NotoSansDevanagari-Regular.woff2",
+  "/fonts/NotoSansDevanagari-Bold.woff2",
 ];
 
 self.addEventListener("install", (event) => {

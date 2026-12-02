@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { bezierEase, easeWith, normalizeCurve, BEZIER_PRESETS } from "../src/lib/easing.ts";
 import { srtTime } from "../src/lib/srt.ts";
 import { AI_MODELS, isModelReady, markModelReady } from "../src/lib/modelConsent.ts";
+import { splitGraphemes } from "../src/engine/textRender.ts";
 
 describe("easing extended", () => {
   it("handles negative and >1 t values by clamping", () => {
@@ -53,5 +54,34 @@ describe("modelConsent", () => {
   it("isModelReady and markModelReady do not throw when localStorage is absent", () => {
     assert.equal(isModelReady("whisper"), false);
     assert.doesNotThrow(() => markModelReady("whisper"));
+  });
+});
+
+describe("splitGraphemes", () => {
+  it("splits ASCII into single chars", () => {
+    assert.deepEqual(splitGraphemes("abc"), ["a", "b", "c"]);
+    assert.deepEqual(splitGraphemes(""), []);
+  });
+
+  it("round-trips: joining clusters reconstructs the original text", () => {
+    for (const text of [
+      "క్", // Telugu conjunct: క + virama
+      "కా", // Telugu base + aa vowel sign
+      "క్ ఖ", // Telugu conjuncts separated by space
+      "క్ క", // mixed script conjuncts
+      "సూ piccola సూ", // Telugu + Latin mix
+      "👨‍👩‍👧‍👦", // ZWJ family emoji
+    ]) {
+      const clusters = splitGraphemes(text);
+      assert.equal(clusters.join(""), text, `round-trip failed for: ${text}`);
+      for (const c of clusters) assert.ok(c.length > 0, "empty cluster");
+    }
+  });
+
+  it("keeps a Telugu conjunct as a single cluster (never splits base+virama)", () => {
+    const clusters = splitGraphemes("క్ష");
+    assert.equal(clusters.join(""), "క్ష");
+    // virama should never appear as its own standalone cluster
+    assert.ok(!clusters.includes("్"));
   });
 });

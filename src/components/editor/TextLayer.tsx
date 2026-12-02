@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
-import { drawAnimatedText, type TextRect } from "../../engine/textRender";
+import { drawAnimatedText, loadTextFonts, type TextRect } from "../../engine/textRender";
 import { resolveTextStyle } from "../../lib/textStyles";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -25,6 +25,9 @@ export default function TextLayer({
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
 
   useEffect(() => {
+    // Ensure bundled Telugu / Devanagari fonts are loaded before the first
+    // preview frame is drawn.
+    void loadTextFonts();
     const canvas = canvasRef.current;
     if (!canvas || width <= 0 || height <= 0) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);

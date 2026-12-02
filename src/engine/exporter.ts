@@ -32,7 +32,7 @@ import { drawFitted, type FitMode } from "../lib/fit";
 import { applyMask, maskFor } from "./cutout";
 import { applyShapeMask, clipShapeMask } from "../lib/mask";
 import { resolveOverlay } from "../lib/animation";
-import { drawAnimatedText } from "./textRender";
+import { drawAnimatedText, loadTextFonts } from "./textRender";
 import { getSpeechEnvelope } from "./ducking";
 import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
 import { buildVoiceChain } from "../lib/voiceEq";
@@ -1032,6 +1032,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   };
 
   try {
+    // Ensure bundled Telugu / Devanagari fonts are loaded before any canvas
+    // text is measured or drawn, so captions never fall back to the wrong glyph set.
+    await loadTextFonts();
     opts.onProgress(0, 1, "Preparing videos");
     for (const id of new Set(timeline.map((s) => s.clipId))) {
       const clip = clips.find((c) => c.id === id);
