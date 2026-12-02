@@ -25,6 +25,7 @@ import { cleanRange, sliceProject, type Range } from "../lib/exportRange";
 import { offlineAudio, offlineClips } from "../lib/relink";
 import { normalizeKeys } from "../lib/speed";
 import { resolveRatio } from "../lib/aspect";
+import { chunkWindows, DEFAULT_CHUNK_SECONDS } from "../lib/chunkedAudio";
 import { fxToCss } from "../lib/fx";
 import { applyGradePixels, drawVignette, hasGrade } from "../lib/grade";
 import { applyChroma } from "../lib/chroma";
@@ -74,6 +75,19 @@ export type ExportOptions = {
    *  returned. When omitted, a `BufferTarget` is used and a `Blob` is returned
    *  (the existing behaviour). */
   outputStream?: WritableStream<Uint8Array>;
+  /** Use the sequential-decode fast path for eligible clips (default off).
+   *  Reversed, frozen and repeated clips are never eligible. */
+  useSequentialDecode?: boolean;
+};
+
+/** Stats reported back about sequential-decode fast-path usage. */
+export type FastPathStats = {
+  /** Clips that successfully used the fast path at least once. */
+  used: number;
+  /** Total eligible clips (only counted when useSequentialDecode is on). */
+  total: number;
+  /** Any clip fell back to the seek path due to a decode error. */
+  fellBack: boolean;
 };
 
 type OverlayRuntime = {
@@ -201,9 +215,15 @@ async function renderAudio(
     normalize?: boolean;
     /** Start of the exported range: the master camera moves with it. */
     shift?: number;
+    /** Render in chunk-sized windows and feed each to `onChunk`. */
+    chunkSize?: number;
+    /** Feed each rendered chunk to this callback instead of returning one
+     *  full buffer. Chunks can be released by the caller after feeding. */
+    onChunk?: (buffer: AudioBuffer) => void | Promise<void>;
   } = {}
 ): Promise<AudioBuffer | null> {
   const sampleRate = 48000;
+  const { chunkSize, onChunk } = opts;
   const ctx = new AudioContext({ sampleRate });
   const decode = async (url: string) => {
     try {
@@ -276,79 +296,111 @@ async function renderAudio(
     return null;
   }
 
-  const off = new OfflineAudioContext(
-    2,
-    Math.ceil(total * sampleRate),
-    sampleRate
-  );
-  // Gain envelope with fade in / fade out support.
-  const ramp = (
-    gain: GainNode,
-    at: number,
-    dur: number,
-    volume: number,
-    fadeIn = 0,
-    fadeOut = 0
-  ) => {
-    const fi = Math.min(fadeIn, dur / 2);
-    const fo = Math.min(fadeOut, dur / 2);
-    gain.gain.setValueAtTime(fi > 0.001 ? 0 : volume, at);
-    if (fi > 0.001) gain.gain.linearRampToValueAtTime(volume, at + fi);
-    if (fo > 0.001) {
-      const from = Math.max(at, at + dur - fo);
-      gain.gain.setValueAtTime(volume, from);
-      gain.gain.linearRampToValueAtTime(0, at + dur);
-    }
-  };
+  // Split into chunk windows. When `onChunk` is provided, each rendered chunk
+  // is fed to the caller and released, so we never hold more than one chunk's
+  // worth of rendered audio in memory at a time.
+  const windows =
+    chunkSize && total > chunkSize
+      ? chunkWindows(total, chunkSize)
+      : [{ start: 0, end: total }];
 
-  // Dialogue chain (shared by every talking source) for voice enhance.
-  const voiceOn = useProjectStore.getState().voiceEnhance;
-  const voiceChain = buildVoiceChain(off, voiceOn);
-  const voiceOut: AudioNode = voiceChain.output;
-  voiceOut.connect(off.destination);
+  const renderedChunks: AudioBuffer[] = [];
 
-  let duckCurve: Float32Array | null = null;
-  let duckHop = 0.05;
-  if (useProjectStore.getState().duckMusic) {
-    try {
-      const env = await getSpeechEnvelope();
-      if (env) {
-        duckCurve = buildDuckCurve(env);
-        duckHop = env.hop;
+  for (const { start: cStart, end: cEnd } of windows) {
+    const chunkDur = cEnd - cStart;
+    const off = new OfflineAudioContext(
+      2,
+      Math.ceil(chunkDur * sampleRate),
+      sampleRate
+    );
+
+    // ---- per-chunk setup (same as full render, shifted to chunk-0) ----
+    const ramp = (
+      gain: GainNode,
+      at: number,
+      dur: number,
+      volume: number,
+      fadeIn = 0,
+      fadeOut = 0
+    ) => {
+      const fi = Math.min(fadeIn, dur / 2);
+      const fo = Math.min(fadeOut, dur / 2);
+      const absAt = cStart + at;
+      const absDurEnd = absAt + dur;
+      // Value of the envelope right at the chunk start.
+      const initial = rampValueAt(absAt, dur, volume, fadeIn, fadeOut, cStart);
+      gain.gain.setValueAtTime(initial, 0);
+      if (fi > 0.001 && absAt + fi > cStart) {
+        gain.gain.linearRampToValueAtTime(
+          volume,
+          Math.max(0, absAt + fi - cStart)
+        );
       }
-    } catch {
-      // ducking is optional
+      if (fo > 0.001 && absDurEnd > cStart) {
+        const from = Math.max(cStart, absDurEnd - fo);
+        if (from < absDurEnd) {
+          gain.gain.setValueAtTime(
+            rampValueAt(absAt, dur, volume, fadeIn, fadeOut, from),
+            from - cStart
+          );
+          gain.gain.linearRampToValueAtTime(0, absDurEnd - cStart);
+        }
+      }
+    };
+
+    const voiceOn = useProjectStore.getState().voiceEnhance;
+    const voiceChain = buildVoiceChain(off, voiceOn);
+    const voiceOut: AudioNode = voiceChain.output;
+    voiceOut.connect(off.destination);
+
+    let duckCurve: Float32Array | null = null;
+    let duckHop = 0.05;
+    if (useProjectStore.getState().duckMusic) {
+      try {
+        const env = await getSpeechEnvelope();
+        if (env) {
+          duckCurve = buildDuckCurve(env);
+          duckHop = env.hop;
+        }
+      } catch {
+        // ducking is optional
+      }
     }
-  }
 
-  // Auto crossfade: at every hard cut between two clips the outgoing audio is
-  // extended by a few milliseconds and faded out while the incoming fades in,
-  // so cuts stop clicking and dialogue joins sound continuous.
-  const joinFade = 0.06;
-  const starts: number[] = [];
-  let acc = 0;
-  for (const seg of timeline) {
-    starts.push(acc);
-    acc += segDur(seg);
-  }
-  const touching = (a: number, b: number) => Math.abs(a - b) < 1e-4;
-  // J / L cuts: the soundtrack is scheduled from each segment's own window, so
-  // sound can begin before the picture or run past it, exactly as previewed.
-  const jlOn = needsMixer(timeline);
+    const joinFade = 0.06;
+    const starts: number[] = [];
+    let acc = 0;
+    for (const seg of timeline) {
+      starts.push(acc);
+      acc += segDur(seg);
+    }
+    const touching = (a: number, b: number) => Math.abs(a - b) < 1e-4;
+    const jlOn = needsMixer(timeline);
 
-  for (let i = 0; i < timeline.length; i++) {
-    const seg = timeline[i];
-    const at = starts[i];
-    const dur = seg.end - seg.start;
-    const outDur = segDur(seg);
-    const prev = timeline[i - 1];
-    const next = timeline[i + 1];
-    const joinIn =
-      !!prev && touching((starts[i - 1] ?? 0) + segDur(prev), at);
-    const joinOut = !!next && touching(at + outDur, starts[i + 1] ?? 0);
-    const buf = masterLock || seg.reverse ? null : decoded.get(seg.clipId);
-    if (buf) {
-      // Ramped clips keep their own curve path below; overlaps never apply.
+    // ---- timeline segments overlapping this chunk ----
+    for (let i = 0; i < timeline.length; i++) {
+      const seg = timeline[i];
+      const at = starts[i];
+      const outDur = segDur(seg);
+      const prev = timeline[i - 1];
+      const next = timeline[i + 1];
+      const joinIn =
+        !!prev && touching((starts[i - 1] ?? 0) + segDur(prev), at);
+      const joinOut = !!next && touching(at + outDur, starts[i + 1] ?? 0);
+      const buf = masterLock || seg.reverse ? null : decoded.get(seg.clipId);
+      if (!buf) continue;
+
+      // Overlap of this segment's output range with the chunk window.
+      const segOutStart = at;
+      const segOutEnd = at + outDur;
+      const ovStart = Math.max(segOutStart, cStart);
+      const ovEnd = Math.min(segOutEnd, cEnd);
+      if (ovStart >= ovEnd) continue;
+
+      const ovDur = ovEnd - ovStart;
+      const relStart = ovStart - cStart;
+
+      // Ramped clips (J/L cut windows).
       const win = jlOn && !normalizeKeys(seg.speedKeys) ? audioWindow(seg, at, buf.duration) : null;
       const auto = seg.volumeKeys && seg.volumeKeys.length > 1 ? seg.volumeKeys : null;
       if (win) {
@@ -360,6 +412,11 @@ async function renderAudio(
         const outEnd = Math.min(total, win.outEnd);
         const span = outEnd - outStart;
         if (span > 0.01) {
+          const wOvStart = Math.max(outStart, cStart);
+          const wOvEnd = Math.min(outEnd, cEnd);
+          if (wOvStart >= wOvEnd) continue;
+          const wRelStart = wOvStart - cStart;
+          const wSpan = wOvEnd - wOvStart;
           const src = off.createBufferSource();
           src.buffer = buf;
           src.playbackRate.value = rate;
@@ -367,19 +424,20 @@ async function renderAudio(
           if (auto) {
             gain.gain.setValueCurveAtTime(
               curveSamples(auto, seg.volume ?? 1, 64),
-              outStart,
-              Math.max(0.02, span)
+              wRelStart,
+              Math.max(0.02, wSpan)
             );
           } else {
-            ramp(gain, outStart, span, seg.volume ?? 1, 0.03, 0.03);
+            ramp(gain, wRelStart, wSpan, seg.volume ?? 1, 0.03, 0.03);
           }
           src.connect(gain);
           gain.connect(voiceChain.input);
-          const offset = win.srcStart + (outStart - win.outStart) * rate;
-          src.start(outStart, Math.max(0, offset), span * rate);
+          const offset = win.srcStart + (wOvStart - win.outStart) * rate;
+          src.start(wRelStart, Math.max(0, offset), wSpan * rate);
           continue;
         }
       }
+
       const src = off.createBufferSource();
       src.buffer = buf;
       const gain = off.createGain();
@@ -389,115 +447,194 @@ async function renderAudio(
         joinOut && !keys && rate === 1
           ? Math.min(joinFade, Math.max(0, buf.duration - seg.end))
           : 0;
-      if (auto && outDur > 0.01) {
-        // Hand-drawn volume line wins over the plain level.
+
+      // Source offset into the buffer at the chunk-relative overlap start.
+      const srcStartAt = sourceTimeAt(seg, ovStart - at);
+      const srcSpan = ovDur / rate;
+
+      if (auto && ovDur > 0.01) {
         gain.gain.setValueCurveAtTime(
           curveSamples(auto, seg.volume ?? 1, 64),
-          at,
-          Math.max(0.02, outDur)
+          relStart,
+          Math.max(0.02, ovDur)
         );
       } else {
-        ramp(
-          gain,
-          at,
-          outDur + overlap,
-          seg.volume ?? 1,
-          Math.max(seg.fadeIn ?? 0, joinIn ? joinFade : 0),
-          Math.max(seg.fadeOut ?? 0, joinOut ? joinFade : 0)
-        );
+        ramp(gain, relStart, ovDur, seg.volume ?? 1, Math.max(seg.fadeIn ?? 0, joinIn ? joinFade : 0), Math.max(seg.fadeOut ?? 0, joinOut ? joinFade : 0));
       }
-      if (keys && outDur > 0.01) {
-        // Variable speed audio: Web Audio interpolates the rate curve for us.
+
+      if (keys && ovDur > 0.01) {
         const steps = 64;
         const curve = new Float32Array(steps);
-        for (let i = 0; i < steps; i++) {
-          const u = (i / (steps - 1)) * outDur;
-          curve[i] = Math.max(
+        for (let k = 0; k < steps; k++) {
+          const u = (k / (steps - 1)) * ovDur;
+          const absT = ovStart + u;
+          curve[k] = Math.max(
             0.0625,
-            Math.min(16, speedAtSource(seg, sourceTimeAt(seg, u)))
+            Math.min(16, speedAtSource(seg, sourceTimeAt(seg, absT - at)))
           );
         }
-        src.playbackRate.setValueCurveAtTime(curve, at, outDur);
+        src.playbackRate.setValueCurveAtTime(curve, relStart, ovDur);
         src.connect(gain);
         gain.connect(voiceChain.input);
-        src.start(at, seg.start);
-        src.stop(at + outDur);
+        src.start(relStart, Math.max(0, srcStartAt));
+        src.stop(relStart + ovDur);
       } else {
         src.playbackRate.value = rate;
         src.connect(gain);
         gain.connect(voiceChain.input);
-        src.start(at, seg.start, dur + overlap);
-        if (overlap > 0) src.stop(at + outDur + overlap);
+        src.start(relStart, Math.max(0, srcStartAt), srcSpan);
+        if (overlap > 0 && ovEnd >= segOutEnd - 1e-4) {
+          src.stop(relStart + ovDur + overlap);
+        }
       }
     }
-  }
-  if (masterLock && opts.only !== "music") {
-    const lockBuf = decoded.get(masterLock.clipId);
-    const win = lockBuf
-      ? masterWindow(total, masterLock.offset + (opts.shift ?? 0), lockBuf.duration)
-      : null;
-    if (lockBuf && win) {
+
+    // ---- master audio lock ----
+    if (masterLock && opts.only !== "music") {
+      const lockBuf = decoded.get(masterLock.clipId);
+      const win = lockBuf
+        ? masterWindow(total, masterLock.offset + (opts.shift ?? 0), lockBuf.duration)
+        : null;
+      if (lockBuf && win) {
+        const wOvStart = Math.max(win.start, cStart);
+        const wOvEnd = Math.min(win.start + win.duration, cEnd);
+        if (wOvStart < wOvEnd) {
+          const src = off.createBufferSource();
+          src.buffer = lockBuf;
+          const gain = off.createGain();
+          ramp(gain, wOvStart - cStart, wOvEnd - wOvStart, 1, 0.02, 0.02);
+          src.connect(gain);
+          gain.connect(voiceChain.input);
+          src.start(wOvStart - cStart, Math.max(0, win.srcStart + (wOvStart - win.start)), wOvEnd - wOvStart);
+        }
+      }
+    }
+
+    // ---- music ----
+    for (const item of opts.only === "dialogue" ? [] : audio) {
+      const buf = music.get(item.audioId);
+      if (!buf || item.start >= cEnd) continue;
+      const mStart = Math.max(item.start, cStart);
+      const mEnd = Math.min(item.start + item.duration, cEnd);
+      if (mStart >= mEnd) continue;
+      const dur = mEnd - mStart;
       const src = off.createBufferSource();
-      src.buffer = lockBuf;
+      src.buffer = buf;
       const gain = off.createGain();
-      ramp(gain, win.start, win.duration, 1, 0.02, 0.02);
+      const autoKeys = item.volumeKeys && item.volumeKeys.length > 1 ? item.volumeKeys : null;
+      if (duckCurve || autoKeys) {
+        const pts = 96;
+        const mix = new Float32Array(pts);
+        for (let i = 0; i < pts; i++) {
+          const t = mStart + (dur * i) / (pts - 1);
+          const local = dur > 0 ? (t - item.start) / dur : 0;
+          mix[i] =
+            (duckCurve ? duckAtTime(duckCurve, duckHop, t) : 1) *
+            gainAt(autoKeys ?? undefined, local, 1) *
+            item.volume *
+            fadeGain(t - item.start, dur, item.fadeIn, item.fadeOut);
+        }
+        gain.gain.setValueCurveAtTime(mix, mStart - cStart, Math.max(0.02, dur));
+      } else {
+        ramp(gain, mStart - cStart, dur, item.volume, item.fadeIn, item.fadeOut);
+      }
+      src.connect(gain);
+      gain.connect(off.destination);
+      const srcOffset = item.offset + (mStart - item.start);
+      src.start(mStart - cStart, Math.max(0, srcOffset), dur);
+    }
+
+    // ---- overlays ----
+    for (const o of opts.only === "music" ? [] : overlays) {
+      const buf = ovAudio.get(o.assetId);
+      if (!buf || o.start >= cEnd) continue;
+      const oStart = Math.max(o.start, cStart);
+      const oEnd = Math.min(o.start + o.duration, cEnd);
+      if (oStart >= oEnd) continue;
+      const dur = oEnd - oStart;
+      const src = off.createBufferSource();
+      src.buffer = buf;
+      const gain = off.createGain();
+      gain.gain.value = o.volume ?? 1;
       src.connect(gain);
       gain.connect(voiceChain.input);
-      src.start(win.start, Math.max(0, win.srcStart), win.duration);
+      const srcOffset = o.offset + (oStart - o.start);
+      src.start(oStart - cStart, Math.max(0, srcOffset), dur);
     }
+
+    const rendered = await off.startRendering();
+    renderedChunks.push(rendered);
   }
-  for (const item of opts.only === "dialogue" ? [] : audio) {
-    const buf = music.get(item.audioId);
-    if (!buf || item.start >= total) continue;
-    const dur = Math.min(item.duration, total - item.start);
-    const src = off.createBufferSource();
-    src.buffer = buf;
-    const gain = off.createGain();
-    const autoKeys = item.volumeKeys && item.volumeKeys.length > 1 ? item.volumeKeys : null;
-    if (duckCurve || autoKeys) {
-      const pts = 96;
-      const mix = new Float32Array(pts);
-      for (let i = 0; i < pts; i++) {
-        const t = item.start + (dur * i) / (pts - 1);
-        const local = dur > 0 ? (t - item.start) / dur : 0;
-        mix[i] =
-          (duckCurve ? duckAtTime(duckCurve, duckHop, t) : 1) *
-          gainAt(autoKeys ?? undefined, local, 1) *
-          item.volume *
-          fadeGain(t - item.start, dur, item.fadeIn, item.fadeOut);
-      }
-      gain.gain.setValueCurveAtTime(mix, item.start, Math.max(0.02, dur));
-    } else {
-      ramp(gain, item.start, dur, item.volume, item.fadeIn, item.fadeOut);
+
+  if (onChunk) {
+    for (const buf of renderedChunks) {
+      if (onChunk) await Promise.resolve(onChunk(buf));
     }
-    src.connect(gain);
-    gain.connect(off.destination);
-    src.start(item.start, item.offset, dur);
+    return null;
   }
-  for (const o of opts.only === "music" ? [] : overlays) {
-    const buf = ovAudio.get(o.assetId);
-    if (!buf || o.start >= total) continue;
-    const dur = Math.min(o.duration, total - o.start);
-    const src = off.createBufferSource();
-    src.buffer = buf;
-    const gain = off.createGain();
-    gain.gain.value = o.volume ?? 1;
-    src.connect(gain);
-    gain.connect(voiceChain.input);
-    src.start(o.start, o.offset, dur);
+
+  // Concatenate chunks into a single buffer (for renderProjectAudio).
+  if (renderedChunks.length === 0) return null;
+  if (renderedChunks.length === 1) {
+    const single = renderedChunks[0];
+    const normalize = opts.normalize ?? useProjectStore.getState().normalizeAudio;
+    if (normalize) {
+      const channels = Array.from(
+        { length: single.numberOfChannels },
+        (_, i) => single.getChannelData(i)
+      );
+      const target = useProjectStore.getState().targetLufs ?? -14;
+      const { gain } = normalizeGain(channels, single.sampleRate, target);
+      applyGain(channels, gain);
+    }
+    return single;
   }
-  const rendered = await off.startRendering();
+  const sampleCount = renderedChunks.reduce((acc, b) => acc + b.length, 0);
+  const channels = renderedChunks[0].numberOfChannels;
+  const merged = new AudioBuffer({
+    length: sampleCount,
+    numberOfChannels: channels,
+    sampleRate,
+  });
+  let offset = 0;
+  for (const b of renderedChunks) {
+    for (let c = 0; c < channels; c++) {
+      merged.getChannelData(c).set(b.getChannelData(c), offset);
+    }
+    offset += b.length;
+  }
   const normalize = opts.normalize ?? useProjectStore.getState().normalizeAudio;
   if (normalize) {
-    const channels = Array.from(
-      { length: rendered.numberOfChannels },
-      (_, i) => rendered.getChannelData(i)
+    const chans = Array.from(
+      { length: merged.numberOfChannels },
+      (_, i) => merged.getChannelData(i)
     );
     const target = useProjectStore.getState().targetLufs ?? -14;
-    const { gain } = normalizeGain(channels, rendered.sampleRate, target);
-    applyGain(channels, gain);
+    const { gain } = normalizeGain(chans, merged.sampleRate, target);
+    applyGain(chans, gain);
   }
-  return rendered;
+  return merged;
+}
+
+/** Compute the gain envelope value at absolute time `t` for a ramp that starts
+ *  at `absAt` with duration `dur`, initial `volume`, and optional fade in/out. */
+function rampValueAt(
+  absAt: number,
+  dur: number,
+  volume: number,
+  fadeIn: number,
+  fadeOut: number,
+  t: number
+): number {
+  const fi = Math.min(fadeIn, dur / 2);
+  const fo = Math.min(fadeOut, dur / 2);
+  const absDurEnd = absAt + dur;
+  if (t <= absAt) return fi > 0.001 ? 0 : volume;
+  if (t >= absDurEnd) return 0;
+  if (fi > 0.001 && t < absAt + fi) return volume * ((t - absAt) / fi);
+  if (fo > 0.001 && t > absDurEnd - fo)
+    return volume * ((absDurEnd - t) / fo);
+  return volume;
 }
 
 /** Measured loudness of the current mix, for the export dialog. */
@@ -691,6 +828,14 @@ function getGradeScratch(W: number, H: number) {
   return scratchG;
 }
 
+/** Mutable accumulator for fast-path stats during a single export. */
+type FastPathAccum = {
+  /** Clip ids that successfully produced at least one fast-path frame. */
+  clipIds: Set<string>;
+  /** Set to true if any clip fell back to the seek path due to an error. */
+  fellBack: boolean;
+};
+
 async function drawSegFrame(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -700,17 +845,19 @@ async function drawSegFrame(
   videos: Map<string, HTMLVideoElement>,
   seqSources: Map<string, SequentialFrameSource> = new Map(),
   eligibleIds: Set<string> = new Set(),
-  urlByClip: Map<string, string> = new Map()
+  urlByClip: Map<string, string> = new Map(),
+  fastPath: FastPathAccum = { clipIds: new Set(), fellBack: false },
+  useSequentialDecode: boolean = false
 ) {
   // Sequential-decode fast path: draw the mediabunny CanvasSink frame at or
   // before `sourceTime`, decoded once in presentation order instead of
-  // seeking the video element to every export frame. Disabled by default
-  // behind USE_SEQUENTIAL_DECODE; skipped for reversed, frozen or
+  // seeking the video element to every export frame. Enabled only when
+  // useSequentialDecode is true; skipped for reversed, frozen or
   // non-monotonic segments (handled by eligibleIds).
   let source: CanvasImageSource | null = null;
   let sw = 0;
   let sh = 0;
-  if (USE_SEQUENTIAL_DECODE && eligibleIds.has(seg.clipId)) {
+  if (useSequentialDecode && eligibleIds.has(seg.clipId)) {
     let seq: SequentialFrameSource | undefined = seqSources.get(
       seg.clipId
     );
@@ -731,6 +878,7 @@ async function drawSegFrame(
         const seqTime = seqSourceTime(seg, sourceTime);
         const frame = await seq.frameAtOrBefore(seqTime);
         if (frame) {
+          fastPath.clipIds.add(seg.clipId);
           const s = Math.min(W / frame.width, H / frame.height);
           source = frame;
           sw = frame.width * s;
@@ -739,6 +887,7 @@ async function drawSegFrame(
       } catch {
         // Any decode/iterator error: drop this source and fall back to the
         // seek path for the rest of the export.
+        fastPath.fellBack = true;
         seq.dispose();
         seqSources.delete(seg.clipId);
       }
@@ -823,7 +972,9 @@ async function drawSegComposited(
   videos: Map<string, HTMLVideoElement>,
   seqSources: Map<string, SequentialFrameSource> = new Map(),
   eligibleIds: Set<string> = new Set(),
-  urlByClip: Map<string, string> = new Map()
+  urlByClip: Map<string, string> = new Map(),
+  fastPath: FastPathAccum = { clipIds: new Set(), fellBack: false },
+  useSequentialDecode: boolean = false
 ) {
   const portrait = seg.portraitBlur ?? 0;
   const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
@@ -837,7 +988,9 @@ async function drawSegComposited(
       videos,
       seqSources,
       eligibleIds,
-      urlByClip
+      urlByClip,
+      fastPath,
+      useSequentialDecode
     );
     return;
   }
@@ -853,7 +1006,9 @@ async function drawSegComposited(
       videos,
       seqSources,
       eligibleIds,
-      urlByClip
+      urlByClip,
+      fastPath,
+      useSequentialDecode
     );
     return;
   }
@@ -867,7 +1022,9 @@ async function drawSegComposited(
     videos,
     seqSources,
     eligibleIds,
-    urlByClip
+    urlByClip,
+    fastPath,
+    useSequentialDecode
   );
   if (seg.cutout || portrait > 0) {
     const mask = await maskFor(sc, 512);
@@ -927,7 +1084,9 @@ async function renderFrame(
   adjustments?: Adjustment[],
   seqSources: Map<string, SequentialFrameSource> = new Map(),
   eligibleIds: Set<string> = new Set(),
-  urlByClip: Map<string, string> = new Map()
+  urlByClip: Map<string, string> = new Map(),
+  fastPath: FastPathAccum = { clipIds: new Set(), fellBack: false },
+  useSequentialDecode: boolean = false
 ) {
   const bg = useProjectStore.getState();
   ctx.fillStyle = bg.bgKind === "colour" ? bg.bgColor : "#000";
@@ -955,7 +1114,9 @@ async function renderFrame(
           videos,
           seqSources,
           eligibleIds,
-          urlByClip
+          urlByClip,
+          fastPath,
+          useSequentialDecode
         );
       }
       const p = tr.progress;
@@ -1014,7 +1175,9 @@ async function renderFrame(
         videos,
         seqSources,
         eligibleIds,
-        urlByClip
+        urlByClip,
+        fastPath,
+        useSequentialDecode
       );
     }
   }
@@ -1079,109 +1242,10 @@ function toChunkWritable(
   });
 }
 
-/** Dev-only: flip to `true` to compare sequential-decode frames against the
- *  per-frame seek path and log the max pixel difference. */
-const __EXPORT_DIFF__ = false;
-
-/** Sequential-decode fast path. OFF by default: exports behave exactly as
- *  before (HTMLVideoElement seek path). Flip locally to validate against a
- *  real browser before enabling. */
-const USE_SEQUENTIAL_DECODE = false;
-
-/** Times an async step and logs the result when `__EXPORT_DIFF__` is on. */
-async function benchDiff<T>(label: string, task: () => Promise<T>): Promise<T> {
-  if (!__EXPORT_DIFF__) return task();
-  console.time(label);
-  try {
-    return await task();
-  } finally {
-    console.timeEnd(label);
-  }
-}
-
-/** Max absolute difference between two same-sized ImageData buffers. */
-function imageDataMaxDiff(a: ImageData, b: ImageData): number {
-  let max = 0;
-  const len = a.data.length;
-  for (let i = 0; i < len; i += 4) {
-    const d = Math.abs(a.data[i] - b.data[i]) +
-      Math.abs(a.data[i + 1] - b.data[i + 1]) +
-      Math.abs(a.data[i + 2] - b.data[i + 2]);
-    if (d > max) max = d;
-  }
-  return max;
-}
-
-/** Dev-only: render one frame at `t` via sequential decode and via the seek
- *  path, then report the max pixel difference between them. */
-async function compareSequentialVsSeek(
-  url: string,
-  timestamps: number[]
-): Promise<void> {
-  if (!__EXPORT_DIFF__) return;
-  try {
-    const mb = await import("mediabunny");
-    const input = new mb.Input({
-      formats: mb.ALL_FORMATS,
-      source: new mb.UrlSource(url),
-    });
-    const track = await input.getPrimaryVideoTrack();
-    if (!track) {
-      input.dispose();
-      return;
-    }
-    const sink = new mb.CanvasSink(track);
-    const iter = sink.canvases(0);
-    let peek: Awaited<ReturnType<typeof iter.next>>["value"] | null = null;
-    async function frameAtOrBefore(
-      t: number
-    ): Promise<HTMLCanvasElement | OffscreenCanvas | null> {
-      while (peek === null && iter) {
-        const r = await iter.next();
-        if (r.done) { iter.return?.(); break; }
-        peek = r.value;
-      }
-      let latest: typeof peek = null;
-      while (peek && peek.timestamp <= t) {
-        latest = peek;
-        peek = null;
-        if (iter) {
-          const r = await iter.next();
-          if (!r.done) peek = r.value;
-        }
-      }
-      return latest?.canvas ?? null;
-    }
-    await benchDiff("sequential-vs-seek diff", async () => {
-      for (const t of timestamps) {
-        const seq = await frameAtOrBefore(t);
-        const wrapped = await sink.getCanvas(t);
-        if (!seq || !wrapped) continue;
-        const W = Math.max(seq.width, wrapped.canvas.width);
-        const H = Math.max(seq.height, wrapped.canvas.height);
-        const da = document.createElement("canvas");
-        da.width = W; da.height = H;
-        const db = document.createElement("canvas");
-        db.width = W; db.height = H;
-        da.getContext("2d")!.drawImage(seq, 0, 0, W, H);
-        db.getContext("2d")!.drawImage(wrapped.canvas, 0, 0, W, H);
-        const diff = imageDataMaxDiff(
-          da.getContext("2d")!.getImageData(0, 0, W, H)!,
-          db.getContext("2d")!.getImageData(0, 0, W, H)!
-        );
-        console.log(
-          `[export-diff] t=${t.toFixed(3)}s maxPixelDiff=${diff.toFixed(1)}`
-        );
-      }
-    });
-    iter.return?.();
-    input.dispose();
-  } catch (e) {
-    if (__EXPORT_DIFF__) console.warn("export diff comparison skipped:", e);
-  }
-}
-
-export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
+export async function exportProject(opts: ExportOptions): Promise<{
+  blob: Blob | null;
+  fastPath: FastPathStats;
+}> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
   const lost = offlineClips(st0.timeline, st0.clips);
@@ -1229,10 +1293,12 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
   const urlByClip = new Map<string, string>();
   // Sequential-decode fast path: mediabunny Input + CanvasSink per clip,
   // created lazily (only for eligible clips) with the HTMLVideoElement seek
-  // path preserved as the fallback. Disabled by default behind
-  // USE_SEQUENTIAL_DECODE.
+  // path preserved as the fallback. Enabled only when opts.useSequentialDecode
+  // is true; reversed, frozen and repeated clips are never eligible.
   const seqSources = new Map<string, SequentialFrameSource>();
-  const eligibleIds = USE_SEQUENTIAL_DECODE
+  const fastPathClipIds = new Set<string>();
+  const fastPathFellBack = false;
+  const eligibleIds = opts.useSequentialDecode
     ? new Set(eligibleSequentialClipIds(timeline))
     : new Set<string>();
   const rt: OverlayRuntime = {
@@ -1259,20 +1325,6 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       if (!a) continue;
       if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
       else rt.videos.set(a.id, await loadVideo(a.url));
-    }
-
-    // Dev-only: verify sequential decode matches the seek path before rendering.
-    if (__EXPORT_DIFF__ && timeline.length > 0) {
-      const firstClip = clips.find((c) => c.id === timeline[0].clipId);
-      if (firstClip) {
-        const dur = Math.min(5, total);
-        await compareSequentialVsSeek(firstClip.url, [
-          0,
-          dur / 3,
-          (2 * dur) / 3,
-          Math.max(0, dur - 0.01),
-        ]);
-      }
     }
 
     const first = videos.get(timeline[0].clipId);
@@ -1302,20 +1354,6 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     canvas.height = H;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not create the canvas");
-
-    opts.onProgress(0, 1, "Mixing audio");
-    const audioBuffer = await bench("Mixing audio", () =>
-      renderAudio(
-        timeline,
-        urlByClip,
-        total,
-        audio,
-        audioClips,
-        overlays,
-        overlayAssets,
-        { shift: range?.start ?? 0 }
-      )
-    );
 
     const webm = opts.format === "webm";
     opts.onProgress(0, 1, "Checking encoders");
@@ -1357,10 +1395,11 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
     });
     output.addVideoTrack(videoSource);
 
+    // Create the audio sink before mixing so chunks can be fed as they render.
     let audioSource: AudioBufferSource | null = null;
-    if (audioBuffer) {
-      const wantAudio = webm ? "opus" : "aac";
-      const canAudio = await mb.canEncodeAudio(wantAudio);
+    const wantAudio = webm ? "opus" : "aac";
+    const canAudio = await mb.canEncodeAudio(wantAudio);
+    if (canAudio) {
       const audioCodec = canAudio ? wantAudio : webm ? "vorbis" : "opus";
       audioSource = new mb.AudioBufferSource({
         codec: audioCodec,
@@ -1369,8 +1408,35 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       output.addAudioTrack(audioSource);
     }
 
+    opts.onProgress(0, 1, "Mixing audio");
+    if (audioSource) {
+      // Chunked mode: feed each rendered chunk to the sink and release it.
+      await bench("Mixing audio", () =>
+        renderAudio(
+          timeline,
+          urlByClip,
+          total,
+          audio,
+          audioClips,
+          overlays,
+          overlayAssets,
+          {
+            shift: range?.start ?? 0,
+            chunkSize: DEFAULT_CHUNK_SECONDS,
+            onChunk: async (buf) => {
+              if (audioSource) await audioSource.add(buf);
+            },
+          }
+        )
+      );
+    }
+
     await output.start();
-    if (audioSource && audioBuffer) await audioSource.add(audioBuffer);
+
+    const fastPath: FastPathAccum = {
+      clipIds: fastPathClipIds,
+      fellBack: fastPathFellBack,
+    };
 
     const frames = Math.max(1, Math.round(total * opts.fps));
     for (let i = 0; i < frames; i++) {
@@ -1379,7 +1445,7 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
       }
       if (opts.isCancelled()) {
         await output.cancel();
-        return null;
+        return { blob: null, fastPath: { used: 0, total: 0, fellBack: false } };
       }
       const t = Math.min(i / opts.fps, total - 0.001);
       await renderFrame(
@@ -1394,7 +1460,9 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
         adjustments,
         seqSources,
         eligibleIds,
-        urlByClip
+        urlByClip,
+        fastPath,
+        opts.useSequentialDecode
       );
       await videoSource.add(i / opts.fps, 1 / opts.fps);
       if (i % 3 === 0 || i === frames - 1) {
@@ -1408,11 +1476,25 @@ export async function exportProject(opts: ExportOptions): Promise<Blob | null> {
 
     if (streamed) {
       // Written sequentially to the caller's stream: nothing held in RAM.
-      return null;
+      return {
+        blob: null,
+        fastPath: {
+          used: fastPath.clipIds.size,
+          total: eligibleIds.size,
+          fellBack: fastPath.fellBack,
+        },
+      };
     }
     const buffer = (output.target as BufferTarget).buffer;
     if (!buffer) throw new Error("Could not create the export file");
-    return new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" });
+    return {
+      blob: new Blob([buffer], { type: webm ? "video/webm" : "video/mp4" }),
+      fastPath: {
+        used: fastPath.clipIds.size,
+        total: eligibleIds.size,
+        fellBack: fastPath.fellBack,
+      },
+    };
   } finally {
     videos.forEach(release);
     rt.videos.forEach(release);

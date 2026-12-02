@@ -55,7 +55,7 @@ export async function runBatchExport(opts: {
     const fileName = exportFileName(shortSide, "mp4", aspect);
     useProjectStore.getState().setAspect(aspect);
     try {
-      const blob = await exportProject({
+      const { blob } = await exportProject({
         shortSide,
         fps,
         format: "mp4",

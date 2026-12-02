@@ -76,3 +76,16 @@
 - [ ] Phone (9:16): Export sheet showing 4K / 1080p with "No watermark"
 - [ ] Phone (9:16): Projects library screen
 - [ ] Feature graphic: 1024 × 500 px banner
+
+## 6. Before You Submit
+
+- [ ] Build the signed AAB (`npm run build && npx cap sync android && cd android && ./gradlew bundleRelease`)
+- [ ] Test the release APK on a real device (not just emulator) — import media, trim, add captions, export 4K
+- [ ] Verify no watermark, no signup screen, no server calls
+- [ ] Confirm the Privacy Policy page loads (`/privacy`) and matches the Data Safety answers above
+- [ ] Keep `release.keystore` and `keystore.properties` backed up and **never commit them** — `keystore.properties.example` is the only committed file
+- [ ] Bump `versionCode` and `versionName` in `android/app/build.gradle` for every release
+
+**Developer contact:** list a support email in the Play Console listing (users need a way to reach you).
+
+**Privacy policy URL:** host the `/privacy` page (it is static HTML after `npm run build`) and enter its URL in the Play Console store listing.

@@ -1,8 +1,21 @@
 "use client";
 
 import { create } from "zustand";
-import { exportGif, exportProject } from "../engine/exporter";
+import { exportGif, exportProject, type FastPathStats } from "../engine/exporter";
 import { useEditorStore } from "./editorStore";
+
+/** localStorage key for the experimental fast-path toggle. */
+const FAST_PATH_KEY = "cutroom.fastPathExport";
+
+/** Read the fast-path setting from localStorage (never throws). */
+function readFastPathSetting(): boolean {
+  try {
+    const raw = localStorage.getItem(FAST_PATH_KEY);
+    return raw === "true";
+  } catch {
+    return false;
+  }
+}
 
 export type ExportRequest = {
   shortSide: number;
@@ -16,6 +29,8 @@ export type ExportRequest = {
    *  (e.g. a `showSaveFilePicker` file stream) instead of being held in RAM.
    *  GIF exports ignore it and always return a Blob. */
   outputStream?: WritableStream<Uint8Array>;
+  /** Use the sequential-decode fast path for eligible clips. */
+  useSequentialDecode?: boolean;
 };
 
 type ExportState = {
@@ -32,6 +47,11 @@ type ExportState = {
   url: string | null;
   fileName: string;
   paused: boolean;
+  /** Fast-path stats from the last export (only meaningful when the toggle
+   *  was on). */
+  fastPathUsed: number;
+  fastPathTotal: number;
+  fastPathFellBack: boolean;
   start: (req: ExportRequest) => void;
   cancel: () => void;
   togglePause: () => void;
@@ -60,6 +80,9 @@ export const useExportStore = create<ExportState>((set, get) => ({
   url: null,
   fileName: "",
   paused: false,
+  fastPathUsed: 0,
+  fastPathTotal: 0,
+  fastPathFellBack: false,
 
   start: (req) => {
     if (get().running) return;
@@ -75,6 +98,9 @@ export const useExportStore = create<ExportState>((set, get) => ({
       url: null,
       fileName: req.fileName,
       paused: false,
+      fastPathUsed: 0,
+      fastPathTotal: 0,
+      fastPathFellBack: false,
     });
     useEditorStore.getState().setPlaying(false);
 
@@ -83,7 +109,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
 
     const run = async () => {
       try {
-        const blob =
+        const result =
           req.format === "gif"
             ? await exportGif({
                 width: 440,
@@ -103,10 +129,26 @@ export const useExportStore = create<ExportState>((set, get) => ({
                 isCancelled: () => cancelled,
                 isPaused: () => paused,
                 outputStream: req.outputStream,
+                useSequentialDecode: req.useSequentialDecode ?? readFastPathSetting(),
               });
+        let blob: Blob | null = null;
+        let fastPath: FastPathStats = { used: 0, total: 0, fellBack: false };
+        if (result !== null && typeof result === "object" && "blob" in result) {
+          blob = result.blob;
+          fastPath = result.fastPath;
+        } else if (result !== null) {
+          blob = result;
+        }
         if (blob) {
           const url = URL.createObjectURL(blob);
-          set({ url, progress: 1, phase: "Done" });
+          set({
+            url,
+            progress: 1,
+            phase: "Done",
+            fastPathUsed: fastPath.used,
+            fastPathTotal: fastPath.total,
+            fastPathFellBack: fastPath.fellBack,
+          });
           const a = document.createElement("a");
           a.href = url;
           a.download = req.fileName;
@@ -119,6 +161,9 @@ export const useExportStore = create<ExportState>((set, get) => ({
             phase: cancelled
               ? "Cancelled"
               : "Saved to file",
+            fastPathUsed: fastPath.used,
+            fastPathTotal: fastPath.total,
+            fastPathFellBack: fastPath.fellBack,
           });
         }
       } catch (e) {
