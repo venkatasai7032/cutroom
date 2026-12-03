@@ -8,7 +8,7 @@
     "start": "next start",
     "prebuild": "node scripts/gen-seo.mjs",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --loader ./tests/ts-loader.mjs tests/chunkedAudio.test.ts tests/core.test.ts tests/editorStore.test.ts tests/export.test.ts tests/lib.test.ts tests/projectMigration.test.ts tests/sequential.test.ts tests/silence.test.ts tests/speed.test.ts tests/subtitles.test.ts tests/timeline.test.ts tests/volume.test.ts tests/xform.test.ts"
+    "test": "node --test --experimental-strip-types --loader ./tests/ts-loader.mjs tests/*.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
