@@ -2,9 +2,19 @@
 
 import { useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
-import { useProjectStore } from "../../store/projectStore";
 import { useBrandStore } from "../../store/brandStore";
-import { FONTS, TEMPLATES, type Template } from "../../lib/templates";
+import { useUiStore } from "../../store/uiStore";
+import { TEMPLATES, type Template } from "../../lib/templates";
+
+const FONTS = [
+  { label: "Arial", value: "Arial, sans-serif" },
+  { label: "Georgia", value: "Georgia, serif" },
+  { label: "Impact", value: "Impact, sans-serif" },
+  { label: "Verdana", value: "Verdana, sans-serif" },
+  { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
+  { label: "Courier New", value: "'Courier New', monospace" },
+  { label: "Telugu / Nirmala", value: "'Noto Sans Telugu', 'Nirmala UI', sans-serif" },
+] as const;
 
 function readLogo(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -33,41 +43,22 @@ export default function BrandTemplatePanel() {
   const kit = useBrandStore((s) => s.kit);
   const setKit = useBrandStore((s) => s.setKit);
   const resetKit = useBrandStore((s) => s.resetKit);
+  const lang = useUiStore((s) => s.lang);
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
+  const applyTemplate = useEditorStore((s) => s.applyTemplate);
 
-  function applyTemplate(t: Template) {
+  function applyTemplateToTimeline(t: Template) {
     const st = useEditorStore.getState();
     if (st.timeline.length === 0) {
       setMsg("Import a video first.");
       return;
     }
-    useProjectStore.getState().setAspect(t.aspect);
-    st.setAllFx(t.look);
-    if (st.texts.length > 0) st.updateAllText(t.caption);
-    if (t.transition) {
-      const tr = t.transition;
-      st.timeline.forEach((seg, i) => {
-        if (i < st.timeline.length - 1) {
-          st.setTransition(seg.id, { type: tr.type, duration: tr.duration });
-        }
-      });
-    }
-    if (t.title) {
-      st.addText();
-      const id = useEditorStore.getState().selectedTextId;
-      if (id) {
-        useEditorStore.getState().updateText(id, {
-          text: t.title.text,
-          start: 0.2,
-          duration: 2.5,
-          ...t.title.style,
-        });
-      }
-    }
-    setMsg(`${t.name} applied. Undo brings the old look back.`);
+    // One undo step: aspect + colour look + transition + text overlays.
+    applyTemplate(t.id);
+    setMsg(`${t.name[lang === "te" ? "te" : "en"]} applied. Undo brings the old look back.`);
   }
 
   function saveHouseStyle() {
@@ -170,13 +161,15 @@ export default function BrandTemplatePanel() {
                 className="flex items-center gap-2 rounded bg-neutral-900/60 px-2 py-1.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{t.name}</p>
+                  <p className="truncate text-xs font-semibold">
+                    {t.name[lang === "te" ? "te" : "en"]}
+                  </p>
                   <p className="truncate text-[11px] text-neutral-500">
-                    {t.description}
+                    {t.aspect} • {t.caption.animIn} in
                   </p>
                 </div>
                 <button
-                  onClick={() => applyTemplate(t)}
+                  onClick={() => applyTemplateToTimeline(t)}
                   disabled={!hasTimeline}
                   className="rounded bg-cyan-400 px-2 py-1 text-[11px] font-semibold text-black hover:bg-cyan-300 disabled:opacity-40"
                 >

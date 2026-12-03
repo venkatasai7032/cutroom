@@ -1,171 +1,256 @@
 import type { AspectId } from "./aspect";
-import type { Fx, TransitionType } from "../store/editorStore";
+import type { Fx } from "../store/editor/types";
+import type { TextAnim, TransitionType } from "../store/editor/types";
 
-export type CaptionStyle = {
-  size?: number;
-  y?: number;
-  color?: string;
-  strokeColor?: string;
-  bold?: boolean;
-  font?: string;
-};
-
+/** A one-tap editing template: aspect ratio, look, animation and text style
+ *  that can be applied to the current edit in a single undoable step. */
 export type Template = {
   id: string;
-  name: string;
-  description: string;
+  /** Display name, per language. */
+  name: { en: string; te: string };
+  /** Target aspect ratio for the project. */
   aspect: AspectId;
-  look: Partial<Fx>;
-  caption: CaptionStyle;
-  transition?: { type: TransitionType; duration: number };
-  title?: { text: string; style: CaptionStyle };
+  /** Caption / text overlay style applied by the template. */
+  caption: {
+    animIn: TextAnim;
+    animOut: TextAnim;
+    color: string;
+    size: number;
+    bold: boolean;
+    font: string;
+    karaoke: boolean;
+  };
+  /** Title card animation (applied to the first text overlay). */
+  titleAnim: TextAnim;
+  /** Transition applied between clips (none when undefined). */
+  transition: TransitionType | undefined;
+  /** Colour grade applied to every clip on the timeline. */
+  colourLook: Partial<Fx>;
+  /** Add an end-card text overlay at the end of the timeline. */
+  endCard: boolean;
 };
 
-export const FONTS = [
-  { label: "Arial", value: "Arial, sans-serif" },
-  { label: "Arial Black", value: "'Arial Black', Arial, sans-serif" },
-  { label: "Georgia", value: "Georgia, serif" },
-  { label: "Impact", value: "Impact, sans-serif" },
-  { label: "Verdana", value: "Verdana, sans-serif" },
-  { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
-  { label: "Courier New", value: "'Courier New', monospace" },
-  { label: "Poppins / system", value: "Poppins, 'Segoe UI', sans-serif" },
-  { label: "Montserrat / system", value: "Montserrat, 'Segoe UI', sans-serif" },
-  {
-    label: "Telugu (Noto / Nirmala)",
-    value: "'Noto Sans Telugu', 'Nirmala UI', sans-serif",
-  },
-  {
-    label: "Hindi (Noto / Nirmala)",
-    value: "'Noto Sans Devanagari', 'Nirmala UI', sans-serif",
-  },
-];
-
+/** All built-in templates. Plain data — no side effects. */
 export const TEMPLATES: Template[] = [
   {
-    id: "reels-pop",
-    name: "Reels Pop",
-    description: "9:16, punchy colour, big bold captions.",
+    id: "reels-beat",
+    name: { en: "Reels Beat", te: "రీల్స్ బీట్" },
     aspect: "9:16",
-    look: { saturation: 1.18, contrast: 1.1, brightness: 1.03, vignette: 10 },
     caption: {
-      size: 7,
-      y: 76,
+      animIn: "pop",
+      animOut: "pop",
       color: "#ffffff",
-      strokeColor: "#000000",
+      size: 8,
       bold: true,
-      font: "'Arial Black', Arial, sans-serif",
+      font: "Arial, sans-serif",
+      karaoke: false,
     },
-    transition: { type: "zoom-in", duration: 0.25 },
-    title: {
-      text: "Your hook here",
-      style: {
-        size: 10,
-        y: 45,
-        color: "#ffffff",
-        strokeColor: "#000000",
-        bold: true,
-        font: "'Arial Black', Arial, sans-serif",
-      },
-    },
+    titleAnim: "pop",
+    transition: "slide-left",
+    colourLook: { contrast: 1.1, saturation: 1.15, vignette: 10 },
+    endCard: true,
   },
   {
-    id: "podcast-clip",
-    name: "Podcast Clip",
-    description: "9:16, clean look, readable captions.",
+    id: "reels-calm",
+    name: { en: "Reels Calm", te: "రీల్స్ శాంతి" },
     aspect: "9:16",
-    look: { brightness: 1.04, contrast: 1.05, saturation: 1.02, sharpen: 15 },
     caption: {
-      size: 6,
-      y: 82,
-      color: "#ffffff",
-      strokeColor: "#000000",
+      animIn: "fade",
+      animOut: "fade",
+      color: "#e5e7eb",
+      size: 7,
+      bold: false,
+      font: "Georgia, serif",
+      karaoke: false,
+    },
+    titleAnim: "fade",
+    transition: "fade",
+    colourLook: { temperature: 1.05, tint: 5, vignette: 5 },
+    endCard: true,
+  },
+  {
+    id: "shorts-punchy",
+    name: { en: "Shorts Punchy", te: "షార్ట్స్ పుంచీ" },
+    aspect: "9:16",
+    caption: {
+      animIn: "typewriter",
+      animOut: "slide-up",
+      color: "#fbbf24",
+      size: 9,
       bold: true,
-      font: "Poppins, 'Segoe UI', sans-serif",
+      font: "Impact, sans-serif",
+      karaoke: true,
     },
-    transition: { type: "fade", duration: 0.3 },
-    title: {
-      text: "Best moment",
-      style: {
-        size: 8,
-        y: 30,
-        color: "#ffffff",
-        bold: true,
-        font: "Poppins, 'Segoe UI', sans-serif",
-      },
+    titleAnim: "typewriter",
+    transition: "slide-left",
+    colourLook: { brightness: 1.05, contrast: 1.1, sharpen: 15 },
+    endCard: false,
+  },
+  {
+    id: "shorts-clean",
+    name: { en: "Shorts Clean", te: "షార్ట్స్ క్లీన్" },
+    aspect: "9:16",
+    caption: {
+      animIn: "fade",
+      animOut: "fade",
+      color: "#ffffff",
+      size: 7,
+      bold: false,
+      font: "Arial, sans-serif",
+      karaoke: false,
     },
+    titleAnim: "fade",
+    transition: undefined,
+    colourLook: { contrast: 1.05 },
+    endCard: false,
+  },
+  {
+    id: "whatsapp-status",
+    name: { en: "WhatsApp Status", te: "వాట్సాప్ స్టేటస్" },
+    aspect: "9:16",
+    caption: {
+      animIn: "slide-up",
+      animOut: "slide-down",
+      color: "#22d3ee",
+      size: 8,
+      bold: true,
+      font: "Arial, sans-serif",
+      karaoke: false,
+    },
+    titleAnim: "slide-up",
+    transition: "wipe-right",
+    colourLook: { saturation: 1.1, vignette: 8 },
+    endCard: true,
   },
   {
     id: "youtube-cinematic",
-    name: "YouTube Cinematic",
-    description: "16:9, filmic contrast, subtle captions.",
+    name: { en: "YouTube Cinematic", te: "యూటీబ్ సినిమాటిక్" },
     aspect: "16:9",
-    look: {
-      contrast: 1.12,
-      saturation: 0.94,
-      temperature: -6,
-      shadows: -4,
-      vignette: 20,
-    },
     caption: {
-      size: 5.5,
-      y: 88,
-      color: "#f5f5f5",
-      strokeColor: "#000000",
+      animIn: "fade",
+      animOut: "fade",
+      color: "#f3f4f6",
+      size: 6,
       bold: false,
       font: "Georgia, serif",
+      karaoke: false,
     },
-    transition: { type: "fade", duration: 0.4 },
-    title: {
-      text: "Chapter one",
-      style: {
-        size: 9,
-        y: 52,
-        color: "#f5f5f5",
-        bold: false,
-        font: "Georgia, serif",
-      },
-    },
+    titleAnim: "fade",
+    transition: "dip-black",
+    colourLook: { temperature: 0.95, tint: -5, vignette: 15, shadows: 10 },
+    endCard: true,
   },
   {
-    id: "product-promo",
-    name: "Product Promo",
-    description: "1:1, bright and clean with cyan accents.",
-    aspect: "1:1",
-    look: { brightness: 1.06, contrast: 1.08, saturation: 1.06 },
+    id: "youtube-vlog",
+    name: { en: "YouTube Vlog", te: "యూటీబ్ వ్లాగ్" },
+    aspect: "16:9",
     caption: {
-      size: 6,
-      y: 80,
+      animIn: "pop",
+      animOut: "slide-down",
       color: "#ffffff",
-      strokeColor: "#083344",
+      size: 7,
       bold: true,
-      font: "Montserrat, 'Segoe UI', sans-serif",
+      font: "Verdana, sans-serif",
+      karaoke: false,
     },
-    transition: { type: "wipe-right", duration: 0.3 },
-    title: {
-      text: "New drop",
-      style: {
-        size: 9,
-        y: 42,
-        color: "#22d3ee",
-        bold: true,
-        font: "Montserrat, 'Segoe UI', sans-serif",
-      },
-    },
+    titleAnim: "pop",
+    transition: "slide-right",
+    colourLook: { brightness: 1.05, saturation: 1.1 },
+    endCard: false,
   },
   {
-    id: "minimal-story",
-    name: "Minimal Story",
-    description: "9:16, muted tones, small clean captions.",
-    aspect: "9:16",
-    look: { saturation: 0.9, contrast: 1.04, brightness: 1.02 },
+    id: "square",
+    name: { en: "Square 1:1", te: "స్క్వేర్ 1:1" },
+    aspect: "1:1",
     caption: {
-      size: 5,
-      y: 86,
+      animIn: "typewriter",
+      animOut: "none",
       color: "#ffffff",
-      bold: false,
-      font: "Poppins, 'Segoe UI', sans-serif",
+      size: 7,
+      bold: true,
+      font: "Arial, sans-serif",
+      karaoke: false,
     },
-    transition: { type: "fade", duration: 0.2 },
+    titleAnim: "typewriter",
+    transition: undefined,
+    colourLook: { contrast: 1.05, vignette: 5 },
+    endCard: false,
+  },
+  {
+    id: "portrait-45",
+    name: { en: "Portrait 4:5", te: "పోర్ట్రెయిట్ 4:5" },
+    aspect: "4:5",
+    caption: {
+      animIn: "slide-down",
+      animOut: "slide-up",
+      color: "#e5e7eb",
+      size: 7,
+      bold: false,
+      font: "Georgia, serif",
+      karaoke: false,
+    },
+    titleAnim: "slide-down",
+    transition: "fade",
+    colourLook: { temperature: 1.03, shadows: 8 },
+    endCard: false,
+  },
+  {
+    id: "cinema-219",
+    name: { en: "Cinema 21:9", te: "సినెమా 21:9" },
+    aspect: "21:9",
+    caption: {
+      animIn: "fade",
+      animOut: "fade",
+      color: "#f3f4f6",
+      size: 6,
+      bold: false,
+      font: "Georgia, serif",
+      karaoke: false,
+    },
+    titleAnim: "fade",
+    transition: "dip-black",
+    colourLook: { temperature: 0.9, tint: -10, vignette: 20, shadows: 15 },
+    endCard: true,
+  },
+  {
+    id: "telugu-karaoke",
+    name: { en: "Telugu Karaoke", te: "తెలుగు కరోకే" },
+    aspect: "9:16",
+    caption: {
+      animIn: "typewriter",
+      animOut: "pop",
+      color: "#22d3ee",
+      size: 9,
+      bold: true,
+      font: "'Noto Sans Telugu', 'Nirmala UI', sans-serif",
+      karaoke: true,
+    },
+    titleAnim: "typewriter",
+    transition: undefined,
+    colourLook: { brightness: 1.02, saturation: 1.08 },
+    endCard: true,
+  },
+  {
+    id: "minimal",
+    name: { en: "Minimal", te: "మినిమల్" },
+    aspect: "16:9",
+    caption: {
+      animIn: "none",
+      animOut: "none",
+      color: "#ffffff",
+      size: 6,
+      bold: false,
+      font: "Arial, sans-serif",
+      karaoke: false,
+    },
+    titleAnim: "none",
+    transition: undefined,
+    colourLook: {},
+    endCard: false,
   },
 ];
+
+/** Look up a template by id. Returns undefined when the id is unknown. */
+export function templateById(id: string): Template | undefined {
+  return TEMPLATES.find((t) => t.id === id);
+}

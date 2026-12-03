@@ -407,6 +407,7 @@ export type EditorState = {
   }) => { removed: number; added: number; dropped: number };
   snapCuts: (moves: { from: number; to: number }[]) => void;
   fitToLength: (target: number) => { ok: boolean; speed?: number; duration?: number };
+  applyTemplate: (templateId: string) => void;
   undo: () => void;
   redo: () => void;
   travelTo: (index: number) => void;
