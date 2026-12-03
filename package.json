@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "prebuild": "node scripts/gen-seo.mjs",
+    "prebuild": "node scripts/gen-seo.mjs && node scripts/gen-sfx.mjs",
     "lint": "eslint",
     "test": "node --test --experimental-strip-types --loader ./tests/ts-loader.mjs tests/*.test.ts",
     "e2e": "playwright test",

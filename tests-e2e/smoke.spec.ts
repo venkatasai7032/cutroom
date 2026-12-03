@@ -227,6 +227,28 @@ test.describe("Cutroom smoke tests", () => {
   );
 
   test(
+    "library panel shows SFX entries and adds one to timeline",
+    async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
+      // Open media sheet (mobile) or MediaPanel is always visible (desktop)
+      // The Library panel is inside MediaPanel; check SFX entries render.
+      await expect(
+        page.getByText(/Whoosh|whoosh/i)
+      ).toBeVisible({ timeout: 5000 });
+
+      // Click "Add to timeline" for the first SFX
+      await page.getByRole("button", { name: /Add to timeline/ }).first().click();
+
+      // Audio item should appear on the timeline
+      await expect(
+        page.locator(".timeline .absolute:has-text('Whoosh')")
+      ).toBeVisible({ timeout: 5000 });
+    }
+  );
+
+  test(
     "try export (480p); skip if no H.264/WebCodecs support",
     async ({ page }) => {
       if (!hasFfmpeg()) {

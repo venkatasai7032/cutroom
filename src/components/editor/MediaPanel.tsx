@@ -32,6 +32,7 @@ import SubtitleTools from "./SubtitleTools";
 import FreezeFrameButton from "./FreezeFrameButton";
 import TextEditButton from "./TextEditButton";
 import BrandTemplatePanel from "./BrandTemplatePanel";
+import LibraryPanel from "./LibraryPanel";
 import AudioMixTools from "./AudioMixTools";
 import LutPanel from "./LutPanel";
 import ScenePanel from "./ScenePanel";
@@ -140,6 +141,7 @@ export default function MediaPanel() {
       >
         + {t(lang, "addMusic")}
       </button>
+      <LibraryPanel />
       <StorageMeter />
       <MagicEditButton />
       <OnboardingCard />
