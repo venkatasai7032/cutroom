@@ -1,4 +1,4 @@
-import type { AudioBufferSource, BufferTarget, StreamTargetChunk } from "mediabunny";
+import type { AudioBufferSource, AudioCodec, BufferTarget, StreamTargetChunk } from "mediabunny";
 import {
   useEditorStore,
   type Adjustment,
@@ -1242,9 +1242,33 @@ function toChunkWritable(
   });
 }
 
+/**
+ * Picks an audio codec for the given container format based on what the
+ * browser reports it can encode. Pure and side-effect free so it can be
+ * unit-tested without a browser.
+ *
+ * MP4: tries "aac", falls back to "opus".
+ * WebM: tries "opus", falls back to "vorbis".
+ *
+ * Returns `{ codec: null, hasAudio: false }` when no candidate is supported,
+ * in which case the export still proceeds but the output has no audio track.
+ */
+export function pickAudioCodec(
+  format: "mp4" | "webm",
+  supports: Record<string, boolean>
+): { codec: string | null; hasAudio: boolean } {
+  const candidates = format === "mp4" ? ["aac", "opus"] : ["opus", "vorbis"];
+  for (const codec of candidates) {
+    if (supports[codec]) return { codec, hasAudio: true };
+  }
+  return { codec: null, hasAudio: false };
+}
+
 export async function exportProject(opts: ExportOptions): Promise<{
   blob: Blob | null;
   fastPath: FastPathStats;
+  /** Set when no audio codec could be encoded; the UI should warn the user. */
+  audioWarning?: string;
 }> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
@@ -1397,15 +1421,24 @@ export async function exportProject(opts: ExportOptions): Promise<{
 
     // Create the audio sink before mixing so chunks can be fed as they render.
     let audioSource: AudioBufferSource | null = null;
-    const wantAudio = webm ? "opus" : "aac";
-    const canAudio = await mb.canEncodeAudio(wantAudio);
-    if (canAudio) {
-      const audioCodec = canAudio ? wantAudio : webm ? "vorbis" : "opus";
+    let audioWarning: string | undefined;
+    const audioSupports: Record<string, boolean> = {};
+    for (const c of ["aac", "opus", "vorbis"]) {
+      audioSupports[c] = await mb.canEncodeAudio(c as AudioCodec);
+    }
+    const { codec: chosenAudioCodec, hasAudio } = pickAudioCodec(
+      webm ? "webm" : "mp4",
+      audioSupports
+    );
+    if (hasAudio && chosenAudioCodec) {
       audioSource = new mb.AudioBufferSource({
-        codec: audioCodec,
+        codec: chosenAudioCodec as AudioCodec,
         quality: mb.QUALITY_HIGH,
       });
       output.addAudioTrack(audioSource);
+    } else {
+      audioWarning =
+        "Audio could not be encoded on this browser. The file has no sound.";
     }
 
     opts.onProgress(0, 1, "Mixing audio");
@@ -1483,6 +1516,7 @@ export async function exportProject(opts: ExportOptions): Promise<{
           total: eligibleIds.size,
           fellBack: fastPath.fellBack,
         },
+        ...(audioWarning ? { audioWarning } : {}),
       };
     }
     const buffer = (output.target as BufferTarget).buffer;
@@ -1494,6 +1528,7 @@ export async function exportProject(opts: ExportOptions): Promise<{
         total: eligibleIds.size,
         fellBack: fastPath.fellBack,
       },
+      ...(audioWarning ? { audioWarning } : {}),
     };
   } finally {
     videos.forEach(release);

@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import { exportGif, exportProject, type FastPathStats } from "../engine/exporter";
 import { useEditorStore } from "./editorStore";
+import { useUiStore } from "./uiStore";
+import { t } from "../lib/i18n";
 
 /** localStorage key for the experimental fast-path toggle. */
 const FAST_PATH_KEY = "cutroom.fastPathExport";
@@ -52,6 +54,8 @@ type ExportState = {
   fastPathUsed: number;
   fastPathTotal: number;
   fastPathFellBack: boolean;
+  /** Warning shown after an export (e.g. audio could not be encoded). */
+  warning: string;
   start: (req: ExportRequest) => void;
   cancel: () => void;
   togglePause: () => void;
@@ -83,6 +87,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
   fastPathUsed: 0,
   fastPathTotal: 0,
   fastPathFellBack: false,
+  warning: "",
 
   start: (req) => {
     if (get().running) return;
@@ -90,6 +95,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
     if (prev) URL.revokeObjectURL(prev);
     cancelled = false;
     paused = false;
+    const lang = useUiStore.getState().lang;
     set({
       running: true,
       progress: 0,
@@ -101,6 +107,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
       fastPathUsed: 0,
       fastPathTotal: 0,
       fastPathFellBack: false,
+      warning: "",
     });
     useEditorStore.getState().setPlaying(false);
 
@@ -133,12 +140,16 @@ export const useExportStore = create<ExportState>((set, get) => ({
               });
         let blob: Blob | null = null;
         let fastPath: FastPathStats = { used: 0, total: 0, fellBack: false };
+        let audioWarning: string | undefined;
         if (result !== null && typeof result === "object" && "blob" in result) {
           blob = result.blob;
           fastPath = result.fastPath;
+          audioWarning = result.audioWarning;
         } else if (result !== null) {
           blob = result;
         }
+        const warningText =
+          audioWarning !== undefined ? t(lang, "audioNoSound") : "";
         if (blob) {
           const url = URL.createObjectURL(blob);
           set({
@@ -148,6 +159,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
             fastPathUsed: fastPath.used,
             fastPathTotal: fastPath.total,
             fastPathFellBack: fastPath.fellBack,
+            warning: warningText,
           });
           const a = document.createElement("a");
           a.href = url;
@@ -164,6 +176,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
             fastPathUsed: fastPath.used,
             fastPathTotal: fastPath.total,
             fastPathFellBack: fastPath.fellBack,
+            warning: warningText,
           });
         }
       } catch (e) {
@@ -191,7 +204,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
   dismiss: () => {
     const url = get().url;
     if (url) URL.revokeObjectURL(url);
-    set({ url: null, progress: 0, phase: "", error: "" });
+    set({ url: null, progress: 0, phase: "", error: "", warning: "" });
   },
 }));
 

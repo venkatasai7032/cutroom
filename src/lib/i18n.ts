@@ -29,6 +29,7 @@ const en = {
   cutAtScenes: "Cut at scenes",
   markers: "markers",
   fastPreview: "Fast proxy preview",
+  audioNoSound: "Audio could not be encoded on this browser. The file has no sound.",
 };
 
 const te: typeof en = {
@@ -60,6 +61,7 @@ const te: typeof en = {
   cutAtScenes: "సీన్ల వద్ద కత్తిరించు",
   markers: "గుర్తులు",
   fastPreview: "వేగవంతమైన ప్రివ్యూ",
+  audioNoSound: "ఈ బ్రౌజర్‌లో ఆడియో ఎన్కోడ్ చేయలేదు. ఫైల్‌లో శబ్దం లేదు.",
 };
 
 export type UiKey = keyof typeof en;
