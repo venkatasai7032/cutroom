@@ -70,6 +70,7 @@ export default function PreviewPlayer() {
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
   const fastPreview = useProjectStore((s) => s.fastPreview);
   const softness = useProjectStore((s) => s.previewSoftness);
+  const beauty = useProjectStore((s) => s.beauty);
   const adjustments = useEditorStore((s) => s.adjustments);
   const penEditId = useEditorStore((s) => s.penEditId);
   const addPenPoint = useEditorStore((s) => s.addPenPoint);
@@ -348,6 +349,7 @@ export default function PreviewPlayer() {
             portraitBlur={otherSeg.portraitBlur ?? 0}
             maskBlur={otherSeg.maskBlur ?? 0}
             fx={otherSeg.fx ?? undefined}
+            beauty={beauty}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(
@@ -401,6 +403,7 @@ export default function PreviewPlayer() {
             portraitBlur={seg.portraitBlur ?? 0}
             maskBlur={seg.maskBlur ?? 0}
             fx={seg.fx ?? undefined}
+            beauty={beauty}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(fxCss),

@@ -354,4 +354,33 @@ test.describe("Cutroom smoke tests", () => {
       rmSync(fixture, { force: true });
     }
   );
+
+  test("beauty panel renders with consent dialog and sliders", async ({
+    page,
+  }) => {
+    await page.goto("/editor");
+    await page.waitForLoadState("networkidle");
+
+    // Open media sheet (mobile) - the beauty panel is inside Properties/FxControls
+    // Check that beauty controls exist (they appear in the right panel)
+    // Beauty section should render (consent dialog first since consent=false by default)
+    await expect(
+      page.getByText(/Beauty/i)
+    ).toBeVisible({ timeout: 5000 });
+
+    // Consent button should be visible (model not downloaded yet)
+    await expect(
+      page.getByRole("button", { name: /Download model/i })
+    ).toBeVisible({ timeout: 5000 });
+
+    // Click consent - model download will fail in CI (no network to storage.googleapis.com),
+    // but the UI should show the consent was given
+    await page.getByRole("button", { name: /Download model/i }).click();
+
+    // After consent, beauty sliders should appear (even if model load fails,
+    // the UI controls render)
+    await expect(
+      page.getByText(/Skin smooth|Brighten|Teeth whiten/i)
+    ).toBeVisible({ timeout: 5000 });
+  });
 });

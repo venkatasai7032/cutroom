@@ -5,6 +5,7 @@ import { applyMask, maskFor } from "../../engine/cutout";
 import { applyShapeMask, clipShapeMask, type Mask } from "../../lib/mask";
 import { applyLut } from "../../lib/lutGl";
 import { renderWebglFx } from "../../lib/webglFx";
+import { applyBeauty, type BeautyFx } from "../../lib/beauty";
 import type { ParsedCube } from "../../lib/cube";
 import type { Fx } from "../../store/editorStore";
 import { drawFitted, type FitMode } from "../../lib/fit";
@@ -31,6 +32,7 @@ export default function EffectVideoCanvas({
   portraitBlur = 0,
   maskBlur = 0,
   fx,
+  beauty,
   className,
   style,
 }: {
@@ -54,6 +56,8 @@ export default function EffectVideoCanvas({
   maskBlur?: number;
   /** Segment FX object; WebGL effects with intensity > 0 are applied. */
   fx?: Fx | null;
+  /** Project-level beauty settings (skin smooth, brighten, teeth whiten). */
+  beauty?: BeautyFx | null;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -199,6 +203,10 @@ export default function EffectVideoCanvas({
           }
         }
       }
+      // Beauty (skin smooth, brighten, teeth whiten) applied on CPU pixels
+      if (beauty) {
+        applyBeauty(c, w, h, beauty);
+      }
       const now = performance.now();
       if (now - lastRef.current > MASK_INTERVAL) {
         lastRef.current = now;
@@ -211,7 +219,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur, fx]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur, fx, beauty]);
 
   return (
     <canvas

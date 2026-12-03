@@ -1,6 +1,8 @@
 "use client";
 
 import { DEFAULT_FX, useEditorStore, type Fx } from "../../store/editorStore";
+import { useProjectStore } from "../../store/projectStore";
+import type { BeautyFx } from "../../lib/beauty";
 
 const ZERO = {
   temperature: 0,
@@ -169,6 +171,12 @@ const WEBGL: SliderDef[] = [
   { key: "blurZoom", label: "Blur Zoom", min: 0, max: 100, step: 1, digits: 0 },
 ];
 
+const BEAUTY_SLIDERS: { key: keyof BeautyFx; label: string }[] = [
+  { key: "skinSmooth", label: "Skin smooth" },
+  { key: "brighten", label: "Brighten" },
+  { key: "teethWhiten", label: "Teeth whiten" },
+];
+
 const SWATCH_BG =
   "linear-gradient(135deg,#f97316 0%,#facc15 28%,#34d399 55%,#38bdf8 78%,#a855f7 100%)";
 
@@ -243,6 +251,11 @@ export default function FxControls({ segId }: { segId: string }) {
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const fx: Fx = { ...DEFAULT_FX, ...stored };
   const get = (k: NumKey) => fx[k] ?? DEFAULT_FX[k] ?? 0;
+
+  const beauty = useProjectStore((s) => s.beauty);
+  const setBeauty = useProjectStore((s) => s.setBeauty);
+  const beautyConsent = useProjectStore((s) => s.beautyConsent);
+  const setBeautyConsent = useProjectStore((s) => s.setBeautyConsent);
 
   const renderSlider = (s: SliderDef) => (
     <div key={s.key}>
@@ -341,6 +354,46 @@ export default function FxControls({ segId }: { segId: string }) {
       {section("Colour", COLOUR)}
       {section("Effects", EFFECTS)}
       {section("WebGL", WEBGL)}
+      <p className="font-semibold text-neutral-500 text-xs uppercase tracking-wider mt-2">
+        Beauty
+      </p>
+      {!beautyConsent && (
+        <div className="rounded border border-neutral-800 bg-neutral-900/50 p-2">
+          <p className="text-[11px] text-neutral-400 mb-2">
+            Beauty needs the on-device face model.{" "}
+            <button
+              onClick={() => setBeautyConsent(true)}
+              className="text-cyan-400 underline underline-offset-2 hover:text-cyan-300"
+            >
+              Download model
+            </button>
+            . Runs entirely on-device; nothing leaves your browser.
+          </p>
+        </div>
+      )}
+      {beautyConsent && (
+        <div className="mt-1 space-y-1">
+          {BEAUTY_SLIDERS.map((b) => (
+            <div key={b.key}>
+              <p className="mb-1 flex justify-between text-neutral-500 text-[11px]">
+                <span>{b.label}</span>
+                <span>{beauty[b.key].toFixed(0)}</span>
+              </p>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={beauty[b.key]}
+                onChange={(e) =>
+                  setBeauty({ [b.key]: Number(e.target.value) })
+                }
+                className="w-full accent-cyan-400"
+              />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
