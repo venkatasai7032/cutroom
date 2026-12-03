@@ -9,7 +9,8 @@
     "prebuild": "node scripts/gen-seo.mjs",
     "lint": "eslint",
     "test": "node --test --experimental-strip-types --loader ./tests/ts-loader.mjs tests/*.test.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check-fonts": "node scripts/check-fonts.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
