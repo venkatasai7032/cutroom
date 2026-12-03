@@ -174,7 +174,7 @@ export default function Home() {
             <br />
             బ్రౌజర్ టాబ్‌లో ఒక సీరియస్ వీడియో ఎడిటర్. కీఫ్రేమ్‌లు,
             బ్లెండ్ మోడ్‌లు, కరోకే క్యాప్షన్స్, నిశ్శబ్ద భాగాల తొలగింపు
-            మరియు 4K ఎక్స్పోర్ట్ — మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచోదు.
+            మరియు 4K ఎక్స్పోర్ట్ — మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <InstallAppButton />
@@ -196,7 +196,7 @@ export default function Home() {
             </span>
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-500">
-            <li>· Footage never leaves your device • మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచోదు</li>
+            <li>· Footage never leaves your device • మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు</li>
             <li>· Works offline once installed • ఇన్స్టాల్ చేసాక నెట్‌వర్క్ లేకుండా పనిచేస్తుంది</li>
             <li>· Projects saved automatically • ప్రాజెక్ట్‌లు ఆటోమేటిక్‌గా సేవ్ అవుతాయి</li>
           </ul>
