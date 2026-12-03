@@ -16,7 +16,7 @@ export default defineConfig({
 
   // Serve the static `out/` folder (produced by `npm run build`) before tests.
   webServer: {
-    command: "npx serve out -l 3000 -s",
+    command: "npx serve out -l 3000",
     port: 3000,
     timeout: 120_000,
     reuseExistingServer: !process.env.CI,

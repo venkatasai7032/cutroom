@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,7 +6,6 @@ import { join } from "node:path";
 
 const FIXTURE_DIR = join(process.cwd(), "tests-e2e", "fixtures");
 
-/** Check whether ffmpeg is available at test time. */
 function hasFfmpeg(): boolean {
   try {
     execSync("which ffmpeg", { stdio: "pipe" });
@@ -16,16 +15,27 @@ function hasFfmpeg(): boolean {
   }
 }
 
-/** Generate a tiny synthetic test video (10 s, 640x360, 30 fps, tone audio). */
 function generateFixtureVideo(): string {
   const dir = mkdtempSync(join(tmpdir(), "cutroom-e2e-"));
   const out = join(dir, "smoke-test.mp4");
-  // 10s of color bars + 440 Hz sine tone
   execSync(
     `ffmpeg -y -f lavfi -i testsrc=size=640x360:rate=30 -f lavfi -i sine=frequency=440:duration=10 -t 10 -c:v libx264 -c:a aac -shortest "${out}"`,
     { stdio: "pipe" }
   );
   return out;
+}
+
+async function encoderSupports480p(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    if (typeof VideoEncoder === "undefined") return false;
+    return VideoEncoder.isConfigSupported({
+      codec: "avc1.640028",
+      width: 640,
+      height: 360,
+      bitrate: 1_000_000,
+      framerate: 30,
+    }).then((r) => r.supported === true);
+  });
 }
 
 test.describe("Cutroom smoke tests", () => {
@@ -40,9 +50,9 @@ test.describe("Cutroom smoke tests", () => {
     await page.goto("/");
     await expect(page).toHaveTitle(/Cutroom/);
 
-    // Telugu hero text is visible
+    // Telugu hero text is visible (appears twice, use .first())
     await expect(
-      page.getByText("మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు")
+      page.getByText("మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు").first()
     ).toBeVisible();
 
     // "Open editor" link navigates to /editor
@@ -63,8 +73,12 @@ test.describe("Cutroom smoke tests", () => {
     await page.waitForLoadState("networkidle");
 
     // Editor shell is present
-    await expect(page.getByRole("button", { name: /Import video/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Split at playhead/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Import video/ })
+    ).toBeVisible();
+    await expect(
+      page.locator('button[title^="Split at playhead"]').first()
+    ).toBeVisible();
 
     // No uncaught console errors
     expect(consoleErrors).toEqual([]);
@@ -80,21 +94,16 @@ test.describe("Cutroom smoke tests", () => {
 
       const fixture = generateFixtureVideo();
 
-      const [fileChooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        page.getByRole("button", { name: /Import video/ }).click(),
-      ]);
-      await fileChooser.setFiles(fixture);
+      // Use setInputFiles directly instead of waiting for filechooser
+      await page
+        .locator('input[type=file][accept="video/*"]')
+        .first()
+        .setInputFiles(fixture);
 
       // Wait for the clip to appear on the timeline
-      await page.waitForTimeout(1000);
-      const timeline = page.locator(".timeline, [data-testid='timeline']");
-      await expect(timeline).toBeVisible();
-
-      // A segment should appear on the timeline
       await expect(
         page.locator(".timeline .absolute:has-text('smoke-test')")
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 5000 });
 
       rmSync(fixture, { force: true });
     }
@@ -110,36 +119,42 @@ test.describe("Cutroom smoke tests", () => {
 
       const fixture = generateFixtureVideo();
 
-      const [fileChooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        page.getByRole("button", { name: /Import video/ }).click(),
-      ]);
-      await fileChooser.setFiles(fixture);
-      await page.waitForTimeout(1500);
+      await page
+        .locator('input[type=file][accept="video/*"]')
+        .first()
+        .setInputFiles(fixture);
 
-      // Click "Split at playhead" button
-      await page.getByRole("button", { name: /Split at playhead/ }).click();
-      await page.waitForTimeout(500);
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toBeVisible({ timeout: 5000 });
 
-      // Should now have 2 segments on the timeline
-      const segmentsAfterSplit = page.locator(
-        ".timeline .absolute, [data-testid='timeline-segment']"
-      );
-      await expect(segmentsAfterSplit).toHaveCount(2);
+      // Click "Split at playhead" button (its visible text is "Split")
+      await page.locator('button[title^="Split at playhead"]').first().click();
 
-      // Click Undo
-      await page.getByRole("button", { name: /^Undo$/ }).click();
-      await page.waitForTimeout(500);
+      // After split, both segments should show the clip label
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toHaveCount(2);
 
-      // Back to 1 segment
-      await expect(segmentsAfterSplit).toHaveCount(1);
+      // Undo button should be enabled
+      const undoBtn = page.getByRole("button", { name: /^Undo$/ });
+      await expect(undoBtn).toBeEnabled();
+      await undoBtn.click();
 
-      // Click Redo
-      await page.getByRole("button", { name: /^Redo$/ }).click();
-      await page.waitForTimeout(500);
+      // Back to 1 segment after undo
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toHaveCount(1);
 
-      // Back to 2 segments
-      await expect(segmentsAfterSplit).toHaveCount(2);
+      // Redo button should be enabled
+      const redoBtn = page.getByRole("button", { name: /^Redo$/ });
+      await expect(redoBtn).toBeEnabled();
+      await redoBtn.click();
+
+      // Back to 2 segments after redo
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toHaveCount(2);
 
       rmSync(fixture, { force: true });
     }
@@ -155,24 +170,24 @@ test.describe("Cutroom smoke tests", () => {
 
       const fixture = generateFixtureVideo();
 
-      const [fileChooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        page.getByRole("button", { name: /Import video/ }).click(),
-      ]);
-      await fileChooser.setFiles(fixture);
-      await page.waitForTimeout(1500);
+      await page
+        .locator('input[type=file][accept="video/*"]')
+        .first()
+        .setInputFiles(fixture);
 
-      // Click "Add text" button
-      await page.getByRole("button", { name: /\+.*text/i }).click();
-      await page.waitForTimeout(500);
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toBeVisible({ timeout: 5000 });
+
+      // Click "Add text" button (text is "+ Text" in English)
+      await page.getByRole("button", { name: /^\+ Text$/ }).click();
 
       // Text overlay should appear on timeline
-      const textSegments = page.locator(
-        ".timeline .absolute:has-text('T '), .timeline .absolute:has-text('మీ')"
-      );
-      await expect(textSegments.first()).toBeVisible({ timeout: 5000 });
+      await expect(
+        page.locator(".timeline .absolute:has-text('T ')")
+      ).toBeVisible({ timeout: 5000 });
 
-      // Properties panel should show text controls
+      // Properties panel should show "Your text" default content
       await expect(page.getByText(/Your text/)).toBeVisible();
 
       rmSync(fixture, { force: true });
@@ -189,23 +204,23 @@ test.describe("Cutroom smoke tests", () => {
 
       const fixture = generateFixtureVideo();
 
-      const [fileChooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        page.getByRole("button", { name: /Import video/ }).click(),
-      ]);
-      await fileChooser.setFiles(fixture);
-      await page.waitForTimeout(2000);
+      await page
+        .locator('input[type=file][accept="video/*"]')
+        .first()
+        .setInputFiles(fixture);
+
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toBeVisible({ timeout: 5000 });
 
       // Reload the page
       await page.reload();
       await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(2000);
 
       // The clip should reappear on the timeline (restored from IndexedDB)
-      const segments = page.locator(
-        ".timeline .absolute, [data-testid='timeline-segment']"
-      );
-      await expect(segments.first()).toBeVisible({ timeout: 10000 });
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toBeVisible({ timeout: 10000 });
 
       rmSync(fixture, { force: true });
     }
@@ -221,39 +236,38 @@ test.describe("Cutroom smoke tests", () => {
 
       const fixture = generateFixtureVideo();
 
-      const [fileChooser] = await Promise.all([
-        page.waitForEvent("filechooser"),
-        page.getByRole("button", { name: /Import video/ }).click(),
-      ]);
-      await fileChooser.setFiles(fixture);
-      await page.waitForTimeout(2000);
+      await page
+        .locator('input[type=file][accept="video/*"]')
+        .first()
+        .setInputFiles(fixture);
 
-      // Click export button
-      await page.getByRole("button", { name: /Export/ }).first().click();
-      await page.waitForTimeout(500);
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toBeVisible({ timeout: 5000 });
 
-      // Select 480p resolution
-      await page.getByRole("button", { name: /480p/ }).click();
-      await page.waitForTimeout(500);
-
-      // Start export
-      await page.getByRole("button", { name: /Start export/ }).click();
-      await page.waitForTimeout(3000);
-
-      // Check if export succeeded or was skipped due to codec support
-      const noEncoder = await page.locator("text=/encoder|codec|WebCodecs|H.264/i").count();
-
-      if (noEncoder > 0) {
-        test.skip(true, "Chromium lacks H.264/WebCodecs support for export");
+      const supportsEncoder = await encoderSupports480p(page);
+      if (!supportsEncoder) {
+        test.skip(true, "Chromium lacks H.264/WebCodecs support for 480p export");
         return;
       }
 
-      // If export ran, verify the result with ffprobe
-      const resultUrl = page.locator('a[download]');
-      if ((await resultUrl.count()) > 0) {
-        const href = await resultUrl.getAttribute("href");
+      // Click export button
+      await page.getByRole("button", { name: /Export/ }).first().click();
+
+      // Select 480p resolution
+      await page.getByRole("button", { name: /480p/ }).click();
+
+      // Start export
+      await page.getByRole("button", { name: /Start export/ }).click();
+
+      // Wait for export result or error
+      await page.waitForTimeout(3000);
+
+      // If export produced a downloadable result, verify with ffprobe
+      const resultLink = page.locator('a[download]');
+      if ((await resultLink.count()) > 0) {
+        const href = await resultLink.getAttribute("href");
         if (href && href.startsWith("blob:")) {
-          // Download the blob and ffprobe it
           const buffer = await page.evaluate(async (url) => {
             const resp = await fetch(url);
             const ab = await resp.arrayBuffer();
@@ -264,9 +278,10 @@ test.describe("Cutroom smoke tests", () => {
           writeFileSync(probed, Buffer.from(buffer));
 
           try {
-            const output = execSync(`ffprobe -v error -show_format -show_streams "${probed}"`, {
-              stdio: "pipe",
-            }).toString();
+            const output = execSync(
+              `ffprobe -v error -show_format -show_streams "${probed}"`,
+              { stdio: "pipe" }
+            ).toString();
 
             const durationMatch = output.match(/duration=([\d.]+)/);
             const hasAudio = output.includes("codec_type=audio");
