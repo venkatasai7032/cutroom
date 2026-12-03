@@ -227,6 +227,35 @@ test.describe("Cutroom smoke tests", () => {
   );
 
   test(
+    "WebGL effects panel renders and applies a filter preset",
+    async ({ page }) => {
+      if (!hasFfmpeg()) {
+        test.skip(true, "ffmpeg not available in this environment");
+        return;
+      }
+
+      const fixture = generateFixtureVideo();
+
+      await page
+        .locator('input[type=file][accept="video/*"]')
+        .first()
+        .setInputFiles(fixture);
+
+      await expect(
+        page.locator(".timeline .absolute:has-text('smoke-test')")
+      ).toBeVisible({ timeout: 5000 });
+
+      // Click the Glitch preset in the WebGL effects section
+      await page.getByText("Glitch", { exact: false }).first().click();
+
+      // No crash - wait briefly for the effect to apply
+      await page.waitForTimeout(500);
+
+      rmSync(fixture, { force: true });
+    }
+  );
+
+  test(
     "library panel shows SFX entries and adds one to timeline",
     async ({ page }) => {
       await page.goto("/editor");

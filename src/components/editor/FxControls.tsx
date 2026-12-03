@@ -137,6 +137,38 @@ const PRESETS: { label: string; fx: Fx }[] = [
   },
 ];
 
+/** 15 one-tap WebGL filter presets combining classic FX with WebGL effects. */
+export const WEBGL_PRESETS: { label: string; fx: Fx }[] = [
+  { label: "Glitch", fx: look(1, 1, 1, { glitch: 60 }) },
+  { label: "VHS", fx: look(1, 1, 1, { vhs: 55, vignette: 20 }) },
+  { label: "Film Grain", fx: look(1, 1, 1, { filmGrain: 70 }) },
+  { label: "Pixelate", fx: look(1, 1, 1, { pixelate: 50 }) },
+  { label: "Mirror", fx: look(1, 1, 1, { mirror: 100 }) },
+  { label: "Zoom Punch", fx: look(1, 1, 1, { zoomPunch: 40 }) },
+  { label: "Shake", fx: look(1, 1, 1, { shake: 50 }) },
+  { label: "Light Leak", fx: look(1.05, 1.05, 1.1, { lightLeak: 60 }) },
+  { label: "Blur Zoom", fx: look(1, 1, 1, { blur: 1, blurZoom: 45 }) },
+  { label: "RGB Split", fx: look(1, 1, 1, { rgbSplit: 40 }) },
+  { label: "Retro Cam", fx: look(0.95, 1.1, 0.9, { vhs: 35, filmGrain: 40, vignette: 25 }) },
+  { label: "Dream Glitch", fx: look(1.1, 0.9, 1.1, { glitch: 30, lightLeak: 40 }) },
+  { label: "Noir Pixel", fx: look(0.9, 1.4, 0, { pixelate: 35, vignette: 50 }) },
+  { label: "Cyber Glitch", fx: look(0.95, 1.2, 1.5, { glitch: 50, rgbSplit: 30, vignette: 35 }) },
+  { label: "Warm Leak", fx: look(1.08, 1.1, 1.2, { lightLeak: 50, vignette: 15 }) },
+];
+
+const WEBGL: SliderDef[] = [
+  { key: "glitch", label: "Glitch", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "rgbSplit", label: "RGB Split", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "vhs", label: "VHS", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "filmGrain", label: "Film Grain", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "pixelate", label: "Pixelate", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "mirror", label: "Mirror", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "zoomPunch", label: "Zoom Punch", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "shake", label: "Shake", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "lightLeak", label: "Light Leak", min: 0, max: 100, step: 1, digits: 0 },
+  { key: "blurZoom", label: "Blur Zoom", min: 0, max: 100, step: 1, digits: 0 },
+];
+
 const SWATCH_BG =
   "linear-gradient(135deg,#f97316 0%,#facc15 28%,#34d399 55%,#38bdf8 78%,#a855f7 100%)";
 
@@ -162,7 +194,17 @@ type NumKey =
   | "highlights"
   | "shadows"
   | "vignette"
-  | "sharpen";
+  | "sharpen"
+  | "glitch"
+  | "rgbSplit"
+  | "vhs"
+  | "filmGrain"
+  | "pixelate"
+  | "mirror"
+  | "zoomPunch"
+  | "shake"
+  | "lightLeak"
+  | "blurZoom";
 
 type SliderDef = {
   key: NumKey;
@@ -254,6 +296,26 @@ export default function FxControls({ segId }: { segId: string }) {
           </button>
         ))}
       </div>
+      <p className="font-semibold text-neutral-500 text-xs uppercase tracking-wider mt-2">
+        WebGL effects
+      </p>
+      <div className="grid grid-cols-3 gap-1.5">
+        {WEBGL_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            onClick={() => {
+              beginEdit();
+              setFx(segId, p.fx);
+            }}
+            className="group overflow-hidden rounded border border-neutral-800 text-left hover:border-cyan-400"
+          >
+            <span className="block h-8 w-full bg-neutral-800" />
+            <span className="block truncate px-1.5 py-1 text-[10px] text-neutral-300 group-hover:text-cyan-300">
+              {p.label}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className="grid grid-cols-2 gap-1.5">
         <button
           onClick={() => {
@@ -278,6 +340,7 @@ export default function FxControls({ segId }: { segId: string }) {
       {section("Basic", BASIC)}
       {section("Colour", COLOUR)}
       {section("Effects", EFFECTS)}
+      {section("WebGL", WEBGL)}
     </div>
   );
 }

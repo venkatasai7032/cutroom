@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useEditorStore } from "../../store/editorStore";
+import { useEditorStore, type Fx } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { useLutStore } from "../../store/lutStore";
 import ScopesPanel from "./ScopesPanel";
@@ -31,6 +31,22 @@ import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
 import { needsMixer } from "../../lib/jlCut";
 import { gainAt } from "../../lib/volumeCurve";
+
+function hasWebglFx(fx: Fx | undefined): boolean {
+  if (!fx) return false;
+  return (
+    (fx.glitch ?? 0) > 0 ||
+    (fx.rgbSplit ?? 0) > 0 ||
+    (fx.vhs ?? 0) > 0 ||
+    (fx.filmGrain ?? 0) > 0 ||
+    (fx.pixelate ?? 0) > 0 ||
+    (fx.mirror ?? 0) > 0 ||
+    (fx.zoomPunch ?? 0) > 0 ||
+    (fx.shake ?? 0) > 0 ||
+    (fx.lightLeak ?? 0) > 0 ||
+    (fx.blurZoom ?? 0) > 0
+  );
+}
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -317,7 +333,8 @@ export default function PreviewPlayer() {
             otherSeg.mask?.enabled ||
             otherSeg.lutId ||
             (otherSeg.portraitBlur ?? 0) > 0 ||
-            (otherSeg.maskBlur ?? 0) > 0) && (
+            (otherSeg.maskBlur ?? 0) > 0 ||
+            hasWebglFx(otherSeg.fx)) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
@@ -330,6 +347,7 @@ export default function PreviewPlayer() {
             subject={!!otherSeg.cutout}
             portraitBlur={otherSeg.portraitBlur ?? 0}
             maskBlur={otherSeg.maskBlur ?? 0}
+            fx={otherSeg.fx ?? undefined}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(
@@ -368,7 +386,8 @@ export default function PreviewPlayer() {
             seg.mask?.enabled ||
             seg.lutId ||
             (seg.portraitBlur ?? 0) > 0 ||
-            (seg.maskBlur ?? 0) > 0) && (
+            (seg.maskBlur ?? 0) > 0 ||
+            hasWebglFx(seg.fx)) && (
           <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
@@ -381,6 +400,7 @@ export default function PreviewPlayer() {
             subject={!!seg.cutout}
             portraitBlur={seg.portraitBlur ?? 0}
             maskBlur={seg.maskBlur ?? 0}
+            fx={seg.fx ?? undefined}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(fxCss),
