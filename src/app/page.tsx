@@ -17,7 +17,7 @@ const FEATURES: FEATURE[] = [
   },
   {
     title: "Karaoke captions",
-    titleTe: "కరియోకే క్యాప్షన్స్",
+    titleTe: "కరోకే క్యాప్షన్స్",
     body: "Whisper AI transcribes on your device with word level timing, then highlights each word.",
     bodyTe: "Whisper AI మీ డివైస్‌లో పదాల టైమింగ్‌తో ట్రాన్స్క్రైబ్ చేస్తుంది, ఆపై ప్రతి పదాన్ని హైలైట్ చేస్తుంది.",
   },
@@ -25,13 +25,13 @@ const FEATURES: FEATURE[] = [
     title: "Auto cut silence",
     titleTe: "ఆటో సైలెన్స్ కట్",
     body: "Cuts dead air out of talking videos and keeps your looks, speed and transitions.",
-    bodyTe: "మాట్ళ వీడియోల నుండి అనవసరమైన నిశ్శబ్ధాన్ని తొలగిస్తూ, మీ లుక్స్, స్పీడ్ మరియు ట్రాన్సిషన్స్‌ను అలాగే ఉంచుతుంది.",
+    bodyTe: "మాట్ళ వీడియోల నుండి అనవసరమైన నిశ్శబ్దాన్ని తొలగిస్తూ, మీ లుక్స్, స్పీడ్ మరియు ట్రాన్సిషన్స్‌ను అలాగే ఉంచుతుంది.",
   },
   {
     title: "Rich text engine",
     titleTe: "రిచ్ టెక్స్ట్ ఇంజన్",
     body: "Outlines, plates, letter spacing, shadows, 10 presets and pixel accurate export.",
-    bodyTe: "వ్యుత్క్రమాలు, ప్లేట్‌లు, అక్షర అంతరాళం, నிழల్లు, 10 ప్రీసెట్లు మరియు పిక్సెల్ ఖచ్చితమైన ఎక్స్పోర్ట్.",
+    bodyTe: "వ్యుత్క్రమాలు, ప్లేట్‌లు, అక్షర అంతరాళం, నిలల్లు, 10 ప్రీసెట్లు మరియు పిక్సెల్ ఖచ్చితమైన ఎక్స్పోర్ట్.",
   },
   {
     title: "Cinematic looks",
@@ -112,7 +112,7 @@ const STEPS = [
   {
     step: "2",
     title: "Let it do the boring part",
-    titleTe: "బோரింగ్ పనులు దీని వలన్ చేయండి",
+    titleTe: "బోరింగ్ పనులు దీని వలన్ చేయండి",
     body: "Captions, silence cuts, reframing and beat marks, on-device.",
     bodyTe: "క్యాప్షన్స్, శబ్దం తొలగింపు, రీఫ్రేమ్ మరియు బీట్ మార్కర్లు — మీ డివైస్‌లోనే.",
   },
@@ -136,7 +136,7 @@ const FAQS = [
     q: "Do I need an account?",
     qTe: "నాకు ఖాతా కావాలా?",
     a: "No. There is no login at all. Your projects are listed at /projects on this device.",
-    aTe: "లేదు. లాగిన్ లేదు. మీ ప్రాజెక్ట్‌లు ఈ డివైస్‌లో /projects లో ಲಿಸ್ಟ್ చేయబడ్డాయి.",
+    aTe: "లేదు. లాగిన్ లేదు. మీ ప్రాజెక్ట్‌లు ఈ డివైస్‌లో /projects లో లిస్ట్ చేయబడ్డాయి.",
   },
   {
     q: "What happens if I clear my browser data?",
@@ -173,8 +173,8 @@ export default function Home() {
             leaves your device.
             <br />
             బ్రౌజర్ టాబ్‌లో ఒక సీరియస్ వీడియో ఎడిటర్. కీఫ్రేమ్‌లు,
-            బ్లెండ్ మోడ్‌లు, కరియోకే క్యాప్షన్స్, నిశ్శబ్ధ భాగాల తొలగింపు
-            మరియు 4K ఎక్స్పోర్ట్ — మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచోదు.
+            బ్లెండ్ మోడ్‌లు, కరోకే క్యాప్షన్స్, నిశ్శబ్ద భాగాల తొలగింపు
+            మరియు 4K ఎక్స్పోర్ట్ — మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <InstallAppButton />
@@ -196,7 +196,7 @@ export default function Home() {
             </span>
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-500">
-            <li>· Footage never leaves your device • మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడिचోదు</li>
+            <li>· Footage never leaves your device • మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు</li>
             <li>· Works offline once installed • ఇన్స్టాల్ చేసాక నెట్‌వర్క్ లేకుండా పనిచేస్తుంది</li>
             <li>· Projects saved automatically • ప్రాజెక్ట్‌లు ఆటోమేటిక్‌గా సేవ్ అవుతాయి</li>
           </ul>

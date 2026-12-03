@@ -308,3 +308,17 @@ is what you get.
 
 See [ROADMAP.md](./ROADMAP.md) for what is next: speed curves, multi-track
 video, background removal, beat sync, auto reframe and templates.
+
+## Configuration
+
+Set `NEXT_PUBLIC_SITE_URL` to your production domain so that canonical URLs,
+`robots.txt` and `sitemap.xml` use the real domain instead of the default
+`https://cutroom.example`. Copy `.env.example` to `.env.local` and edit it:
+
+```
+NEXT_PUBLIC_SITE_URL=https://your-domain.example
+```
+
+The `prebuild` script (`node scripts/gen-seo.mjs`) regenerates
+`public/robots.txt` and `public/sitemap.xml` from `NEXT_PUBLIC_SITE_URL`
+before every production build, so they never drift from the real domain.

@@ -6,8 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "prebuild": "node scripts/gen-seo.mjs",
     "lint": "eslint",
-    "test": "node --test --experimental-strip-types tests/*.test.ts"
+    "test": "node --test --experimental-strip-types --loader ./tests/ts-loader.mjs tests/*.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

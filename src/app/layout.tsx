@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_URL } from "@/lib/site";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -9,11 +10,8 @@ export const viewport: Viewport = {
   themeColor: "#0a0a0a",
 };
 
-// TODO: Replace https://cutroom.example with the real production domain before publishing.
-const metadataBase = new URL("https://cutroom.example");
-
 export const metadata: Metadata = {
-  metadataBase,
+  metadataBase: new URL(SITE_URL),
   title: {
     template: "%s | Cutroom",
     default: "Cutroom — Free video editor in your browser",
@@ -46,9 +44,9 @@ export const metadata: Metadata = {
     url: "/",
     images: [
       {
-        url: "/icon-512.png",
-        width: 512,
-        height: 512,
+        url: "/og.png",
+        width: 1200,
+        height: 630,
         alt: "Cutroom",
       },
     ],
@@ -60,7 +58,7 @@ export const metadata: Metadata = {
     title: "Cutroom — Free video editor in your browser",
     description:
       "Edit video in the browser — keyframes, blend modes, captions, silence removal and 4K export. 100% free, no watermark, no signup.",
-    images: ["/icon-512.png"],
+    images: ["/og.png"],
     creator: "@cutroom",
   },
 };
