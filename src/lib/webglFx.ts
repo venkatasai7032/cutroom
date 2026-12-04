@@ -1,3 +1,5 @@
+import type { Fx } from "../store/editorStore";
+
 /** WebGL2-based video effects pack.
  *
  * Each effect is a fragment shader operating on a single full-screen quad.
@@ -434,6 +436,23 @@ class WebglFxRenderer {
 }
 
 let renderer: WebglFxRenderer | null = null;
+
+/** Pure helper: true when a segment's Fx has any WebGL effect intensity > 0. */
+export function hasWebglFx(fx: Fx | undefined): fx is Fx {
+  if (!fx) return false;
+  return (
+    (fx.glitch ?? 0) > 0 ||
+    (fx.rgbSplit ?? 0) > 0 ||
+    (fx.vhs ?? 0) > 0 ||
+    (fx.filmGrain ?? 0) > 0 ||
+    (fx.pixelate ?? 0) > 0 ||
+    (fx.mirror ?? 0) > 0 ||
+    (fx.zoomPunch ?? 0) > 0 ||
+    (fx.shake ?? 0) > 0 ||
+    (fx.lightLeak ?? 0) > 0 ||
+    (fx.blurZoom ?? 0) > 0
+  );
+}
 
 export function renderWebglFx(
   source: TexImageSource,

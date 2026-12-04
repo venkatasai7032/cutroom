@@ -55,6 +55,8 @@ import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
 import { useLutStore } from "../store/lutStore";
 import { applyLut } from "../lib/lutGl";
+import { renderWebglFx, hasWebglFx } from "../lib/webglFx";
+import { applyBeauty } from "../lib/beauty";
 
 export type ExportOptions = {
   shortSide: number;
@@ -798,6 +800,16 @@ function getScratch(which: "a" | "b", W: number, H: number) {
 
 let scratchG: HTMLCanvasElement | null = null;
 
+let scratchFx: HTMLCanvasElement | null = null;
+function getFxScratch(W: number, H: number) {
+  if (!scratchFx) scratchFx = document.createElement("canvas");
+  if (scratchFx.width !== W || scratchFx.height !== H) {
+    scratchFx.width = W;
+    scratchFx.height = H;
+  }
+  return scratchFx;
+}
+
 let scratchC: HTMLCanvasElement | null = null;
 function getCutoutScratch(W: number, H: number) {
   if (!scratchC) scratchC = document.createElement("canvas");
@@ -956,6 +968,49 @@ async function drawSegFrame(
   ctx.restore();
   if (pen) ctx.restore();
   ctx.filter = "none";
+
+  // Export parity: WebGL effects applied to this segment frame, same as preview.
+  if (hasWebglFx(seg.fx)) {
+    const fx = getFxScratch(W, H);
+    const fxCtx = fx.getContext("2d", { willReadFrequently: true });
+    if (fxCtx) {
+      fxCtx.clearRect(0, 0, W, H);
+      fxCtx.drawImage(ctx.canvas, 0, 0);
+      let src: TexImageSource = fx;
+      const effects: [string, number][] = [
+        ["glitch", seg.fx.glitch ?? 0],
+        ["rgb-split", seg.fx.rgbSplit ?? 0],
+        ["vhs", seg.fx.vhs ?? 0],
+        ["film-grain", seg.fx.filmGrain ?? 0],
+        ["pixelate", seg.fx.pixelate ?? 0],
+        ["mirror", seg.fx.mirror ?? 0],
+        ["zoom-punch", seg.fx.zoomPunch ?? 0],
+        ["shake", seg.fx.shake ?? 0],
+        ["light-leak", seg.fx.lightLeak ?? 0],
+        ["vignette", seg.fx.vignette ?? 0],
+        ["blur-zoom", seg.fx.blurZoom ?? 0],
+      ];
+      for (const [kind, intensity] of effects) {
+        if ((intensity as number) <= 0) continue;
+        const out = renderWebglFx(
+          src,
+          kind as Parameters<typeof renderWebglFx>[1],
+          intensity as number,
+          W,
+          H,
+          sourceTime
+        );
+        if (out) {
+          fxCtx.clearRect(0, 0, W, H);
+          fxCtx.drawImage(out, 0, 0);
+          src = out;
+        }
+      }
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(fx, 0, 0);
+    }
+  }
+
   drawVignette(ctx, W, H, seg.fx);
 }
 /**
@@ -1206,6 +1261,18 @@ async function renderFrame(
   await drawOverlayLayers(ctx, W, H, t, rt);
   for (const tx of texts) {
     if (t >= tx.start && t < tx.start + tx.duration) drawAnimatedText(ctx, tx, W, H, t);
+  }
+
+  // Export parity: beauty applied to the composed frame, same as preview.
+  // Skips silently if the face model is not loaded (consent not given or
+  // model file missing) — the UI notice already covers this.
+  const beauty = bg.beauty;
+  if (
+    beauty.skinSmooth > 0 ||
+    beauty.brighten > 0 ||
+    beauty.teethWhiten > 0
+  ) {
+    applyBeauty(ctx.canvas, W, H, beauty);
   }
 }
 

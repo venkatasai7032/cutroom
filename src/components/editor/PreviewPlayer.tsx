@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useEditorStore, type Fx } from "../../store/editorStore";
+import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { useLutStore } from "../../store/lutStore";
 import ScopesPanel from "./ScopesPanel";
@@ -24,6 +24,7 @@ import OverlayLayer from "./OverlayLayer";
 import { PreviewGuideLines } from "./PreviewGuides";
 import TextLayer from "./TextLayer";
 import EffectVideoCanvas from "./EffectVideoCanvas";
+import { hasWebglFx } from "../../lib/webglFx";
 import { cssFlip, withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
@@ -31,22 +32,6 @@ import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
 import { needsMixer } from "../../lib/jlCut";
 import { gainAt } from "../../lib/volumeCurve";
-
-function hasWebglFx(fx: Fx | undefined): boolean {
-  if (!fx) return false;
-  return (
-    (fx.glitch ?? 0) > 0 ||
-    (fx.rgbSplit ?? 0) > 0 ||
-    (fx.vhs ?? 0) > 0 ||
-    (fx.filmGrain ?? 0) > 0 ||
-    (fx.pixelate ?? 0) > 0 ||
-    (fx.mirror ?? 0) > 0 ||
-    (fx.zoomPunch ?? 0) > 0 ||
-    (fx.shake ?? 0) > 0 ||
-    (fx.lightLeak ?? 0) > 0 ||
-    (fx.blurZoom ?? 0) > 0
-  );
-}
 
 export default function PreviewPlayer() {
   const videoRef = useRef<HTMLVideoElement>(null);
