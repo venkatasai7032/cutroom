@@ -1508,6 +1508,8 @@ export async function exportProject(opts: ExportOptions): Promise<{
         "Audio could not be encoded on this browser. The file has no sound.";
     }
 
+    await output.start();
+
     opts.onProgress(0, 1, "Mixing audio");
     if (audioSource) {
       // Chunked mode: feed each rendered chunk to the sink and release it.
@@ -1530,8 +1532,6 @@ export async function exportProject(opts: ExportOptions): Promise<{
         )
       );
     }
-
-    await output.start();
 
     const fastPath: FastPathAccum = {
       clipIds: fastPathClipIds,

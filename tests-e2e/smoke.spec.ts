@@ -50,7 +50,7 @@ test.describe("Cutroom smoke tests", () => {
     await page.goto("/");
     await expect(page).toHaveTitle(/Cutroom/);
 
-    // Telugu hero text is visible (appears twice, use .first())
+    // Telugu hero text is visible
     await expect(
       page.getByText("మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు").first()
     ).toBeVisible();
@@ -76,9 +76,7 @@ test.describe("Cutroom smoke tests", () => {
     await expect(
       page.getByRole("button", { name: "Import video" })
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Split" })
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Split" })).toBeVisible();
 
     // No uncaught console errors
     expect(consoleErrors).toEqual([]);
@@ -87,6 +85,9 @@ test.describe("Cutroom smoke tests", () => {
   test(
     "import fixture video through file input; clip appears on timeline",
     async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
       if (!hasFfmpeg()) {
         test.skip(true, "ffmpeg not available in this environment");
         return;
@@ -111,6 +112,9 @@ test.describe("Cutroom smoke tests", () => {
   test(
     "split at playhead -> 2 segments; undo -> 1 segment; redo -> 2 segments",
     async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
       if (!hasFfmpeg()) {
         test.skip(true, "ffmpeg not available in this environment");
         return;
@@ -127,7 +131,7 @@ test.describe("Cutroom smoke tests", () => {
         page.locator(".timeline .absolute:has-text('smoke-test')")
       ).toBeVisible({ timeout: 5000 });
 
-      // Click "Split" button (exact role name)
+      // Click "Split" button
       await page.getByRole("button", { name: "Split" }).first().click();
 
       // After split, both segments should show the clip label
@@ -162,6 +166,9 @@ test.describe("Cutroom smoke tests", () => {
   test(
     "add a text overlay; it appears in properties panel",
     async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
       if (!hasFfmpeg()) {
         test.skip(true, "ffmpeg not available in this environment");
         return;
@@ -178,7 +185,7 @@ test.describe("Cutroom smoke tests", () => {
         page.locator(".timeline .absolute:has-text('smoke-test')")
       ).toBeVisible({ timeout: 5000 });
 
-      // Click "+ Text" button (exact role name)
+      // Click "+ Text" button
       await page.getByRole("button", { name: "+ Text" }).click();
 
       // Text overlay should appear on timeline
@@ -193,6 +200,9 @@ test.describe("Cutroom smoke tests", () => {
   test(
     "reload page; project is restored from IndexedDB",
     async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
       if (!hasFfmpeg()) {
         test.skip(true, "ffmpeg not available in this environment");
         return;
@@ -225,6 +235,9 @@ test.describe("Cutroom smoke tests", () => {
   test(
     "WebGL effects panel renders and applies a filter preset",
     async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
       if (!hasFfmpeg()) {
         test.skip(true, "ffmpeg not available in this environment");
         return;
@@ -258,12 +271,13 @@ test.describe("Cutroom smoke tests", () => {
       await page.waitForLoadState("networkidle");
 
       // The Library panel is inside MediaPanel; check SFX entries render.
-      await expect(
-        page.getByText("Whoosh")
-      ).toBeVisible({ timeout: 5000 });
+      await expect(page.getByText("Whoosh")).toBeVisible({ timeout: 5000 });
 
       // Click "Add to timeline" for the first SFX entry
-      await page.getByRole("button", { name: "Add to timeline" }).first().click();
+      await page
+        .getByRole("button", { name: "Add to timeline" })
+        .first()
+        .click();
 
       // Wait briefly for the audio item to be added
       await page.waitForTimeout(500);
@@ -278,6 +292,9 @@ test.describe("Cutroom smoke tests", () => {
   test(
     "try export (480p); assert audio stream when codec available",
     async ({ page }) => {
+      await page.goto("/editor");
+      await page.waitForLoadState("networkidle");
+
       if (!hasFfmpeg()) {
         test.skip(true, "ffmpeg not available in this environment");
         return;
@@ -300,13 +317,13 @@ test.describe("Cutroom smoke tests", () => {
         return;
       }
 
-      // Click export button (exact role name)
+      // Click export button
       await page.getByRole("button", { name: "Export" }).first().click();
 
       // Select 480p resolution from the dropdown
       await page.locator("select").selectOption("480");
 
-      // Start export (exact role name)
+      // Start export
       await page.getByRole("button", { name: "Start export" }).click();
 
       // Wait for export result

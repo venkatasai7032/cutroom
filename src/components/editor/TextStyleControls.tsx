@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useEditorStore, type KaraokeStyle, type TextAlign } from "../../store/editorStore";
 import { resolveTextStyle, TEXT_PRESETS } from "../../lib/textStyles";
 import { CAPTION_PRESETS } from "../../lib/subtitles";
@@ -22,8 +23,10 @@ export default function TextStyleControls({ textId }: { textId: string }) {
   const updateText = useEditorStore((s) => s.updateText);
   const updateAllText = useEditorStore((s) => s.updateAllText);
   const beginEdit = useEditorStore((s) => s.beginEdit);
-  const captionIds = useEditorStore((s) =>
-    s.texts.filter((x) => x.words && x.words.length > 0).map((x) => x.id)
+  const texts = useEditorStore((s) => s.texts);
+  const captionIds = useMemo(
+    () => texts.filter((x) => x.words && x.words.length > 0).map((x) => x.id),
+    [texts]
   );
 
   if (!t) return null;
