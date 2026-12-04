@@ -12,6 +12,7 @@ import { keyframeActions } from "./editor/keyframeActions";
 import { speedActions } from "./editor/speedActions";
 import { clipActions } from "./editor/clipActions";
 import { clipboardActions } from "./editor/clipboardActions";
+import { templateActions } from "./editor/templateActions";
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   clips: [],
@@ -41,6 +42,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   ...speedActions(set, get),
   ...clipActions(set),
   ...clipboardActions(set),
+  ...templateActions(set),
 }));
 
 // Re-export all types for consumers

@@ -81,6 +81,7 @@ export default function ExportButton() {
   const progress = useExportStore((s) => s.progress);
   const phase = useExportStore((s) => s.phase);
   const error = useExportStore((s) => s.error);
+  const warning = useExportStore((s) => s.warning);
   const paused = useExportStore((s) => s.paused);
   const resultUrl = useExportStore((s) => s.url);
   const fastPathUsed = useExportStore((s) => s.fastPathUsed);
@@ -764,6 +765,11 @@ export default function ExportButton() {
                   <p className="text-xs text-neutral-500">{audioMsg}</p>
                 )}
                 {error && <p className="text-red-400">Error: {error}</p>}
+                {warning && (
+                  <p className="text-amber-400">
+                    ⚠️ {warning}
+                  </p>
+                )}
                 {resultUrl && (
                   <a
                     href={resultUrl}

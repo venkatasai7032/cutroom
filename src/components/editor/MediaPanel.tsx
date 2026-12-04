@@ -32,6 +32,7 @@ import SubtitleTools from "./SubtitleTools";
 import FreezeFrameButton from "./FreezeFrameButton";
 import TextEditButton from "./TextEditButton";
 import BrandTemplatePanel from "./BrandTemplatePanel";
+import LibraryPanel from "./LibraryPanel";
 import AudioMixTools from "./AudioMixTools";
 import LutPanel from "./LutPanel";
 import ScenePanel from "./ScenePanel";
@@ -112,7 +113,7 @@ export default function MediaPanel() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto min-h-0">
       <input
         ref={videoInput}
         type="file"
@@ -140,6 +141,7 @@ export default function MediaPanel() {
       >
         + {t(lang, "addMusic")}
       </button>
+      <LibraryPanel />
       <StorageMeter />
       <MagicEditButton />
       <OnboardingCard />

@@ -24,6 +24,7 @@ import OverlayLayer from "./OverlayLayer";
 import { PreviewGuideLines } from "./PreviewGuides";
 import TextLayer from "./TextLayer";
 import EffectVideoCanvas from "./EffectVideoCanvas";
+import { hasWebglFx } from "../../lib/webglFx";
 import { cssFlip, withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
@@ -54,6 +55,7 @@ export default function PreviewPlayer() {
   const voiceEnhance = useProjectStore((s) => s.voiceEnhance);
   const fastPreview = useProjectStore((s) => s.fastPreview);
   const softness = useProjectStore((s) => s.previewSoftness);
+  const beauty = useProjectStore((s) => s.beauty);
   const adjustments = useEditorStore((s) => s.adjustments);
   const penEditId = useEditorStore((s) => s.penEditId);
   const addPenPoint = useEditorStore((s) => s.addPenPoint);
@@ -317,7 +319,8 @@ export default function PreviewPlayer() {
             otherSeg.mask?.enabled ||
             otherSeg.lutId ||
             (otherSeg.portraitBlur ?? 0) > 0 ||
-            (otherSeg.maskBlur ?? 0) > 0) && (
+            (otherSeg.maskBlur ?? 0) > 0 ||
+            hasWebglFx(otherSeg.fx)) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
             width={stageW}
@@ -330,6 +333,8 @@ export default function PreviewPlayer() {
             subject={!!otherSeg.cutout}
             portraitBlur={otherSeg.portraitBlur ?? 0}
             maskBlur={otherSeg.maskBlur ?? 0}
+            fx={otherSeg.fx ?? undefined}
+            beauty={beauty}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(
@@ -368,7 +373,8 @@ export default function PreviewPlayer() {
             seg.mask?.enabled ||
             seg.lutId ||
             (seg.portraitBlur ?? 0) > 0 ||
-            (seg.maskBlur ?? 0) > 0) && (
+            (seg.maskBlur ?? 0) > 0 ||
+            hasWebglFx(seg.fx)) && (
           <EffectVideoCanvas
             videoRef={videoRef}
             width={stageW}
@@ -381,6 +387,8 @@ export default function PreviewPlayer() {
             subject={!!seg.cutout}
             portraitBlur={seg.portraitBlur ?? 0}
             maskBlur={seg.maskBlur ?? 0}
+            fx={seg.fx ?? undefined}
+            beauty={beauty}
             className="pointer-events-none absolute inset-0"
             style={{
               filter: softFilter(fxCss),

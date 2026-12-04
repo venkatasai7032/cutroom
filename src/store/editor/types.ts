@@ -28,6 +28,16 @@ export type Fx = {
   shadows?: number;
   vignette?: number;
   sharpen?: number;
+  glitch?: number;
+  rgbSplit?: number;
+  vhs?: number;
+  filmGrain?: number;
+  pixelate?: number;
+  mirror?: number;
+  zoomPunch?: number;
+  shake?: number;
+  lightLeak?: number;
+  blurZoom?: number;
 };
 
 export const DEFAULT_FX: Fx = {
@@ -35,6 +45,16 @@ export const DEFAULT_FX: Fx = {
   contrast: 1,
   saturation: 1,
   blur: 0,
+  glitch: 0,
+  rgbSplit: 0,
+  vhs: 0,
+  filmGrain: 0,
+  pixelate: 0,
+  mirror: 0,
+  zoomPunch: 0,
+  shake: 0,
+  lightLeak: 0,
+  blurZoom: 0,
 };
 
 export type Adjustment = {
@@ -407,6 +427,7 @@ export type EditorState = {
   }) => { removed: number; added: number; dropped: number };
   snapCuts: (moves: { from: number; to: number }[]) => void;
   fitToLength: (target: number) => { ok: boolean; speed?: number; duration?: number };
+  applyTemplate: (templateId: string) => void;
   undo: () => void;
   redo: () => void;
   travelTo: (index: number) => void;

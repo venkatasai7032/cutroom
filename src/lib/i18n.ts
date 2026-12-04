@@ -29,6 +29,12 @@ const en = {
   cutAtScenes: "Cut at scenes",
   markers: "markers",
   fastPreview: "Fast proxy preview",
+  audioNoSound: "Audio could not be encoded on this browser. The file has no sound.",
+  library: "Library",
+  soundEffects: "Sound effects",
+  music: "Music",
+  preview: "Preview",
+  noMusicYet: "No music yet. Add your own CC0 / public-domain audio files.",
 };
 
 const te: typeof en = {
@@ -60,6 +66,12 @@ const te: typeof en = {
   cutAtScenes: "సీన్ల వద్ద కత్తిరించు",
   markers: "గుర్తులు",
   fastPreview: "వేగవంతమైన ప్రివ్యూ",
+  audioNoSound: "ఈ బ్రౌజర్‌లో ఆడియో ఎన్కోడ్ చేయలేదు. ఫైల్‌లో శబ్దం లేదు.",
+  library: "లైబ్రరీ",
+  soundEffects: "శబ్ధ ప్రభావాలు",
+  music: "సంగీతం",
+  preview: "ప్రివ్యూ",
+  noMusicYet: "ఇంకా సంగీతం లేదు. మీ స్వంత CC0 / పబ్లిక్-డొమైన్ ఆడియో ఫైల్స్ జోడించండి.",
 };
 
 export type UiKey = keyof typeof en;

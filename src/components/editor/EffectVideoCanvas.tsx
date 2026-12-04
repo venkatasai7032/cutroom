@@ -4,7 +4,10 @@ import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { applyMask, maskFor } from "../../engine/cutout";
 import { applyShapeMask, clipShapeMask, type Mask } from "../../lib/mask";
 import { applyLut } from "../../lib/lutGl";
+import { renderWebglFx } from "../../lib/webglFx";
+import { applyBeauty, type BeautyFx } from "../../lib/beauty";
 import type { ParsedCube } from "../../lib/cube";
+import type { Fx } from "../../store/editorStore";
 import { drawFitted, type FitMode } from "../../lib/fit";
 import { blurRadius } from "../../lib/portrait";
 import { useAiStore } from "../../store/aiStore";
@@ -28,6 +31,8 @@ export default function EffectVideoCanvas({
   subject = false,
   portraitBlur = 0,
   maskBlur = 0,
+  fx,
+  beauty,
   className,
   style,
 }: {
@@ -49,6 +54,10 @@ export default function EffectVideoCanvas({
   portraitBlur?: number;
   /** Blur inside the shape mask (0 - 100), for privacy blur. */
   maskBlur?: number;
+  /** Segment FX object; WebGL effects with intensity > 0 are applied. */
+  fx?: Fx | null;
+  /** Project-level beauty settings (skin smooth, brighten, teeth whiten). */
+  beauty?: BeautyFx | null;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -161,6 +170,43 @@ export default function EffectVideoCanvas({
           ctx.drawImage(out, 0, 0, w, h);
         }
       }
+      // WebGL video effects (glitch, VHS, film grain, etc.)
+      if (fx) {
+        const wgl: [string, number][] = [
+          ["glitch", fx.glitch ?? 0],
+          ["rgb-split", fx.rgbSplit ?? 0],
+          ["vhs", fx.vhs ?? 0],
+          ["film-grain", fx.filmGrain ?? 0],
+          ["pixelate", fx.pixelate ?? 0],
+          ["mirror", fx.mirror ?? 0],
+          ["zoom-punch", fx.zoomPunch ?? 0],
+          ["shake", fx.shake ?? 0],
+          ["light-leak", fx.lightLeak ?? 0],
+          ["vignette", fx.vignette ?? 0],
+          ["blur-zoom", fx.blurZoom ?? 0],
+        ];
+        let src: TexImageSource = c;
+        for (const [kind, intensity] of wgl) {
+          if ((intensity as number) <= 0) continue;
+          const out = renderWebglFx(
+            src,
+            kind as Parameters<typeof renderWebglFx>[1],
+            intensity as number,
+            w,
+            h,
+            localTime ?? 0
+          );
+          if (out) {
+            ctx.clearRect(0, 0, w, h);
+            ctx.drawImage(out, 0, 0, w, h);
+            src = out;
+          }
+        }
+      }
+      // Beauty (skin smooth, brighten, teeth whiten) applied on CPU pixels
+      if (beauty) {
+        applyBeauty(c, w, h, beauty);
+      }
       const now = performance.now();
       if (now - lastRef.current > MASK_INTERVAL) {
         lastRef.current = now;
@@ -173,7 +219,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur, fx, beauty]);
 
   return (
     <canvas

@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import type { AspectId } from "../lib/aspect";
+import type { BeautyFx } from "../lib/beauty";
+import { DEFAULT_BEAUTY } from "../lib/beauty";
 import type { MasterAudio } from "../lib/masterAudio";
 
 export type Bookmark = {
@@ -55,6 +57,12 @@ type ProjectState = {
   targetLufs: number;
   /** Spectral noise reduction strength applied to clip audio on export. */
   denoise: "off" | "mild" | "strong";
+  /** On-device face beauty settings. */
+  beauty: BeautyFx;
+  setBeauty: (patch: Partial<BeautyFx>) => void;
+  /** User consented to load the beauty model (model may need downloading). */
+  beautyConsent: boolean;
+  setBeautyConsent: (v: boolean) => void;
   setDuckMusic: (v: boolean) => void;
   /** Broadcast-style dialogue EQ and levelling on clip and overlay audio. */
   setVoiceEnhance: (v: boolean) => void;
@@ -114,6 +122,11 @@ export const useProjectStore = create<ProjectState>((set) => ({
   normalizeAudio: true,
   targetLufs: -14,
   denoise: "off",
+  beauty: { ...DEFAULT_BEAUTY },
+  setBeauty: (patch) =>
+    set((s) => ({ beauty: { ...s.beauty, ...patch } })),
+  beautyConsent: false,
+  setBeautyConsent: (v) => set({ beautyConsent: v }),
   setDuckMusic: (duckMusic) => set({ duckMusic }),
   setVoiceEnhance: (voiceEnhance) => set({ voiceEnhance }),
   setFastPreview: (fastPreview) => set({ fastPreview }),

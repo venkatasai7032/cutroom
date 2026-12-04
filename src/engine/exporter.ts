@@ -1,4 +1,4 @@
-import type { AudioBufferSource, BufferTarget, StreamTargetChunk } from "mediabunny";
+import type { AudioBufferSource, AudioCodec, BufferTarget, StreamTargetChunk } from "mediabunny";
 import {
   useEditorStore,
   type Adjustment,
@@ -55,6 +55,8 @@ import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
 import { useLutStore } from "../store/lutStore";
 import { applyLut } from "../lib/lutGl";
+import { renderWebglFx, hasWebglFx } from "../lib/webglFx";
+import { applyBeauty } from "../lib/beauty";
 
 export type ExportOptions = {
   shortSide: number;
@@ -798,6 +800,16 @@ function getScratch(which: "a" | "b", W: number, H: number) {
 
 let scratchG: HTMLCanvasElement | null = null;
 
+let scratchFx: HTMLCanvasElement | null = null;
+function getFxScratch(W: number, H: number) {
+  if (!scratchFx) scratchFx = document.createElement("canvas");
+  if (scratchFx.width !== W || scratchFx.height !== H) {
+    scratchFx.width = W;
+    scratchFx.height = H;
+  }
+  return scratchFx;
+}
+
 let scratchC: HTMLCanvasElement | null = null;
 function getCutoutScratch(W: number, H: number) {
   if (!scratchC) scratchC = document.createElement("canvas");
@@ -956,6 +968,49 @@ async function drawSegFrame(
   ctx.restore();
   if (pen) ctx.restore();
   ctx.filter = "none";
+
+  // Export parity: WebGL effects applied to this segment frame, same as preview.
+  if (hasWebglFx(seg.fx)) {
+    const fx = getFxScratch(W, H);
+    const fxCtx = fx.getContext("2d", { willReadFrequently: true });
+    if (fxCtx) {
+      fxCtx.clearRect(0, 0, W, H);
+      fxCtx.drawImage(ctx.canvas, 0, 0);
+      let src: TexImageSource = fx;
+      const effects: [string, number][] = [
+        ["glitch", seg.fx.glitch ?? 0],
+        ["rgb-split", seg.fx.rgbSplit ?? 0],
+        ["vhs", seg.fx.vhs ?? 0],
+        ["film-grain", seg.fx.filmGrain ?? 0],
+        ["pixelate", seg.fx.pixelate ?? 0],
+        ["mirror", seg.fx.mirror ?? 0],
+        ["zoom-punch", seg.fx.zoomPunch ?? 0],
+        ["shake", seg.fx.shake ?? 0],
+        ["light-leak", seg.fx.lightLeak ?? 0],
+        ["vignette", seg.fx.vignette ?? 0],
+        ["blur-zoom", seg.fx.blurZoom ?? 0],
+      ];
+      for (const [kind, intensity] of effects) {
+        if ((intensity as number) <= 0) continue;
+        const out = renderWebglFx(
+          src,
+          kind as Parameters<typeof renderWebglFx>[1],
+          intensity as number,
+          W,
+          H,
+          sourceTime
+        );
+        if (out) {
+          fxCtx.clearRect(0, 0, W, H);
+          fxCtx.drawImage(out, 0, 0);
+          src = out;
+        }
+      }
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(fx, 0, 0);
+    }
+  }
+
   drawVignette(ctx, W, H, seg.fx);
 }
 /**
@@ -1207,6 +1262,18 @@ async function renderFrame(
   for (const tx of texts) {
     if (t >= tx.start && t < tx.start + tx.duration) drawAnimatedText(ctx, tx, W, H, t);
   }
+
+  // Export parity: beauty applied to the composed frame, same as preview.
+  // Skips silently if the face model is not loaded (consent not given or
+  // model file missing) — the UI notice already covers this.
+  const beauty = bg.beauty;
+  if (
+    beauty.skinSmooth > 0 ||
+    beauty.brighten > 0 ||
+    beauty.teethWhiten > 0
+  ) {
+    applyBeauty(ctx.canvas, W, H, beauty);
+  }
 }
 
 /** Dev-only benchmarking flag. Flip to `true` locally to time export phases. */
@@ -1242,9 +1309,33 @@ function toChunkWritable(
   });
 }
 
+/**
+ * Picks an audio codec for the given container format based on what the
+ * browser reports it can encode. Pure and side-effect free so it can be
+ * unit-tested without a browser.
+ *
+ * MP4: tries "aac", falls back to "opus".
+ * WebM: tries "opus", falls back to "vorbis".
+ *
+ * Returns `{ codec: null, hasAudio: false }` when no candidate is supported,
+ * in which case the export still proceeds but the output has no audio track.
+ */
+export function pickAudioCodec(
+  format: "mp4" | "webm",
+  supports: Record<string, boolean>
+): { codec: string | null; hasAudio: boolean } {
+  const candidates = format === "mp4" ? ["aac", "opus"] : ["opus", "vorbis"];
+  for (const codec of candidates) {
+    if (supports[codec]) return { codec, hasAudio: true };
+  }
+  return { codec: null, hasAudio: false };
+}
+
 export async function exportProject(opts: ExportOptions): Promise<{
   blob: Blob | null;
   fastPath: FastPathStats;
+  /** Set when no audio codec could be encoded; the UI should warn the user. */
+  audioWarning?: string;
 }> {
   // Refuse to render black frames: lost media must be relinked first.
   const st0 = useEditorStore.getState();
@@ -1397,16 +1488,27 @@ export async function exportProject(opts: ExportOptions): Promise<{
 
     // Create the audio sink before mixing so chunks can be fed as they render.
     let audioSource: AudioBufferSource | null = null;
-    const wantAudio = webm ? "opus" : "aac";
-    const canAudio = await mb.canEncodeAudio(wantAudio);
-    if (canAudio) {
-      const audioCodec = canAudio ? wantAudio : webm ? "vorbis" : "opus";
+    let audioWarning: string | undefined;
+    const audioSupports: Record<string, boolean> = {};
+    for (const c of ["aac", "opus", "vorbis"]) {
+      audioSupports[c] = await mb.canEncodeAudio(c as AudioCodec);
+    }
+    const { codec: chosenAudioCodec, hasAudio } = pickAudioCodec(
+      webm ? "webm" : "mp4",
+      audioSupports
+    );
+    if (hasAudio && chosenAudioCodec) {
       audioSource = new mb.AudioBufferSource({
-        codec: audioCodec,
+        codec: chosenAudioCodec as AudioCodec,
         quality: mb.QUALITY_HIGH,
       });
       output.addAudioTrack(audioSource);
+    } else {
+      audioWarning =
+        "Audio could not be encoded on this browser. The file has no sound.";
     }
+
+    await output.start();
 
     opts.onProgress(0, 1, "Mixing audio");
     if (audioSource) {
@@ -1430,8 +1532,6 @@ export async function exportProject(opts: ExportOptions): Promise<{
         )
       );
     }
-
-    await output.start();
 
     const fastPath: FastPathAccum = {
       clipIds: fastPathClipIds,
@@ -1483,6 +1583,7 @@ export async function exportProject(opts: ExportOptions): Promise<{
           total: eligibleIds.size,
           fellBack: fastPath.fellBack,
         },
+        ...(audioWarning ? { audioWarning } : {}),
       };
     }
     const buffer = (output.target as BufferTarget).buffer;
@@ -1494,6 +1595,7 @@ export async function exportProject(opts: ExportOptions): Promise<{
         total: eligibleIds.size,
         fellBack: fastPath.fellBack,
       },
+      ...(audioWarning ? { audioWarning } : {}),
     };
   } finally {
     videos.forEach(release);

@@ -20,6 +20,9 @@
 # production
 /build
 
+# e2e fixtures (generated at test time, never commit binaries)
+/tests-e2e/fixtures/
+
 # misc
 .DS_Store
 *.pem

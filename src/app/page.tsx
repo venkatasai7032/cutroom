@@ -13,7 +13,7 @@ const FEATURES: FEATURE[] = [
     title: "Layered timeline",
     titleTe: "లేయర్డ్ టైమ్‌లైన్",
     body: "Drag, trim, split, snap and zoom. Copy, paste and duplicate in one keystroke.",
-    bodyTe: "క్లిప్‌లను డ్రాగ్, ట్రిమ్, స్ప్లిట్, స్నాప్ మరియు జూమ్ చేయండి. ఒక కీ strokeతో కాపీ, పేస్ట్ మరియు డ్యుప్లీకేట్ కూడా చేయవచ్చు.",
+    bodyTe: "క్లిప్‌లను డ్రాగ్, ట్రిమ్, స్ప్లిట్, స్నాప్ మరియు జూమ్ చేయండి. ఒక్క కీతో కాపీ, పేస్ట్ మరియు డ్యుప్లీకేట్ కూడా చేయవచ్చు.",
   },
   {
     title: "Karaoke captions",
@@ -25,13 +25,13 @@ const FEATURES: FEATURE[] = [
     title: "Auto cut silence",
     titleTe: "ఆటో సైలెన్స్ కట్",
     body: "Cuts dead air out of talking videos and keeps your looks, speed and transitions.",
-    bodyTe: "మాట్ళ వీడియోల నుండి అనవసరమైన నిశ్శబ్దాన్ని తొలగిస్తూ, మీ లుక్స్, స్పీడ్ మరియు ట్రాన్సిషన్స్‌ను అలాగే ఉంచుతుంది.",
+    bodyTe: "మాటల వీడియోల నుండి అనవసరమైన నిశ్శబ్దాన్ని తొలగిస్తూ, మీ లుక్స్, స్పీడ్ మరియు ట్రాన్సిషన్స్‌ను అలాగే ఉంచుతుంది.",
   },
   {
     title: "Rich text engine",
     titleTe: "రిచ్ టెక్స్ట్ ఇంజన్",
     body: "Outlines, plates, letter spacing, shadows, 10 presets and pixel accurate export.",
-    bodyTe: "వ్యుత్క్రమాలు, ప్లేట్‌లు, అక్షర అంతరాళం, నిలల్లు, 10 ప్రీసెట్లు మరియు పిక్సెల్ ఖచ్చితమైన ఎక్స్పోర్ట్.",
+    bodyTe: "అవుట్‌లైన్‌లు, ప్లేట్‌లు, అక్షర అంతరాళం, షాడోలు, 10 ప్రీసెట్లు మరియు పిక్సెల్ ఖచ్చితమైన ఎక్స్పోర్ట్.",
   },
   {
     title: "Cinematic looks",
@@ -47,7 +47,7 @@ const FEATURES: FEATURE[] = [
   },
   {
     title: "Audio that behaves",
-    titleTe: "వర్తించే ఆడియో",
+    titleTe: "చక్కగా పనిచేసే ఆడియో",
     body: "Real waveforms, fade in / out, per clip volume, voiceover and beat detection.",
     bodyTe: "నిజమైన వేవ్‌ఫార్మ్‌లు, ఫేడ్ ఇన్ / అవుట్, ప్రతి క్లిప్ వాల్యూమ్, వాయిస్‌ఓవర్ మరియు బీట్ డిటెక్షన్.",
   },
