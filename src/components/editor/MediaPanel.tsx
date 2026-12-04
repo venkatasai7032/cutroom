@@ -113,7 +113,7 @@ export default function MediaPanel() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto min-h-0">
       <input
         ref={videoInput}
         type="file"
