@@ -1,0 +1,90 @@
+# Cutroom mobile editor — feature matrix
+
+Status of every tool listed in the mobile editor spec, based on reading the current source
+(`src/components/editor/`, `src/store/editor/`, `src/store/projectStore.ts`, `src/lib/`).
+
+Legend: `exists` = a store action and/or UI panel already implements it and can be reused;
+`partial` = the underlying data/action exists but no dedicated mobile UI control yet;
+`missing` = not implemented at all (hidden, not shown disabled, per spec).
+
+## Root tools (bottom toolbar, always shown when nothing is selected)
+
+| Tool | Status | Implements / file | Notes |
+|------|--------|-------------------|-------|
+| Edit | exists | `src/components/editor/PropertiesPanel.tsx` | Clip/text/audio/overlay properties panel |
+| Audio | exists | `src/components/editor/AudioMixTools.tsx`, `AudioPlayback.tsx` | Audio track tools |
+| Text | exists | `src/components/editor/TextEditButton.tsx` + `addText` action | Add text overlay |
+| Effects | exists | `src/components/editor/FxControls.tsx` | WebGL FX + beauty sliders |
+| Overlay | exists | `src/components/editor/OverlayLayer.tsx`, `OverlayVideoControls.tsx`, `addOverlay` | Image/video overlays |
+| Captions | exists | `src/components/editor/CaptionsButton.tsx`, `SubtitleTools.tsx` | Caption / subtitle tools |
+| Filters | exists | `src/components/editor/LookLibrary.tsx`, `PRESETS` in `FxControls.tsx` | Look / filter presets |
+| Adjust | exists | `src/components/editor/FxControls.tsx` (BASIC / COLOUR sections) | Brightness, contrast, saturation, temperature, tint, highlights, shadows |
+| Stickers | exists | `src/components/editor/StickerPanel.tsx` | Sticker overlay assets |
+| Aspect ratio | exists | `src/components/editor/AspectSelect.tsx` | `setAspect` in projectStore |
+| Background | exists | `src/components/editor/BackgroundPanel.tsx` | `setBackground` in projectStore |
+
+## Clip tools (toolbar switches when a video segment is selected)
+
+| Tool | Status | Implements / file | Notes |
+|------|--------|-------------------|-------|
+| Split | exists | `splitAtPlayhead` / `applySplit` (`src/store/editor/playbackActions.ts`, `clipActions.ts`) | Split at playhead |
+| Volume | exists | `setVolume` + `VolumeCurveEditor.tsx` | Clip volume + volume curve |
+| Speed | exists | `setSpeed` / `setSpeedKeys` + `SpeedControls.tsx` | Clip speed + ramps |
+| Animations | exists | `KeyframeControls.tsx`, `TextAnimControls.tsx` | Keyframe animation controls |
+| Effects | exists | `src/components/editor/FxControls.tsx` | WebGL FX + beauty |
+| Delete | exists | `deleteSelected` (`clipActions.ts`) | Remove selected clip |
+| Duplicate | exists | `duplicateSelected` (`clipboardActions.ts`) | Duplicate selected clip |
+| Replace | exists | `switchSegmentClip` (`clipActions.ts`) | Swap a segment's source clip |
+| Crop/Transform | exists | `src/components/editor/ClipTransformControls.tsx` | Scale, position, rotation, xf keys |
+| Reverse | partial | `seg.reverse` via `updateSegment` (`clipActions.ts`) | Data exists, no dedicated mobile toggle yet |
+| Filters | exists | `src/components/editor/LookLibrary.tsx` | Look presets applied via `setFx` |
+| Adjust | exists | `src/components/editor/FxControls.tsx` (BASIC / COLOUR) | Colour grading sliders |
+| Opacity | partial | `OverlayItem.opacity` exists (`types.ts`); segment-level opacity missing | Overlay opacity only, not video segment opacity |
+| Remove BG | exists | `toggleCutout` + `CutoutControl.tsx` | On-device background removal |
+| Auto reframe | exists | `src/components/editor/AutoReframeButton.tsx` | Auto-reframe action |
+| Beauty | exists | `beauty`/`setBeauty` in `src/store/projectStore.ts`, sliders in `FxControls.tsx` | Skin smooth, brighten, teeth whiten |
+
+## Text clip tools
+
+| Tool | Status | Implements / file | Notes |
+|------|--------|-------------------|-------|
+| Edit text | exists | `updateText` + `TextEditButton.tsx` | Edit text content |
+| Style | exists | `src/components/editor/TextStyleControls.tsx` | Font, size, colour, bold, etc. |
+| Animation | exists | `src/components/editor/TextAnimControls.tsx` | Text in/out animation |
+| Split | missing | — | No text-split action exists |
+| Duplicate | exists | `duplicateSelected` (`clipboardActions.ts`) | Duplicate selected text |
+| Delete | exists | `deleteSelected` (`clipActions.ts`) | Remove selected text |
+
+## Audio clip tools
+
+| Tool | Status | Implements / file | Notes |
+|------|--------|-------------------|-------|
+| Volume | exists | `updateAudio` volume (`audioActions.ts`) | Audio item volume |
+| Fade | exists | `fadeIn`/`fadeOut` on `AudioItem` (`audioActions.ts`) | Audio fade in/out |
+| Split | missing | — | No audio-split action exists |
+| Delete | exists | `deleteSelected` (`clipActions.ts`) | Remove selected audio |
+
+## Import (moved to "+" and "Add audio")
+
+| Entry | Status | Implements / file | Notes |
+|-------|--------|-------------------|-------|
+| Import video | exists | `addClip` + hidden `input[type=file][accept="video/*"]` (`MediaPanel.tsx`) | File picker |
+| Add audio | exists | `addAudio` + hidden `input[type=file][accept="audio/*"]` (`MediaPanel.tsx`) | Audio file picker |
+| Library (SFX) | exists | `LibraryPanel.tsx` (SFX entries) | Opens from Audio tool |
+
+## Layout / behaviour requirements
+
+| Requirement | Status | Notes |
+|-------------|--------|-------|
+| Mobile-only layout, desktop untouched | — | `useIsMobile()` (`max-width: 767px`) gates the mobile branch |
+| Top bar: close (X → /projects), resolution dropdown, Export | to build | `AspectSelect`, `ExportButton` reusable |
+| Preview with play/pause, undo/redo, fullscreen | to build | `togglePlay`, `undo`, `redo` actions |
+| Timeline: ruler, video track, clip strip, "+" at end | to build | New `MobileTimeline` |
+| "Add audio" row, "Add text" row | to build | `addAudio`, `addText` actions |
+| "Mute clip" toggle | to build | `setVolume(seg.id, 0)` |
+| Bottom toolbar ~64px, scrollable, icon above label | to build | New `MobileBottomToolbar` |
+| Clip tools with back arrow when segment selected | to build | |
+| Text / audio tool sets | to build | |
+| Tool controls in bottom panel ≤ 35dvh, chevron collapses | to build | New `MobileToolPanel` |
+| Touch targets ≥ 44px, safe-area padding | to build | |
+| No horizontal page scroll at 360×800 and 412×915 | to build | |
