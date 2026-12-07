@@ -24,6 +24,8 @@ function labels(lang: "en" | "te") {
     animations: lang === "te" ? "అనిమేషన్స్" : "Animations",
     delete: lang === "te" ? "తొలగించు" : "Delete",
     duplicate: lang === "te" ? "నకిలీ" : "Duplicate",
+    mute: lang === "te" ? "మూట్" : "Mute",
+    unmute: lang === "te" ? "అన్‌మూట్" : "Unmute",
     replace: lang === "te" ? "మర్చు" : "Replace",
     crop: lang === "te" ? "క్రాప్" : "Crop",
     reverse: lang === "te" ? "రివర్స్" : "Reverse",
@@ -70,6 +72,7 @@ const ROOT_ICONS: Record<string, string> = {
 
 const CLIP_TOOL_IDS: string[] = [
   "split",
+  "mute",
   "volume",
   "speed",
   "animations",
@@ -149,6 +152,15 @@ export default function MobileBottomToolbar({
   const selectedSegmentId = useEditorStore((s) => s.selectedSegmentId);
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
+  const splitAtPlayhead = useEditorStore((s) => s.splitAtPlayhead);
+  const deleteSelected = useEditorStore((s) => s.deleteSelected);
+  const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
+  const setVolume = useEditorStore((s) => s.setVolume);
+  const timeline = useEditorStore((s) => s.timeline);
+  const seg = selectedSegmentId
+    ? timeline.find((x) => x.id === selectedSegmentId)
+    : undefined;
+  const isMuted = seg ? (seg.volume ?? 1) === 0 : false;
 
   let toolIds: string[];
   let icons: Record<string, string>;
@@ -188,12 +200,30 @@ export default function MobileBottomToolbar({
         <div className="flex shrink-0 gap-1.5 min-w-0">
           {toolIds.map((id) => {
             if (HIDDEN_TOOLS.has(id)) return null;
-            const active = activeTool === id;
-            const label = lbl[id] ?? id;
+            // Instant actions run the store directly and never open the bottom
+            // panel: Split, Delete, Duplicate, Mute. Everything else
+            // (Volume, Speed, Effects, Filters, Adjust, …) opens the panel.
+            const active = id === "mute" ? isMuted : activeTool === id;
+            const iconName: string =
+              id === "mute" ? (isMuted ? "unmute" : "mute") : icons[id];
+            const label: string =
+              id === "mute" ? (isMuted ? lbl.unmute : lbl.mute) : lbl[id] ?? id;
             return (
               <button
                 key={id}
-                onClick={() => setActiveTool(active ? null : id)}
+                onClick={() => {
+                  if (id === "split") {
+                    splitAtPlayhead();
+                  } else if (id === "delete") {
+                    deleteSelected();
+                  } else if (id === "duplicate") {
+                    duplicateSelected();
+                  } else if (id === "mute") {
+                    if (seg) setVolume(seg.id, isMuted ? 1 : 0);
+                  } else {
+                    setActiveTool(active ? null : id);
+                  }
+                }}
                 className={`shrink-0 flex flex-col items-center gap-1 px-2 py-1.5 rounded min-w-[56px] ${
                   active
                     ? "bg-cyan-900/40 border border-cyan-500/30"
@@ -202,7 +232,7 @@ export default function MobileBottomToolbar({
                 aria-pressed={active}
               >
                 <MobileIcon
-                  name={icons[id] as Parameters<typeof MobileIcon>[0]["name"]}
+                  name={iconName as Parameters<typeof MobileIcon>[0]["name"]}
                   size={24}
                   className={`${active ? "text-cyan-400" : "text-neutral-400"} ${
                     active ? "animate-pulse" : ""
