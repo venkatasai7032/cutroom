@@ -129,7 +129,9 @@ test.describe("Cutroom mobile editor (390x844)", () => {
     // Scrub the timeline so the playhead sits near 5 s, then split (instant action).
     await page
       .locator('[data-testid="mobile-timeline-scroll"]')
-      .evaluate((el) => (el.scrollLeft = 5 * PX_PER_SEC));
+      .evaluate((el, px) => {
+        el.scrollLeft = 5 * px;
+      }, PX_PER_SEC);
     // Let the rAF-throttled scroll handler update the store playhead.
     await page.waitForTimeout(100);
     await expect(page.getByText(/^0:05\.0/)).toBeVisible();
