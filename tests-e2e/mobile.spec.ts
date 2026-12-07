@@ -4,6 +4,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Matches the PX_PER_SEC constant in src/components/editor/mobile/MobileTimeline.tsx.
+const PX_PER_SEC = 60;
+
 function hasFfmpeg(): boolean {
   try {
     execSync("which ffmpeg ffprobe", { stdio: "pipe" });
@@ -104,7 +107,7 @@ test.describe("Cutroom mobile editor (390x844)", () => {
     await assertNoHorizontalOverflow(page);
 
     // Preview canvas should be visible and at least 40% of screen height.
-    const preview = page.locator("video").first();
+    const preview = page.locator("canvas:visible, video:visible").first();
     await expect(preview).toBeVisible();
     await expect
       .poll(() => preview.boundingBox(), { timeout: 10_000 })
@@ -113,8 +116,7 @@ test.describe("Cutroom mobile editor (390x844)", () => {
     expect(box?.width).toBeGreaterThan(300);
     expect(box?.height).toBeGreaterThan(180);
 
-    // Tap the clip on the timeline to select it.
-    // The clip name text appears on the timeline strip.
+    // Tap the clip on the timeline to select it (this does not move the playhead).
     await expect(page.getByText("mobile-test.mp4").first()).toBeVisible();
     await page.getByText("mobile-test.mp4").first().click();
 
@@ -124,7 +126,14 @@ test.describe("Cutroom mobile editor (390x844)", () => {
     await expect(page.getByRole("button", { name: "Speed", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
 
-    // Tap Split and assert two clips appear (instant action, no second panel).
+    // Scrub the timeline so the playhead sits near 5 s, then split (instant action).
+    await page
+      .locator('[data-testid="mobile-timeline-scroll"]')
+      .evaluate((el) => (el.scrollLeft = 5 * PX_PER_SEC));
+    // Let the rAF-throttled scroll handler update the store playhead.
+    await page.waitForTimeout(100);
+    await expect(page.getByText(/^0:05\.0/)).toBeVisible();
+
     await page.getByRole("button", { name: "Split", exact: true }).click();
     await expect
       .poll(() => page.getByText(/^mobile-t/).count(), { timeout: 10_000 })
