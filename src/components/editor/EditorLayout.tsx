@@ -20,6 +20,8 @@ import ExportMonitor from "./ExportMonitor";
 import MobileTimeline from "./mobile/MobileTimeline";
 import MobileBottomToolbar from "./mobile/MobileBottomToolbar";
 import MobileToolPanel from "./mobile/MobileToolPanel";
+import MobileFileInput from "./mobile/MobileFileInput";
+import { MobileIcon } from "./mobile/MobileIcons";
 
 function Logo() {
   return (
@@ -40,6 +42,26 @@ export default function EditorLayout() {
   const undo = useEditorStore((s) => s.undo);
   const redo = useEditorStore((s) => s.redo);
   const isPlaying = useEditorStore((s) => s.isPlaying);
+  const clips = useEditorStore((s) => s.clips);
+
+  const pickVideo = () => {
+    const input = document.querySelector(
+      'input[type=file]'
+    ) as HTMLInputElement | null;
+    input?.click();
+  };
+
+  const pickAudio = () => {
+    const input = document.querySelector(
+      'input[type=file]'
+    ) as HTMLInputElement | null;
+    if (!input) return;
+    input.accept = "audio/*";
+    input.click();
+    setTimeout(() => {
+      input.accept = "video/*";
+    }, 0);
+  };
 
   if (!isMobile) {
     return (
@@ -91,10 +113,13 @@ export default function EditorLayout() {
   }
 
   return (
-    <div className="relative flex h-dvh flex-col bg-neutral-950 text-neutral-100 overflow-x-hidden">
+    <div className="grid h-dvh grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
       <CommandPalette />
 
-      {/* Top bar: close, resolution dropdown, Export. Nothing else. */}
+      {/* Single hidden file input for all mobile media import. */}
+      <MobileFileInput />
+
+      {/* Row 1: Top bar — close (X → /projects), resolution dropdown, Export. Nothing else. */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3">
         <button
           onClick={() => router.push("/projects")}
@@ -112,9 +137,26 @@ export default function EditorLayout() {
         </div>
       </header>
 
-      {/* Preview fills the middle; playback controls sit under it. */}
-      <section className="flex-1 min-h-0 overflow-hidden bg-neutral-900 p-2 relative">
+      {/* Row 2: Preview area — video canvas centered, aspect-ratio respected. */}
+      <section className="min-h-0 overflow-hidden bg-neutral-900 p-2 relative flex flex-col items-center justify-center">
         <PreviewPlayer />
+        {clips.length === 0 && (
+          <div className="flex flex-col items-center justify-center gap-3 p-6 text-neutral-500">
+            <MobileIcon size={48} className="text-neutral-700" name="add" />
+            <p className="text-sm font-medium">
+              {lang === "te" ? "వీడియోను امپోర్ట్ చేసుకోండి" : "Import a video"}
+            </p>
+            <button
+              onClick={pickVideo}
+              className="rounded bg-cyan-400 px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
+              aria-label="Import video"
+              title="Import video"
+            >
+              +
+            </button>
+          </div>
+        )}
+        {/* Playback controls directly under the preview. */}
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-2">
           <button
             onClick={() => {
@@ -157,23 +199,31 @@ export default function EditorLayout() {
         </div>
       </section>
 
-      {/* Timeline below the preview. */}
-      <MobileTimeline />
+      {/* Row 3: Timeline, fixed height 200px. */}
+      <MobileTimeline
+        pickVideo={pickVideo}
+        pickAudio={pickAudio}
+      />
 
-      {/* Bottom toolbar: root / clip / text / audio tools. */}
+      {/* Row 4: Bottom toolbar. */}
       <MobileBottomToolbar
         activeTool={activeTool}
         setActiveTool={setActiveTool}
         setPanelCollapsed={setPanelCollapsed}
+        pickVideo={pickVideo}
+        pickAudio={pickAudio}
       />
 
-      {/* Bottom panel: tool controls, max 35dvh, chevron collapses. */}
-      <MobileToolPanel
-        activeTool={activeTool}
-        setActiveTool={setActiveTool}
-        setPanelCollapsed={setPanelCollapsed}
-        panelCollapsed={panelCollapsed}
-      />
+      {/* Tool panel: only when a tool is open, positioned above the toolbar. */}
+      {activeTool && (
+        <div className="relative z-30">
+          <MobileToolPanel
+            activeTool={activeTool}
+            setActiveTool={setActiveTool}
+            setPanelCollapsed={setPanelCollapsed}
+          />
+        </div>
+      )}
     </div>
   );
 }

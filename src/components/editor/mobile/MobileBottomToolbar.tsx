@@ -1,6 +1,7 @@
 "use client";
 
 import { useEditorStore } from "../../../store/editorStore";
+import { useProjectStore } from "../../../store/projectStore";
 import { useUiStore } from "../../../store/uiStore";
 import { MobileIcon } from "./MobileIcons";
 
@@ -34,6 +35,8 @@ function labels(lang: "en" | "te") {
     style: lang === "te" ? "stail" : "Style",
     animation: lang === "te" ? "animeshan" : "Animation",
     fade: lang === "te" ? "feyid" : "Fade",
+    lock: lang === "te" ? "లాక్" : "Lock",
+    unlock: lang === "te" ? "అన్‌లాక్" : "Unlock",
   } as Record<string, string>;
 }
 
@@ -130,13 +133,19 @@ export default function MobileBottomToolbar({
   activeTool,
   setActiveTool,
   setPanelCollapsed,
+  pickVideo,
+  pickAudio,
 }: {
   activeTool: string | null;
   setActiveTool: (id: string | null) => void;
   setPanelCollapsed: (v: boolean) => void;
+  pickVideo: () => void;
+  pickAudio: () => void;
 }) {
   const lang = useUiStore((s) => s.lang);
   const lbl = labels(lang);
+  const locks = useProjectStore((s) => s.locks);
+  const toggleLock = useProjectStore((s) => s.toggleLock);
   const selectedSegmentId = useEditorStore((s) => s.selectedSegmentId);
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
@@ -194,7 +203,7 @@ export default function MobileBottomToolbar({
               >
                 <MobileIcon
                   name={icons[id] as Parameters<typeof MobileIcon>[0]["name"]}
-                  size={20}
+                  size={24}
                   className={`${active ? "text-cyan-400" : "text-neutral-400"} ${
                     active ? "animate-pulse" : ""
                   }`}
@@ -205,6 +214,38 @@ export default function MobileBottomToolbar({
               </button>
             );
           })}
+          {/* Import entry points on the root toolbar */}
+          {!selectedSegmentId && !selectedTextId && !selectedAudioId && (
+            <>
+              <button
+                onClick={pickVideo}
+                className="shrink-0 flex flex-col items-center gap-1 px-2 py-1.5 rounded min-w-[56px] bg-neutral-800/50 border border-transparent text-[10px] leading-tight"
+                aria-label="Import video"
+              >
+                <MobileIcon name="add" size={24} className="text-neutral-400" />
+                <span className="text-neutral-400">Import</span>
+              </button>
+              <button
+                onClick={pickAudio}
+                className="shrink-0 flex flex-col items-center gap-1 px-2 py-1.5 rounded min-w-[56px] bg-neutral-800/50 border border-transparent text-[10px] leading-tight"
+                aria-label="Add audio"
+              >
+                <MobileIcon name="audio" size={24} className="text-neutral-400" />
+                <span className="text-neutral-400">Audio</span>
+              </button>
+            </>
+          )}
+          {/* Lock toggles in an overflow menu (not on the timeline) */}
+          <div className="shrink-0 ml-2 flex items-center gap-1">
+            <button
+              onClick={() => toggleLock("video")}
+              className="rounded bg-neutral-800 px-2 py-1.5 text-[10px] text-neutral-300 hover:bg-neutral-700"
+              title={locks.video ? lbl.unlock : lbl.lock}
+              aria-label={locks.video ? "Unlock video" : "Lock video"}
+            >
+              {locks.video ? "🔓" : "🔒"}
+            </button>
+          </div>
         </div>
       </div>
     </nav>

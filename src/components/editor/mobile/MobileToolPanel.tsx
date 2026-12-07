@@ -24,7 +24,6 @@ type PanelProps = {
   activeTool: string | null;
   setActiveTool: (id: string | null) => void;
   setPanelCollapsed: (v: boolean) => void;
-  panelCollapsed: boolean;
 };
 
 function labels(lang: "en" | "te") {
@@ -52,8 +51,8 @@ export default function MobileToolPanel({
   activeTool,
   setActiveTool,
   setPanelCollapsed,
-  panelCollapsed,
 }: PanelProps) {
+  // Hooks must run unconditionally, before any early return.
   const [textValue, setTextValue] = useState("");
   const lang = useUiStore((s) => s.lang);
   const lbl = labels(lang);
@@ -75,22 +74,8 @@ export default function MobileToolPanel({
     ? texts.find((x) => x.id === selectedTextId)
     : undefined;
 
-  if (panelCollapsed) {
-    return (
-      <div
-        className="safe-bottom absolute inset-x-0 bottom-16 z-30 h-10 flex items-center justify-center border-t border-neutral-800 bg-neutral-950"
-      >
-        <button
-          onClick={() => setPanelCollapsed(false)}
-          className="rounded bg-neutral-800 px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-700 flex items-center gap-1"
-          aria-label={lbl.expand}
-        >
-          <MobileIcon name="chevron" size={16} className="text-neutral-400" />
-          <span className="text-neutral-300">{lbl.expand}</span>
-        </button>
-      </div>
-    );
-  }
+  // Panel is CLOSED by default: render nothing when no tool is active.
+  if (!activeTool) return null;
 
   return (
     <div
@@ -267,7 +252,7 @@ export default function MobileToolPanel({
         <div className="space-y-3 text-sm">
           <h2 className="font-semibold">Replace</h2>
           <p className="text-[11px] text-neutral-500">
-            Swap this clip’s source media from the library.
+            Swap this clip&rsquo;s source media from the library.
           </p>
         </div>
       )}
