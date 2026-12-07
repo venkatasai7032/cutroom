@@ -1,3 +1,5 @@
+"use client";
+
 import { useSyncExternalStore } from "react";
 
 export function useIsMobile(query = "(max-width: 767px)") {

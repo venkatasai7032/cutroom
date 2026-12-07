@@ -6,12 +6,10 @@ import EditorLayout from "../../components/editor/EditorLayout";
 import ProjectPersistence from "../../components/editor/ProjectPersistence";
 import PwaRegister from "../../components/editor/PwaRegister";
 import PluginBridge from "../../components/editor/PluginBridge";
-import HelpButton from "../../components/editor/HelpButton";
+import DesktopOnlyHelp from "../../components/editor/DesktopOnlyHelp";
 import DropImport from "../../components/editor/DropImport";
-import { useIsMobile } from "../../lib/useIsMobile";
 
 export default function EditorPage() {
-  const isMobile = useIsMobile();
   return (
     <>
       <AudioPlayback />
@@ -22,7 +20,7 @@ export default function EditorPage() {
       <PwaRegister />
       <PluginBridge />
       <EditorLayout />
-      {!isMobile && <HelpButton />}
+      <DesktopOnlyHelp />
       <DropImport />
     </>
   );
