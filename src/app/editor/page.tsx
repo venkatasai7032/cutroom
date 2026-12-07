@@ -6,7 +6,7 @@ import EditorLayout from "../../components/editor/EditorLayout";
 import ProjectPersistence from "../../components/editor/ProjectPersistence";
 import PwaRegister from "../../components/editor/PwaRegister";
 import PluginBridge from "../../components/editor/PluginBridge";
-import HelpButton from "../../components/editor/HelpButton";
+import DesktopOnlyHelp from "../../components/editor/DesktopOnlyHelp";
 import DropImport from "../../components/editor/DropImport";
 
 export default function EditorPage() {
@@ -20,7 +20,7 @@ export default function EditorPage() {
       <PwaRegister />
       <PluginBridge />
       <EditorLayout />
-      <HelpButton />
+      <DesktopOnlyHelp />
       <DropImport />
     </>
   );
