@@ -8,7 +8,6 @@ import { summariseHealth, type Health } from "../../lib/health";
 import { acceptFor, type MediaKind } from "../../lib/relink";
 import { formatBytes } from "../../lib/projects";
 import { useEditorStore } from "../../store/editorStore";
-import { useUiStore } from "../../store/uiStore";
 
 type Line = { tone: "ok" | "warn" | "bad"; text: string };
 
@@ -17,7 +16,6 @@ type Line = { tone: "ok" | "warn" | "bad"; text: string };
  * project moved to another browser, and offers a clean-up of leftovers.
  */
 export default function HealthPanel() {
-  const te = useUiStore((s) => s.lang) === "te";
   const clips = useEditorStore((s) => s.clips);
   const audioClips = useEditorStore((s) => s.audioClips);
   const overlayAssets = useEditorStore((s) => s.overlayAssets);
@@ -55,7 +53,7 @@ export default function HealthPanel() {
       const space = await storageUsage();
       setUsed(space.used);
     } catch {
-      setMsg(te ? "తనిఖీ కుదరలేదు." : "The check could not run.");
+      setMsg("The check could not run.");
     } finally {
       setBusy(false);
     }
@@ -68,7 +66,7 @@ export default function HealthPanel() {
   useEffect(() => {
     const t = setTimeout(() => void check(), 400);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [mediaCount]);
 
   const clean = async () => {
@@ -76,9 +74,9 @@ export default function HealthPanel() {
     try {
       await gcMedia();
       await check();
-      setMsg(te ? "ఖాళీ మీడియా తొలగించాం." : "Unused media removed.");
+      setMsg("Unused media removed.");
     } catch {
-      setMsg(te ? "శుభ్రం చేయలేకపోయాం." : "Could not clean up.");
+      setMsg("Could not clean up.");
     } finally {
       setBusy(false);
     }
@@ -88,58 +86,38 @@ export default function HealthPanel() {
     if (out.error === "not-found") {
       return {
         tone: "bad",
-        text: te ? "ఆ క్లిప్ ఇప్పుడు ప్రాజెక్ట్‌లో లేదు." : "That clip is no longer in the project.",
+        text: "That clip is no longer in the project.",
       };
     }
     if (out.error === "storage") {
       return {
         tone: "bad",
-        text: te
-          ? "ఫైల్ బ్రౌజర్‌లో దాచలేకపోయాం — స్థలం సరిపోతుందా చూడండి."
-          : "The file could not be saved here — is browser storage full?",
+        text: "The file could not be saved here — is browser storage full?",
       };
     }
     if (!out.check.ok) {
       const text =
         out.check.issue === "kind"
-          ? te
-            ? "ఈ ఫైల్ రకం సరిపోదు."
-            : "That file is the wrong kind of media."
+          ? "That file is the wrong kind of media."
           : out.check.issue === "empty"
-            ? te
-              ? "ఈ ఫైల్ తెరవలేకపోయాం."
-              : "This browser could not read that file."
-            : te
-              ? "ఫైల్ రకం గుర్తించలేకపోయాం."
-              : "That file type is not recognised.";
+            ? "This browser could not read that file."
+            : "That file type is not recognised.";
       return { tone: "bad", text };
     }
     const bits: string[] = [];
     if (out.check.shortfall > 0) {
-      bits.push(
-        te
-          ? `${out.check.shortfall.toFixed(1)} సెకన్లు తగ్గాయి`
-          : `${out.check.shortfall.toFixed(1)}s shorter`
-      );
+      bits.push(`${out.check.shortfall.toFixed(1)}s shorter`);
     }
     if (out.dropped) {
-      bits.push(
-        te
-          ? `${out.dropped} కట్‌లు తీసేశాం`
-          : `${out.dropped} cut${out.dropped === 1 ? "" : "s"} removed`
-      );
+      bits.push(`${out.dropped} cut${out.dropped === 1 ? "" : "s"} removed`);
     }
     if (out.trimmed) {
-      bits.push(
-        te
-          ? `${out.trimmed} కట్‌లు కుదించాం`
-          : `${out.trimmed} cut${out.trimmed === 1 ? "" : "s"} trimmed`
-      );
+      bits.push(`${out.trimmed} cut${out.trimmed === 1 ? "" : "s"} trimmed`);
     }
     if (out.check.notes.some((n) => n.code === "size")) {
-      bits.push(te ? "ఫ్రేమ్ ఆకారం మారింది" : "frame shape changed");
+      bits.push("frame shape changed");
     }
-    const head = te ? `${out.name} మళ్లీ లింక్ అయింది` : `${out.name} is linked again`;
+    const head = `${out.name} is linked again`;
     return {
       tone: bits.length ? "warn" : "ok",
       text: bits.length ? `${head} — ${bits.join(", ")}.` : `${head}.`,
@@ -185,15 +163,11 @@ export default function HealthPanel() {
       const linked = outcomes.filter((o) => o.ok).length;
       const failed = outcomes.filter((o) => !o.ok).length;
       const parts: string[] = [
-        te ? `${linked} ఫైల్‌లు లింక్ అయ్యాయి` : `${linked} file${linked === 1 ? "" : "s"} linked`,
+        `${linked} file${linked === 1 ? "" : "s"} linked`,
       ];
-      if (failed) parts.push(te ? `${failed} కుదరలేదు` : `${failed} did not match`);
+      if (failed) parts.push(`${failed} did not match`);
       if (unmatched.length) {
-        parts.push(
-          te
-            ? `${unmatched.length} కి ఫైల్ దొరకలేదు`
-            : `no file found for ${unmatched.length}`
-        );
+        parts.push(`no file found for ${unmatched.length}`);
       }
       setLine({ tone: linked ? (failed || unmatched.length ? "warn" : "ok") : "bad", text: `${parts.join(" — ")}.` });
       await check();
@@ -207,7 +181,7 @@ export default function HealthPanel() {
   return (
     <details className="rounded border border-neutral-800 px-2 py-1.5">
       <summary className="cursor-pointer text-xs font-semibold">
-        {te ? "ప్రాజెక్ట్ తనిఖీ" : "Project check"}
+        Project check
       </summary>
       <div className="mt-1.5 space-y-1">
         <input
@@ -228,17 +202,13 @@ export default function HealthPanel() {
           disabled={busy}
           className="w-full rounded bg-neutral-800 px-2 py-1 text-[11px] font-semibold hover:bg-neutral-700 disabled:opacity-50"
         >
-          {busy ? (te ? "చూస్తోంది…" : "Checking…") : te ? "🩺 మీడియా తనిఖీ" : "🩺 Check the media"}
+          {busy ? "Checking…" : "🩺 Check the media"}
         </button>
         {health && (
           <p className={`text-[11px] ${health.ok ? "text-emerald-300" : "text-amber-300"}`}>
             {health.ok
-              ? te
-                ? "అన్ని క్లిప్‌ల మీడియా ఉంది."
-                : "Every clip still has its media."
-              : te
-                ? `${health.missing.length} క్లిప్‌ల మీడియా కనిపించలేదు — ఫైల్ ఇచ్చి మళ్లీ లింక్ చేయండి.`
-                : `${health.missing.length} clip${health.missing.length === 1 ? "" : "s"} lost their media — pick the file to relink.`}
+              ? "Every clip still has its media."
+              : `${health.missing.length} clip${health.missing.length === 1 ? "" : "s"} lost their media — pick the file to relink.`}
           </p>
         )}
         {missing.length > 0 && health && (
@@ -252,9 +222,9 @@ export default function HealthPanel() {
                   onClick={() => pick(m.id, kindOf(m.id))}
                   disabled={busy}
                   className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
-                  title={te ? "ఈ ఫైల్‌ను మళ్లీ లింక్ చేయి" : "Relink this file"}
+                  title="Relink this file"
                 >
-                  🔗 {te ? "లింక్" : "relink"}
+                  🔗 relink
                 </button>
               </li>
             ))}
@@ -270,13 +240,9 @@ export default function HealthPanel() {
             }}
             disabled={busy}
             className="w-full rounded bg-amber-500/20 px-2 py-1 text-[10px] text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
-            title={
-              te
-                ? "అదే పేరుతో ఉన్న ఫైల్‌లను ఒకసారి ఎంచుకోండి"
-                : "Pick all the files at once — they are matched by name"
-            }
+            title="Pick all the files at once — they are matched by name"
           >
-            {te ? "📂 అన్నీ పేరుతో లింక్ చేయి" : "📂 Relink all by name"}
+            📂 Relink all by name
           </button>
         )}
         {line && (
@@ -295,22 +261,20 @@ export default function HealthPanel() {
         {health && health.orphans > 0 && (
           <div className="flex items-center gap-1">
             <span className="flex-1 text-[11px] text-neutral-400">
-              {te
-                ? `${health.orphans} ఉపయోగించని ఫైల్‌లు`
-                : `${health.orphans} unused file${health.orphans === 1 ? "" : "s"}`}
+            {`${health.orphans} unused file${health.orphans === 1 ? "" : "s"}`}
             </span>
             <button
               onClick={() => void clean()}
               disabled={busy}
               className="rounded bg-cyan-500/20 px-2 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
             >
-              {te ? "శుభ్రం చేయి" : "Clean up"}
+              Clean up
             </button>
           </div>
         )}
         {used !== null && (
           <p className="text-[10px] text-neutral-500">
-            {te ? "ఈ బ్రౌజర్‌లో వాడిన స్థలం" : "Used in this browser"}: {formatBytes(used)}
+            Used in this browser: {formatBytes(used)}
           </p>
         )}
         {msg && <p className="text-[11px] text-cyan-300">{msg}</p>}

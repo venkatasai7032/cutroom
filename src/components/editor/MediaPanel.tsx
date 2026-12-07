@@ -45,8 +45,6 @@ import VersionPanel from "./VersionPanel";
 import LookLibrary from "./LookLibrary";
 import HighlightButton from "./HighlightButton";
 import ProjectBackup from "./ProjectBackup";
-import { useUiStore } from "../../store/uiStore";
-import { t } from "../../lib/i18n";
 import MediaSearch from "./MediaSearch";
 
 type Meta = { duration: number; width: number; height: number };
@@ -80,7 +78,6 @@ function readAudioDuration(url: string): Promise<number> {
 export default function MediaPanel() {
   const videoInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
-  const lang = useUiStore((s) => s.lang);
   const clips = useEditorStore((s) => s.clips);
   const addClip = useEditorStore((s) => s.addClip);
   const addAudio = useEditorStore((s) => s.addAudio);
@@ -133,13 +130,13 @@ export default function MediaPanel() {
         onClick={() => videoInput.current?.click()}
         className="rounded bg-cyan-400 px-3 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
       >
-        + {t(lang, "importVideo")}
+        + Import video
       </button>
       <button
         onClick={() => audioInput.current?.click()}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
-        + {t(lang, "addMusic")}
+        + Add music
       </button>
       <LibraryPanel />
       <StorageMeter />
@@ -196,14 +193,14 @@ export default function MediaPanel() {
             <span className="ml-2 flex items-center gap-2 text-neutral-400">
               {fmtTime(c.duration)}
               <button
-                title={t(lang, "addToTimeline")}
+                title="Add to timeline"
                 onClick={() => addToTimeline(c.id)}
                 className="rounded bg-neutral-800 px-2 hover:text-cyan-400"
               >
                 +
               </button>
               <button
-                title={t(lang, "remove")}
+                title="Remove"
                 onClick={() => removeClip(c.id)}
                 className="hover:text-red-400"
               >

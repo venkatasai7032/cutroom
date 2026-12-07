@@ -10,9 +10,7 @@ import PreviewPlayer from "./PreviewPlayer";
 import PropertiesPanel from "./PropertiesPanel";
 import Timeline from "./Timeline";
 import { useIsMobile } from "../../lib/useIsMobile";
-import { useUiStore } from "../../store/uiStore";
 import { useEditorStore } from "../../store/editorStore";
-import LangToggle from "./LangToggle";
 import CommandPalette from "./CommandPalette";
 import ProjectTitle from "./ProjectTitle";
 import ExportMonitor from "./ExportMonitor";
@@ -34,9 +32,8 @@ function Logo() {
 export default function EditorLayout() {
   const isMobile = useIsMobile();
   const router = useRouter();
-  const lang = useUiStore((s) => s.lang);
   // Mobile shell state.
-  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const [, setPanelCollapsed] = useState(false);
   const [activeTool, setActiveTool] = useState<string | null>(null);
   const togglePlay = useEditorStore((s) => s.togglePlay);
   const undo = useEditorStore((s) => s.undo);
@@ -85,9 +82,8 @@ export default function EditorLayout() {
               className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-300 hover:border-cyan-400 hover:text-cyan-300"
               title="All projects"
             >
-              {lang === "te" ? "ప్రాజెక్ట్‌లు" : "Projects"}
+              Projects
             </Link>
-            <LangToggle />
             <AspectSelect />
             <ExportButton />
           </div>
@@ -144,7 +140,7 @@ export default function EditorLayout() {
           <div className="flex flex-col items-center justify-center gap-3 p-6 text-neutral-500">
             <MobileIcon size={48} className="text-neutral-700" name="add" />
             <p className="text-sm font-medium">
-              {lang === "te" ? "వీడియోను امپోర్ట్ చేసుకోండి" : "Import a video"}
+              Import a video
             </p>
             <button
               onClick={pickVideo}

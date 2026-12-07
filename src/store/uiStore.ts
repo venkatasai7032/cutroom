@@ -1,10 +1,8 @@
 "use client";
 
 import { create } from "zustand";
-import type { Lang } from "../lib/i18n";
 import { DEFAULT_BINDINGS, type ActionId, type Bindings } from "../lib/shortcuts";
 
-const KEY = "cutroom-lang";
 const KEYS = "cutroom-keys";
 
 function readBindings(): Bindings {
@@ -27,10 +25,8 @@ function writeBindings(bindings: Bindings) {
 }
 
 type UiState = {
-  lang: Lang;
   /** True once the stored language has been read on the client. */
   ready: boolean;
-  setLang: (lang: Lang) => void;
   /** Composition guides drawn over the preview. */
   guides: "none" | "thirds" | "safe" | "both";
   setGuides: (g: "none" | "thirds" | "safe" | "both") => void;
@@ -50,16 +46,7 @@ type UiState = {
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
 export const useUiStore = create<UiState>((set) => ({
-  lang: "en",
   ready: false,
-  setLang: (lang) => {
-    set({ lang });
-    try {
-      localStorage.setItem(KEY, lang);
-    } catch {
-      // storage is optional
-    }
-  },
   guides: "none",
   setGuides: (guides) => {
     set({ guides });
@@ -94,13 +81,11 @@ export const useUiStore = create<UiState>((set) => ({
   },
   hydrate: () => {
     try {
-      const stored = localStorage.getItem(KEY);
       const bindings = readBindings();
       const g = localStorage.getItem("cutroom-guides");
       const guides =
         g === "thirds" || g === "safe" || g === "both" ? g : "none";
-      if (stored === "te" || stored === "en") set({ lang: stored, ready: true, bindings, guides });
-      else set({ ready: true, bindings, guides });
+      set({ ready: true, bindings, guides });
     } catch {
       set({ ready: true });
     }

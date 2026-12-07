@@ -2,43 +2,42 @@
 
 import { useEditorStore } from "../../../store/editorStore";
 import { useProjectStore } from "../../../store/projectStore";
-import { useUiStore } from "../../../store/uiStore";
 import { MobileIcon } from "./MobileIcons";
 
-function labels(lang: "en" | "te") {
+function labels() {
   return {
-    edit: lang === "te" ? "ఎడిట్" : "Edit",
-    audio: lang === "te" ? "ఆడియో" : "Audio",
-    text: lang === "te" ? "టెక్స్ట్" : "Text",
-    effects: lang === "te" ? "ఎఫెక్ట్స్" : "Effects",
-    overlay: lang === "te" ? "ఓవర్‌లే" : "Overlay",
-    captions: lang === "te" ? "క్యాప్షన్స్" : "Captions",
-    filters: lang === "te" ? "ఫిల్టర్స్" : "Filters",
-    adjust: lang === "te" ? "అడ్జస్ట్" : "Adjust",
-    stickers: lang === "te" ? "స్టికర్స్" : "Stickers",
-    aspect: lang === "te" ? "asaratio" : "Aspect ratio",
-    background: lang === "te" ? "pakka ground" : "Background",
-    split: lang === "te" ? "కత్తిరించు" : "Split",
-    volume: lang === "te" ? "శబ్దం" : "Volume",
-    speed: lang === "te" ? "వేగం" : "Speed",
-    animations: lang === "te" ? "అనిమేషన్స్" : "Animations",
-    delete: lang === "te" ? "తొలగించు" : "Delete",
-    duplicate: lang === "te" ? "నకిలీ" : "Duplicate",
-    mute: lang === "te" ? "మూట్" : "Mute",
-    unmute: lang === "te" ? "అన్‌మూట్" : "Unmute",
-    replace: lang === "te" ? "మర్చు" : "Replace",
-    crop: lang === "te" ? "క్రాప్" : "Crop",
-    reverse: lang === "te" ? "రివర్స్" : "Reverse",
-    opacity: lang === "te" ? "ఒపాసిటీ" : "Opacity",
-    removebg: lang === "te" ? "bgi teesiveyu" : "Remove BG",
-    autoreframe: lang === "te" ? "auto reframe" : "Auto reframe",
-    beauty: lang === "te" ? "biyty" : "Beauty",
-    editText: lang === "te" ? "Texth edit" : "Edit text",
-    style: lang === "te" ? "stail" : "Style",
-    animation: lang === "te" ? "animeshan" : "Animation",
-    fade: lang === "te" ? "feyid" : "Fade",
-    lock: lang === "te" ? "లాక్" : "Lock",
-    unlock: lang === "te" ? "అన్‌లాక్" : "Unlock",
+    edit: "Edit",
+    audio: "Audio",
+    text: "Text",
+    effects: "Effects",
+    overlay: "Overlay",
+    captions: "Captions",
+    filters: "Filters",
+    adjust: "Adjust",
+    stickers: "Stickers",
+    aspect: "Aspect ratio",
+    background: "Background",
+    split: "Split",
+    volume: "Volume",
+    speed: "Speed",
+    animations: "Animations",
+    delete: "Delete",
+    duplicate: "Duplicate",
+    mute: "Mute",
+    unmute: "Unmute",
+    replace: "Replace",
+    crop: "Crop",
+    reverse: "Reverse",
+    opacity: "Opacity",
+    removebg: "Remove BG",
+    autoreframe: "Auto reframe",
+    beauty: "Beauty",
+    editText: "Edit text",
+    style: "Style",
+    animation: "Animation",
+    fade: "Fade",
+    lock: "Lock",
+    unlock: "Unlock",
   } as Record<string, string>;
 }
 
@@ -145,8 +144,7 @@ export default function MobileBottomToolbar({
   pickVideo: () => void;
   pickAudio: () => void;
 }) {
-  const lang = useUiStore((s) => s.lang);
-  const lbl = labels(lang);
+  const lbl = labels();
   const locks = useProjectStore((s) => s.locks);
   const toggleLock = useProjectStore((s) => s.toggleLock);
   const selectedSegmentId = useEditorStore((s) => s.selectedSegmentId);

@@ -2,10 +2,13 @@
 
 import { useEffect } from "react";
 import { useInstallPrompt } from "../../lib/useInstallPrompt";
+import { useIsMobile } from "../../lib/useIsMobile";
 
-/** Registers the service worker and offers an install button once Chrome says yes. */
+/** Registers the service worker and offers an install button once Chrome says yes.
+ *  Hidden on mobile editor — the landing + Projects pages keep their own install prompt. */
 export default function PwaRegister() {
   const { prompt, installed } = useInstallPrompt();
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -13,7 +16,7 @@ export default function PwaRegister() {
     }
   }, []);
 
-  if (installed || !prompt) return null;
+  if (isMobile || installed || !prompt) return null;
 
   return (
     <button

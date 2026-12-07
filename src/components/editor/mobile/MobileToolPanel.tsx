@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useEditorStore } from "../../../store/editorStore";
-import { useUiStore } from "../../../store/uiStore";
 import { MobileIcon } from "./MobileIcons";
 
 // Reused desktop panels / controls, dropped into the mobile bottom panel.
@@ -26,24 +25,24 @@ type PanelProps = {
   setPanelCollapsed: (v: boolean) => void;
 };
 
-function labels(lang: "en" | "te") {
+function labels() {
   return {
-    audio: lang === "te" ? "Audio" : "Audio",
-    editText: lang === "te" ? "Edit text" : "Edit text",
-    style: lang === "te" ? "Style" : "Style",
-    animation: lang === "te" ? "Animation" : "Animation",
-    split: lang === "te" ? "Split" : "Split",
-    volume: lang === "te" ? "Volume" : "Volume",
-    speed: lang === "te" ? "Speed" : "Speed",
-    delete: lang === "te" ? "Delete" : "Delete",
-    duplicate: lang === "te" ? "Duplicate" : "Duplicate",
-    reverse: lang === "te" ? "Reverse" : "Reverse",
-    beauty: lang === "te" ? "Beauty" : "Beauty",
-    fade: lang === "te" ? "Fade" : "Fade",
-    autoreframe: lang === "te" ? "Auto reframe" : "Auto reframe",
-    collapse: lang === "te" ? "Collapse" : "Collapse",
-    expand: lang === "te" ? "Expand" : "Expand",
-    close: lang === "te" ? "Close" : "Close",
+    audio: "Audio",
+    editText: "Edit text",
+    style: "Style",
+    animation: "Animation",
+    split: "Split",
+    volume: "Volume",
+    speed: "Speed",
+    delete: "Delete",
+    duplicate: "Duplicate",
+    reverse: "Reverse",
+    beauty: "Beauty",
+    fade: "Fade",
+    autoreframe: "Auto reframe",
+    collapse: "Collapse",
+    expand: "Expand",
+    close: "Close",
   } as Record<string, string>;
 }
 
@@ -54,8 +53,7 @@ export default function MobileToolPanel({
 }: PanelProps) {
   // Hooks must run unconditionally, before any early return.
   const [textValue, setTextValue] = useState("");
-  const lang = useUiStore((s) => s.lang);
-  const lbl = labels(lang);
+  const lbl = labels();
   const selectedSegmentId = useEditorStore((s) => s.selectedSegmentId);
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const setVolume = useEditorStore((s) => s.setVolume);

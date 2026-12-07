@@ -3,8 +3,6 @@
 import { create } from "zustand";
 import { exportGif, exportProject, type FastPathStats } from "../engine/exporter";
 import { useEditorStore } from "./editorStore";
-import { useUiStore } from "./uiStore";
-import { t } from "../lib/i18n";
 
 /** localStorage key for the experimental fast-path toggle. */
 const FAST_PATH_KEY = "cutroom.fastPathExport";
@@ -95,7 +93,6 @@ export const useExportStore = create<ExportState>((set, get) => ({
     if (prev) URL.revokeObjectURL(prev);
     cancelled = false;
     paused = false;
-    const lang = useUiStore.getState().lang;
     set({
       running: true,
       progress: 0,
@@ -149,7 +146,7 @@ export const useExportStore = create<ExportState>((set, get) => ({
           blob = result;
         }
         const warningText =
-          audioWarning !== undefined ? t(lang, "audioNoSound") : "";
+          audioWarning !== undefined ? "Audio could not be encoded on this browser. The file has no sound." : "";
         if (blob) {
           const url = URL.createObjectURL(blob);
           set({

@@ -3,13 +3,10 @@
 import { useEffect, useState } from "react";
 import { thumbFor } from "../../engine/thumbs";
 import { useEditorStore } from "../../store/editorStore";
-import { useUiStore } from "../../store/uiStore";
 import { segDur } from "../../lib/timeline";
 
 /** Frame-by-frame strip of the timeline; drag a card to reorder the edit. */
 export default function StoryboardPanel() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const moveSegment = useEditorStore((s) => s.moveSegment);
@@ -37,7 +34,7 @@ export default function StoryboardPanel() {
   return (
     <details className="rounded border border-neutral-800 p-2">
       <summary className="cursor-pointer font-semibold">
-        {te ? "🎞️ స్టోరీబోర్డ్" : "🎞️ Storyboard"}
+        🎞️ Storyboard
         <span className="ml-1 text-[11px] font-normal text-neutral-500">{timeline.length}</span>
       </summary>
       <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -83,9 +80,7 @@ export default function StoryboardPanel() {
         })}
       </div>
       <p className="mt-1 text-[10px] leading-snug text-neutral-600">
-        {te
-          ? "కార్డ్‌ను లాగి క్రమం మార్చండి, నొక్కి క్లిప్‌ను ఎంచుకోండి."
-          : "Drag a card to reorder; click to select that clip."}
+        Drag a card to reorder; click to select that clip.
       </p>
     </details>
   );

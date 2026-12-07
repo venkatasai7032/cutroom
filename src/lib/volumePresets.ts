@@ -7,7 +7,6 @@ import { normalizeVolumeKeys, type VolumeKey } from "./volumeCurve.ts";
 export type VolumePreset = {
   id: string;
   label: string;
-  labelTe: string;
   keys: VolumeKey[];
 };
 
@@ -15,19 +14,16 @@ export const VOLUME_PRESETS: VolumePreset[] = [
   {
     id: "fade-in",
     label: "Fade in",
-    labelTe: "ఫేడ్ ఇన్",
     keys: [{ u: 0, gain: 0 }, { u: 0.25, gain: 1 }],
   },
   {
     id: "fade-out",
     label: "Fade out",
-    labelTe: "ఫేడ్ అవుట్",
     keys: [{ u: 0.75, gain: 1 }, { u: 1, gain: 0 }],
   },
   {
     id: "fade-both",
     label: "Fade both",
-    labelTe: "రెండు వైపులా",
     keys: [
       { u: 0, gain: 0 },
       { u: 0.2, gain: 1 },
@@ -38,7 +34,6 @@ export const VOLUME_PRESETS: VolumePreset[] = [
   {
     id: "duck-middle",
     label: "Dip middle",
-    labelTe: "మధ్యలో డక్",
     keys: [
       { u: 0, gain: 1 },
       { u: 0.45, gain: 1 },
@@ -50,13 +45,11 @@ export const VOLUME_PRESETS: VolumePreset[] = [
   {
     id: "swell",
     label: "Swell",
-    labelTe: "స్వెల్",
     keys: [{ u: 0, gain: 0.35 }, { u: 1, gain: 1 }],
   },
   {
     id: "punch",
     label: "Punch",
-    labelTe: "పంచ్",
     keys: [
       { u: 0, gain: 0 },
       { u: 0.04, gain: 1 },

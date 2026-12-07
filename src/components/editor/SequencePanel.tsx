@@ -11,15 +11,12 @@ import {
 import { useEditorStore } from "../../store/editorStore";
 import { formatDuration } from "../../lib/projects";
 import { seqGroups } from "../../lib/sequenceLink";
-import { useUiStore } from "../../store/uiStore";
 
 /**
  * Reuse a finished project as a sequence: drop another project's timeline into
  * this one as a single named group, which can be moved or removed in one step.
  */
 export default function SequencePanel() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<{ id: string; name: string; duration: number }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -35,12 +32,8 @@ export default function SequencePanel() {
       const res = await saveSelectionAsProject(g.segmentIds, g.name);
       setMsg(
         res.ok
-          ? te
-            ? `“${res.name}” ప్రాజెక్ట్‌గా సేవ్ అయింది — లైబ్రరీలో చూడండి.`
-            : `Saved “${res.name}” to the library.`
-          : te
-            ? `సేవ్ కాలేదు: ${res.error ?? "?"}`
-            : `Could not save: ${res.error ?? "?"}`
+          ? `Saved “${res.name}” to the library.`
+          : `Could not save: ${res.error ?? "?"}`
       );
     } finally {
       setBusy(false);
@@ -49,17 +42,13 @@ export default function SequencePanel() {
 
   const refresh = async (g: { id: string; name: string }) => {
     setBusy(true);
-    setMsg(te ? "మూలం నుంచి చదువుతోంది…" : "Reading the source again…");
+    setMsg("Reading the source again…");
     try {
       const res = await refreshSequence(g.id);
       setMsg(
         res.ok
-          ? te
-            ? `“${res.name}” నవీకరించాం — ${res.added} కట్‌లు, ${formatDuration(res.duration ?? 0)}.`
-            : `Refreshed “${res.name}” — ${res.added} cut${res.added === 1 ? "" : "s"}, ${formatDuration(res.duration ?? 0)}.`
-          : te
-            ? `నవీకరించలేకపోయాం: ${res.error ?? "?"}`
-            : `Could not refresh: ${res.error ?? "?"}`
+          ? `Refreshed “${res.name}” — ${res.added} cut${res.added === 1 ? "" : "s"}, ${formatDuration(res.duration ?? 0)}.`
+          : `Could not refresh: ${res.error ?? "?"}`
       );
     } finally {
       setBusy(false);
@@ -82,17 +71,13 @@ export default function SequencePanel() {
 
   const insert = async (id: string) => {
     setBusy(true);
-    setMsg(te ? "ఇన్సర్ట్ అవుతోంది…" : "Inserting…");
+    setMsg("Inserting…");
     try {
       const res = await insertProjectSequence(id);
       setMsg(
         res.ok
-          ? te
-            ? `“${res.name}” — ${res.clips} క్లిప్‌లు, ${formatDuration(res.duration)} చేర్చాం (⛓ లింక్ అయింది).`
-            : `Added “${res.name}” — ${res.clips} clips, ${formatDuration(res.duration)}, ⛓ linked.`
-          : te
-            ? `కుదరలేదు: ${res.error ?? "unknown"}`
-            : `Could not insert: ${res.error ?? "unknown"}`
+          ? `Added “${res.name}” — ${res.clips} clips, ${formatDuration(res.duration)}, ⛓ linked.`
+          : `Could not insert: ${res.error ?? "unknown"}`
       );
       if (res.ok) await load();
     } finally {
@@ -111,14 +96,12 @@ export default function SequencePanel() {
       className="rounded border border-neutral-800 px-2 py-1.5"
     >
       <summary className="cursor-pointer text-xs font-semibold">
-        {te ? "సీక్వెన్స్‌గా ప్రాజెక్ట్ చేర్చు" : "Insert a project as a sequence"}
+        Insert a project as a sequence
       </summary>
       <div className="mt-1.5 space-y-1">
         {rows.length === 0 ? (
           <p className="text-[11px] text-neutral-500">
-            {te
-              ? "ఇంకా వేరే ప్రాజెక్ట్‌లు లేవు. ఒక ప్రాజెక్ట్ సేవ్ చేసి మళ్లీ ప్రయత్నించండి."
-              : "No other projects yet. Save one first, then try again."}
+            No other projects yet. Save one first, then try again.
           </p>
         ) : (
           rows.map((r) => (
@@ -139,7 +122,7 @@ export default function SequencePanel() {
         {groups.length > 0 && (
           <div className="space-y-1 border-t border-neutral-800 pt-1">
             <p className="text-[10px] font-semibold text-neutral-300">
-              {te ? "ఈ టైమ్‌లైన్ సీక్వెన్స్‌లు" : "Sequences in this timeline"}
+              Sequences in this timeline
             </p>
             {groups.map((g) => (
               <div
@@ -166,11 +149,7 @@ export default function SequencePanel() {
                     disabled={busy}
                     onClick={() => void refresh(g)}
                     className="shrink-0 rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30 disabled:opacity-50"
-                    title={
-                      te
-                        ? "మూల ప్రాజెక్ట్ మారిందా? ఇక్కడే నవీకరించండి"
-                        : "Re-read the source project in place"
-                    }
+                    title="Re-read the source project in place"
                   >
                     ⟳
                   </button>
@@ -180,9 +159,7 @@ export default function SequencePanel() {
           </div>
         )}
         <p className="text-[10px] leading-snug text-neutral-500">
-          {te
-            ? "ప్రాజెక్ట్ ఒక పేరున్న గ్రూప్‌గా చేరుతుంది. ⛓ గ్రూప్‌లను ⟳ తో మూలం నుంచి ఇక్కడే నవీకరించవచ్చు."
-            : "It arrives as one named group. Linked (⛓) runs can be refreshed in place with ⟳."}
+        It arrives as one named group. Linked (⛓) runs can be refreshed in place with ⟳.
         </p>
         {msg && <p className="text-[11px] text-cyan-300">{msg}</p>}
       </div>

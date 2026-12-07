@@ -15,7 +15,7 @@ export default function PrivacyPage() {
         </Link>
         <h1 className="mt-4 text-2xl font-bold">Privacy Policy</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          గోప్యతా విధానం · Last updated: December 2026
+          Privacy Policy · Last updated: December 2026
         </p>
 
         <section className="mt-8 space-y-6 text-sm leading-relaxed text-neutral-300">
@@ -29,10 +29,6 @@ export default function PrivacyPage() {
               browser&apos;s IndexedDB storage, or the app&apos;s private
               storage). Nothing is uploaded to any server, and we have no
               server to upload to.
-            </p>
-            <p className="mt-1">
-              మీ వీడియోలు, చిత్రాలు, ఆడియో, ప్రాజెక్టులు మీ పరికరంలోనే ఉంటాయి.
-              ఏదీ సర్వర్‌కు అప్‌లోడ్ కాదు.
             </p>
           </div>
 
@@ -95,9 +91,6 @@ export default function PrivacyPage() {
               inference.
             </p>
             <p className="mt-1 text-neutral-400">
-              AI ఫీచర్లు (క్యాప్షన్స్, బ్యాక్‌గ్రౌండ్ రిమూవల్, క్లిప్ సెర్చ్) మొదటిసారి వాడినప్పుడు మాత్రమే
-              Hugging Face నుండి మోడల్స్ మీ ఫోన్‌లో డౌన్‌లోడ్ అవుతాయి. ఆ తర్వాత ఆఫ్‌లైన్‌లో పనిచేస్తాయి;
-              మీ వీడియోలు లేదా వ్యక్తిగత డేటా ఎక్కడికీ పంపబడదు.
             </p>
           </div>
         </section>

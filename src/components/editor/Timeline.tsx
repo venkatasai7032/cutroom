@@ -26,7 +26,6 @@ import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
 import { useProjectStore } from "../../store/projectStore";
 import { useUiStore } from "../../store/uiStore";
-import { t as tr } from "../../lib/i18n";
 import { formatCombo } from "../../lib/shortcuts";
 import { findAction } from "../../lib/shortcuts";
 
@@ -88,7 +87,6 @@ function nearestSnap(
 }
 
 export default function Timeline() {
-  const lang = useUiStore((s) => s.lang);
   const bindings = useUiStore((s) => s.bindings);
   const [pps, setPps] = useState(60);
   const [snapAt, setSnapAt] = useState<number | null>(null);
@@ -537,16 +535,16 @@ export default function Timeline() {
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-800 px-2 py-1.5 text-sm md:py-2">
         <button onClick={togglePlay} className={btn} title={hint(isPlaying ? "Pause" : "Play", "play")}>
-          {isPlaying ? tr(lang, "pause") : tr(lang, "play")}
+          {isPlaying ? "Pause" : "Play"}
         </button>
         <button onClick={splitAtPlayhead} className={btn} title={hint("Split at playhead", "split")}>
-          {tr(lang, "split")}
+          Split
         </button>
         <button onClick={addText} disabled={total === 0} className={btn} title={hint("Add text", "text")}>
-          + {tr(lang, "text")}
+          + Text
         </button>
         <button onClick={toggleRecord} className={isRecording ? recBtn : btn}>
-          {isRecording ? tr(lang, "stopRec") : tr(lang, "voice")}
+          {isRecording ? "Stop" : "Voice"}
         </button>
         <button
           onClick={duplicateSelected}
@@ -559,7 +557,7 @@ export default function Timeline() {
           className={btn}
           title={hint("Duplicate", "duplicate")}
         >
-          {tr(lang, "duplicate")}
+          Duplicate
         </button>
         <button onClick={copySelected} className={btn} title={hint("Copy", "copy")}>
           Copy
@@ -580,13 +578,13 @@ export default function Timeline() {
           className={btn}
           title={hint("Delete", "delete")}
         >
-          {tr(lang, "del")}
+          Delete
         </button>
         <button onClick={undo} disabled={!canUndo} className={btn} title={hint("Undo", "undo")}>
-          {tr(lang, "undo")}
+          Undo
         </button>
         <button onClick={redo} disabled={!canRedo} className={btn} title={hint("Redo", "redo")}>
-          {tr(lang, "redo")}
+          Redo
         </button>
         {lockChip("video", "V")}
         {lockChip("music", "A")}
@@ -601,7 +599,7 @@ export default function Timeline() {
         )}
         {markers.length > 0 && (
           <span className="shrink-0 rounded bg-fuchsia-400/15 px-1.5 py-0.5 text-[11px] font-semibold text-fuchsia-300">
-            {markers.length} {tr(lang, "scenes")}
+            {markers.length} scenes
           </span>
         )}
         <button
@@ -616,7 +614,7 @@ export default function Timeline() {
             −
           </button>
           <button onClick={fitToWindow} className={btn} title="Fit whole timeline">
-            {tr(lang, "fit")}
+            Fit
           </button>
           <button onClick={() => setPps((p) => Math.min(400, p * 1.3))} className={btn}>
             +
@@ -627,7 +625,7 @@ export default function Timeline() {
       <div ref={scrollRef} className="flex-1 overflow-x-auto overflow-y-auto">
         {timeline.length === 0 ? (
           <p className="p-4 text-sm text-neutral-500">
-            {tr(lang, "importFirst")}
+            Import first
           </p>
         ) : (
           <div

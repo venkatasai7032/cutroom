@@ -25,8 +25,7 @@ import StabilizeButton from "./StabilizeButton";
 import AutoReframeButton from "./AutoReframeButton";
 import { segStartOf } from "../../lib/xform";
 import { resolveOverlay } from "../../lib/animation";
-import { useUiStore } from "../../store/uiStore";
-import { t } from "../../lib/i18n";
+
 
 const FONTS = [
   { label: "Arial", value: "Arial, sans-serif" },
@@ -89,7 +88,6 @@ export default function PropertiesPanel() {
   const ungroupSelected = useEditorStore((s) => s.ungroupSelected);
   const renameGroup = useEditorStore((s) => s.renameGroup);
   const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
-  const lang = useUiStore((s) => s.lang);
   const multiCount =
     selectedIds.length + (seg && !selectedIds.includes(seg.id) ? 1 : 0);
 
@@ -668,7 +666,7 @@ export default function PropertiesPanel() {
     <div className="space-y-4 text-sm">
       <h2 className="font-semibold">Properties</h2>
       {!seg ? (
-        <p className="text-neutral-500">{t(lang, "selectHint")}</p>
+        <p className="text-neutral-500">Select a clip, text or audio on the timeline</p>
       ) : (
         <>
           <div>
@@ -732,7 +730,7 @@ export default function PropertiesPanel() {
                   }}
                   className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
                 >
-                  {p.labelTe}
+                  {p.label}
                 </button>
               ))}
               <button
@@ -740,12 +738,12 @@ export default function PropertiesPanel() {
                   const preset = JL_PRESETS[2];
                   beginEdit();
                   applyOverlapsToAll(preset.lead, preset.tail);
-                  setJlMsg("పోడ్‌క్యాస్ట్ జాయిన్స్ అన్ని కట్స్‌కి వర్తించాయి.");
+                  setJlMsg("Podcast overlap applied to every cut.");
                 }}
                 className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
                 title="Set the podcast overlap on every cut in the timeline"
               >
-                ⇄ అన్ని కట్స్‌కి
+                ⇄ All cuts
               </button>
             </div>
             {jlMsg && <p className="mt-1 text-[10px] text-cyan-300">{jlMsg}</p>}

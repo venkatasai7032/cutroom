@@ -43,10 +43,8 @@ export function parseCustomRecipes(raw: string | null): Recipe[] {
     out.push({
       id: r.id,
       label,
-      labelTe: typeof r.labelTe === "string" && r.labelTe ? r.labelTe : label,
       icon: typeof r.icon === "string" && r.icon ? r.icon.slice(0, 4) : "⭐",
       blurb: typeof r.blurb === "string" ? r.blurb.slice(0, 120) : "Saved template",
-      blurbTe: typeof r.blurbTe === "string" ? r.blurbTe.slice(0, 120) : "సేవ్ చేసిన టెంప్లేట్",
       aspect: aspect as Recipe["aspect"],
       fx: r.fx ? sanitizeFx(r.fx as Record<string, never>) : undefined,
       transition:

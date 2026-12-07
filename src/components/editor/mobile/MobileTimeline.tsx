@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditorStore } from "../../../store/editorStore";
-import { useUiStore } from "../../../store/uiStore";
 import { segDur, totalDuration, fmtTime } from "../../../lib/timeline";
 import { MobileIcon } from "./MobileIcons";
 
@@ -16,7 +15,6 @@ export default function MobileTimeline({
   pickVideo: () => void;
   pickAudio: () => void;
 }) {
-  const lang = useUiStore((s) => s.lang);
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const audioClips = useEditorStore((s) => s.audioClips);
@@ -277,7 +275,7 @@ export default function MobileTimeline({
                     title="Add audio"
                     aria-label="Add audio"
                   >
-                    + {lang === "te" ? "సంగీతం" : "Add audio"}
+                    + Add audio
                   </button>
                 </div>
 

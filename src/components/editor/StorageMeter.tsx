@@ -4,12 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { storageUsage } from "../../engine/persist";
 import { formatBytes } from "../../lib/projects";
-import { useUiStore } from "../../store/uiStore";
 
 /** Warns before the browser refuses to save, and points at the project list. */
 export default function StorageMeter() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
   const [usage, setUsage] = useState<{ used: number; quota: number } | null>(null);
 
   useEffect(() => {
@@ -27,7 +24,7 @@ export default function StorageMeter() {
   return (
     <div className="rounded border border-amber-400/30 bg-amber-400/5 p-2">
       <p className="text-[11px] font-semibold text-amber-200">
-        {te ? "స్టోరేజ్ నిండుతోంది" : "Storage is filling up"} · {formatBytes(usage.used)} /{" "}
+        Storage is filling up · {formatBytes(usage.used)} /{" "}
         {formatBytes(usage.quota)}
       </p>
       <div className="mt-1 h-1 overflow-hidden rounded-full bg-neutral-800">
@@ -37,7 +34,7 @@ export default function StorageMeter() {
         href="/projects"
         className="mt-1 inline-block text-[11px] text-amber-200 underline hover:text-amber-100"
       >
-        {te ? "ప్రాజెక్ట్‌లను నిర్వహించండి" : "Manage projects"}
+        Manage projects
       </Link>
     </div>
   );

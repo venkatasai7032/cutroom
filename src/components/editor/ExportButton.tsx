@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { exportAudioOnly, exportAudioStems } from "../../engine/audioExport";
-import { t } from "../../lib/i18n";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { bitrateFor, exportFileName, QUALITIES, type QualityId } from "../../lib/exportQuality";
@@ -65,7 +64,6 @@ function dimsFor(shortSide: number, ratio: number) {
 }
 
 export default function ExportButton() {
-  const lang = useUiStore((s) => s.lang);
   const notify = useUiStore((s) => s.notify);
   const [open, setOpen] = useState(false);
   const [shortSide, setShortSide] = useState(1080);
@@ -110,7 +108,6 @@ export default function ExportButton() {
   const [compareResult, setCompareResult] = useState<string | null>(null);
   const setAspect = useProjectStore((s) => s.setAspect);
   const aspect = useProjectStore((s) => s.aspect);
-  const te = lang === "te";
   const normalizeAudio = useProjectStore((s) => s.normalizeAudio);
   const targetLufs = useProjectStore((s) => s.targetLufs);
   const setNormalizeAudio = useProjectStore((s) => s.setNormalizeAudio);
@@ -190,11 +187,7 @@ export default function ExportButton() {
   }
 
   function warnLost(lost: string[]) {
-    notify(
-      te
-        ? `${lost.length} ఫైల్ మీడియా ఆఫ్‌లైన్ — ప్రాజెక్ట్ తనిఖీలో 🔗 లింక్ చేయండి (${lost[0]}).`
-        : `${lost.length} file${lost.length === 1 ? " is" : "s are"} offline — relink with 🔗 in Project check (${lost[0]}).`
-    );
+    notify(`${lost.length} file${lost.length === 1 ? " is" : "s are"} offline — relink with 🔗 in Project check (${lost[0]}).`);
   }
 
   async function start() {
@@ -204,11 +197,7 @@ export default function ExportButton() {
       return;
     }
     if (capPlan && !capPlan.ok) {
-      notify(
-        te
-          ? `${sizeCap} MB లో ఈ పొడవు పట్టదు — చిన్న రిజల్యూషన్ ఎంచుకోండి${capPlan.suggestShortSide ? ` (${capPlan.suggestShortSide}p)` : ""}.`
-          : `${sizeCap} MB cannot hold this length at this size — try ${capPlan.suggestShortSide ?? 480}p or a shorter range.`
-      );
+      notify(`${sizeCap} MB cannot hold this length at this size — try ${capPlan.suggestShortSide ?? 480}p or a shorter range.`);
       return;
     }
 
@@ -232,11 +221,7 @@ export default function ExportButton() {
         const writable = await handle.createWritable();
         writerRef.current = writable.getWriter();
         outputStream = writable;
-        notify(
-          te
-            ? "మీ ఫైల్‌కు ఎక్స్‌పోర్ట్ స్ట్రీమింగ్ అవుతోంది…"
-            : "Streaming the export to your file…"
-        );
+        notify("Streaming the export to your file…");
       } catch {
         // User cancelled the picker or the API is unavailable: fall back to a Blob download.
         writerRef.current = null;
@@ -244,11 +229,7 @@ export default function ExportButton() {
     }
 
     if (longExport && !outputStream) {
-      notify(
-        te
-          ? "15 నిమిట్లకు ఎక్కువ ఎక్స్‌పోర్ట్‌లు మెమరీలో ఉంచబడతాయి — చాలా పొడవైన ఎక్స్‌పోర్ట్‌ల కోసం ఫైల్‌గా సేవ్ చేయండి।"
-          : "Exports over 15 minutes are held in memory — save straight to a file instead."
-      );
+      notify("Exports over 15 minutes are held in memory — save straight to a file instead.");
     }
 
     startExport({
@@ -419,7 +400,7 @@ export default function ExportButton() {
         onClick={() => setOpen(true)}
         className="rounded bg-cyan-400 px-3 py-1.5 text-sm font-semibold text-black hover:bg-cyan-300 md:px-4"
       >
-        {t(lang, "export")}
+        Export
       </button>
 
       {open && (
@@ -434,9 +415,7 @@ export default function ExportButton() {
             ) : (
               <>
                 <div>
-                  <p className={label}>
-                    {te ? "ప్లాట్‌ఫారమ్ ప్రీసెట్" : "Platform preset"}
-                  </p>
+                  <p className={label}>Platform preset</p>
                   <div className="flex flex-wrap gap-1">
                     {EXPORT_PRESETS.map((p) => (
                       <button
@@ -454,14 +433,12 @@ export default function ExportButton() {
                         }`}
                         title={`${p.aspect} · ${p.shortSide}px · ${p.fps} fps`}
                       >
-                        {te ? p.labelTe : p.label}
+                        {p.label}
                       </button>
                     ))}
                   </div>
                   <p className="mb-2 mt-1 text-[10px] leading-snug text-neutral-500">
-                    {te
-                      ? "ఫ్రేమ్ ఆకారం, సైజు, ఫ్రేమ్ రేట్ ఒకే క్లిక్‌లో."
-                      : "Frame shape, size and frame rate in one click."}
+                    Frame shape, size and frame rate in one click.
                   </p>
                 </div>
                 <div>
@@ -548,7 +525,7 @@ export default function ExportButton() {
                 </div>
 
                 <div>
-                  <p className={label}>{te ? "టార్గెట్ సైజు" : "Target size"}</p>
+                  <p className={label}>Target size</p>
                   <div className="flex flex-wrap gap-1">
                     <button
                       disabled={busy}
@@ -559,7 +536,7 @@ export default function ExportButton() {
                           : "bg-neutral-800 hover:bg-neutral-700"
                       }`}
                     >
-                      {te ? "క్యాప్ లేదు" : "no cap"}
+                      no cap
                     </button>
                     {SIZE_CHIPS.map((mb) => (
                       <button
@@ -583,17 +560,11 @@ export default function ExportButton() {
                       }`}
                     >
                       {capPlan.ok
-                        ? te
-                          ? `వీడియో ${(capPlan.videoBitrate / 1_000_000).toFixed(1)} Mbps (ఆడియో కలిపి ${sizeCap} MB లోపు).`
-                          : `${(capPlan.videoBitrate / 1_000_000).toFixed(1)} Mbps video, audio included in ${sizeCap} MB.`
-                        : te
-                          ? `${sizeCap} MB లో ఈ పొడవుకు సరిపోదు.`
-                          : `${sizeCap} MB is too small for this length.`}
+                        ? `${(capPlan.videoBitrate / 1_000_000).toFixed(1)} Mbps video, audio included in ${sizeCap} MB.`
+                        : `${sizeCap} MB is too small for this length.`}
                       {capPlan.note === "tight" && (
                         <span className="text-amber-300">
-                          {te
-                            ? " చిత్రం కొంచెం మెత్తగా ఉంటుంది."
-                            : " The picture will be soft."}
+                          The picture will be soft.
                         </span>
                       )}
                       {capPlan.suggestShortSide && (
@@ -602,9 +573,7 @@ export default function ExportButton() {
                           onClick={() => pickResolution(capPlan.suggestShortSide!)}
                           className="ml-1 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200 hover:bg-amber-500/30 disabled:opacity-50"
                         >
-                          {te
-                            ? `${capPlan.suggestShortSide}p వాడు`
-                            : `use ${capPlan.suggestShortSide}p`}
+                          `use ${capPlan.suggestShortSide}p`
                         </button>
                       )}
                     </p>
@@ -612,9 +581,7 @@ export default function ExportButton() {
                 </div>
 
                 <div>
-                  <p className={label}>
-                    {te ? "అధునాతన" : "Advanced"}
-                  </p>
+                  <p className={label}>Advanced</p>
                   <label className="flex items-center gap-2 rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-xs text-neutral-400">
                     <input
                       type="checkbox"
@@ -622,16 +589,10 @@ export default function ExportButton() {
                       onChange={(e) => setUseFastPath(e.target.checked)}
                       disabled={busy}
                     />
-                    <span>
-                      {te
-                        ? "వేగవంతమైన ఎక్స్‌పోర్ట్ (ప్రయోగాత్మకం)"
-                        : "Faster export (experimental)"}
-                    </span>
+                    <span>Faster export (experimental)</span>
                   </label>
                   <p className="mt-1 text-[10px] leading-snug text-neutral-500">
-                    {te
-                      ? "మ crosslink క్లిప్‌లకు మాత్రమే వర్తిస్తుంది. రివర్స్, ఫ్రోజన్, పునరావృత క్లిప్‌లను స్కిప్ చేస్తుంది."
-                      : "Applies to forward-playing single-use clips only. Skips reversed, frozen and repeated clips."}
+                    Applies to forward-playing single-use clips only. Skips reversed, frozen and repeated clips.
                   </p>
                 </div>
 
@@ -691,17 +652,13 @@ export default function ExportButton() {
 
                 {!busy && progress > 0 && useFastPath && fastPathTotal > 0 && (
                   <p className="mt-1 text-cyan-300 text-xs">
-                    {te
-                      ? `వేగవంతమైన మార్గం ${fastPathUsed} / ${fastPathTotal} క్లిప్‌లకు ఉపయోగించబడింది`
-                      : `Used fast path for ${fastPathUsed} / ${fastPathTotal} clips`}
+                      `Used fast path for ${fastPathUsed} / ${fastPathTotal} clips`
                   </p>
                 )}
 
                 {!busy && fastPathFellBack && (
                   <p className="mt-1 text-amber-300 text-xs">
-                    {te
-                      ? "ఫాస్ట్ పేథ్ కొన్ని క్లిప్‌లకు పనిచేయలేదు — సాధారణ మార్గం ఉపయోగించబడింది"
-                      : "Fast path fell back for some clips — normal path was used"}
+                    Fast path fell back for some clips — normal path was used
                   </p>
                 )}
 

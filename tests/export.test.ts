@@ -157,6 +157,5 @@ describe("exportPresets", () => {
     assert.ok(p);
     assert.equal(p.aspect, "9:16");
     assert.equal(p.fps, 30);
-    assert.ok(p.labelTe.length > 0);
   });
 });

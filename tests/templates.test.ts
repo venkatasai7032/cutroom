@@ -63,10 +63,9 @@ describe("templates", () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it("every template has bilingual names", () => {
+  it("every template has an English name", () => {
     for (const t of TEMPLATES) {
-      assert.ok(t.name.en.length > 0, `${t.id}: missing en name`);
-      assert.ok(t.name.te.length > 0, `${t.id}: missing te name`);
+      assert.ok(typeof t.name === "string" && t.name.length > 0, `${t.id}: missing name`);
     }
   });
 
@@ -132,7 +131,7 @@ describe("templates", () => {
     const t = templateById("reels-beat");
     assert.ok(t);
     assert.equal(t?.id, "reels-beat");
-    assert.equal(t?.name.en, "Reels Beat");
+    assert.equal(t?.name, "Reels Beat");
     assert.equal(templateById("nonexistent"), undefined);
   });
 

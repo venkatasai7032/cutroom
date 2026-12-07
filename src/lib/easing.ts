@@ -95,11 +95,6 @@ export function easeWith(
 export const BEZIER_PRESETS: {
   id: string;
   label: string;
-  labelTe: string;
   curve: Bezier;
 }[] = [
-  { id: "smooth", label: "Smooth", labelTe: "స్మూత్", curve: [0.42, 0, 0.58, 1] },
-  { id: "out", label: "Snap out", labelTe: "స్నాప్ అవుట్", curve: [0.16, 1, 0.3, 1] },
-  { id: "in", label: "Snap in", labelTe: "స్నాప్ ఇన్", curve: [0.7, 0, 0.84, 0] },
-  { id: "back", label: "Overshoot", labelTe: "ఓవర్‌షూట్", curve: [0.34, 1.56, 0.64, 1] },
 ];

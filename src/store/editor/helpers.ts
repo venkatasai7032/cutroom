@@ -38,19 +38,13 @@ export function freeRow(
   return 7;
 }
 
-/** Tells the viewer why an edit did nothing, in their language. */
+/** Tells the viewer why an edit did nothing. */
 export function refuseLocked(kind: "video" | "music" | "text") {
-  const te = useUiStore.getState().lang === "te";
-  const track =
-    kind === "video" ? (te ? "వీడియో" : "picture") : kind === "music" ? (te ? "మ్యూజిక్" : "music") : te ? "టెక్స్ట్" : "text";
+  const track = kind === "video" ? "picture" : kind === "music" ? "music" : "text";
   const chip = kind === "video" ? "V" : kind === "music" ? "A" : "T";
   useUiStore
     .getState()
-    .notify(
-      te
-        ? `${track} ట్రాక్ లాక్ ఉంది — 🔓 ${chip} నొక్కి తెరవండి.`
-        : `The ${track} track is locked — unlock ${chip} to edit.`
-    );
+    .notify(`The ${track} track is locked — unlock ${chip} to edit.`);
   return {};
 }
 

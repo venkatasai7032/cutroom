@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useBrandStore } from "../../store/brandStore";
-import { useUiStore } from "../../store/uiStore";
 import { TEMPLATES, type Template } from "../../lib/templates";
 
 const FONTS = [
@@ -43,7 +42,6 @@ export default function BrandTemplatePanel() {
   const kit = useBrandStore((s) => s.kit);
   const setKit = useBrandStore((s) => s.setKit);
   const resetKit = useBrandStore((s) => s.resetKit);
-  const lang = useUiStore((s) => s.lang);
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
@@ -58,7 +56,7 @@ export default function BrandTemplatePanel() {
     }
     // One undo step: aspect + colour look + transition + text overlays.
     applyTemplate(t.id);
-    setMsg(`${t.name[lang === "te" ? "te" : "en"]} applied. Undo brings the old look back.`);
+    setMsg(`${t.name} applied. Undo brings the old look back.`);
   }
 
   function saveHouseStyle() {
@@ -162,7 +160,7 @@ export default function BrandTemplatePanel() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold">
-                    {t.name[lang === "te" ? "te" : "en"]}
+                    {t.name}
                   </p>
                   <p className="truncate text-[11px] text-neutral-500">
                     {t.aspect} • {t.caption.animIn} in
