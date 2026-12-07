@@ -43,9 +43,9 @@ export default function MobileTimeline({
   const lastEnd = lastClip ? lastClip.end : 0;
 
   return (
-    <div className="flex h-full flex-col border-t border-neutral-800 overflow-hidden">
+    <div className="min-w-0 flex h-full flex-col border-t border-neutral-800 overflow-hidden">
       {/* Ruler */}
-      <div className="shrink-0 border-b border-neutral-800 px-[56px] py-1 text-[10px] text-neutral-500 overflow-x-auto">
+      <div className="min-w-0 shrink-0 border-b border-neutral-800 px-[56px] py-1 text-[10px] text-neutral-500 overflow-x-auto">
         <div className="min-w-[calc(100%+20px)] flex items-end gap-0.5">
           {ticks.map((t) => (
             <span key={t} className="shrink-0 w-[1px] h-3 bg-neutral-700" />
@@ -61,7 +61,7 @@ export default function MobileTimeline({
       </div>
 
       {/* Tracks: fixed left gutter + horizontally scrolling clip strip */}
-      <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
+      <div className="min-w-0 flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
         <div className="min-w-full relative">
           {/* Left gutter with row labels */}
           <div className="absolute left-0 top-0 bottom-0 w-[56px] flex flex-col">

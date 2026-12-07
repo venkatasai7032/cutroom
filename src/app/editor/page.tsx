@@ -8,8 +8,10 @@ import PwaRegister from "../../components/editor/PwaRegister";
 import PluginBridge from "../../components/editor/PluginBridge";
 import HelpButton from "../../components/editor/HelpButton";
 import DropImport from "../../components/editor/DropImport";
+import { useIsMobile } from "../../lib/useIsMobile";
 
 export default function EditorPage() {
+  const isMobile = useIsMobile();
   return (
     <>
       <AudioPlayback />
@@ -20,7 +22,7 @@ export default function EditorPage() {
       <PwaRegister />
       <PluginBridge />
       <EditorLayout />
-      <HelpButton />
+      {!isMobile && <HelpButton />}
       <DropImport />
     </>
   );

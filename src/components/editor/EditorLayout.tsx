@@ -113,32 +113,32 @@ export default function EditorLayout() {
   }
 
   return (
-    <div className="grid h-dvh grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
+    <div className="w-full max-w-[100vw] grid h-dvh grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
       <CommandPalette />
 
       {/* Single hidden file input for all mobile media import. */}
       <MobileFileInput />
 
       {/* Row 1: Top bar — close (X → /projects), resolution dropdown, Export. Nothing else. */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3">
+      <header className="min-w-0 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-neutral-800 px-3">
         <button
           onClick={() => router.push("/projects")}
-          className="rounded bg-neutral-800 px-2.5 py-1.5 text-xs font-semibold text-neutral-300 hover:bg-neutral-700"
+          className="shrink-0 rounded bg-neutral-800 px-2.5 py-1.5 text-xs font-semibold text-neutral-300 hover:bg-neutral-700"
           aria-label="Close"
           title="Close"
         >
           ✕
         </button>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="min-w-0 flex items-center gap-2 shrink-0">
           <AspectSelect />
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="min-w-0 flex items-center gap-2 shrink-0">
           <ExportButton />
         </div>
       </header>
 
       {/* Row 2: Preview area — video canvas centered, aspect-ratio respected. */}
-      <section className="min-h-0 overflow-hidden bg-neutral-900 p-2 relative flex flex-col items-center justify-center">
+      <section className="min-w-0 min-h-0 overflow-hidden bg-neutral-900 p-2 relative flex flex-col items-center justify-center">
         <PreviewPlayer />
         {clips.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 p-6 text-neutral-500">

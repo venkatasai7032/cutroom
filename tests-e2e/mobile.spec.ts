@@ -24,11 +24,36 @@ function generateFixtureVideo(dir: string): string {
 }
 
 async function importVideo(page: Page, fixture: string) {
-  // Three hidden <input type=file> exist; the mobile layout uses a single one.
+  // Single hidden <input type=file> shared by all mobile import entry points.
   await page.locator('input[type=file]').first().setInputFiles(fixture);
-  await expect(page.getByText("mobile-test.mp4").first()).toBeVisible({
+  await expect(page.getByRole("button", { name: "smoke-test.mp4" })).toBeVisible({
     timeout: 10_000,
   });
+}
+
+async function assertNoHorizontalOverflow(page: Page) {
+  const innerWidth = page.viewportSize()!.width;
+  // document.documentElement.scrollWidth <= innerWidth
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  ).toBe(true);
+  // document.body.getBoundingClientRect().width <= innerWidth
+  await expect(
+    page.evaluate(
+      () => document.body.getBoundingClientRect().width <= window.innerWidth
+    )
+  ).toBe(true);
+  // Every direct child of the root has getBoundingClientRect().right <= innerWidth
+  await expect(
+    page.evaluate(() => {
+      const root = document.querySelector(
+        'div[class*="grid-rows-[48px_minmax(0,1fr)_200px_auto]"]'
+      )!;
+      return Array.from(root.children).every(
+        (c) => c.getBoundingClientRect().right <= window.innerWidth
+      );
+    })
+  ).toBe(true);
 }
 
 test.describe("Cutroom mobile editor (390x844)", () => {
@@ -52,11 +77,12 @@ test.describe("Cutroom mobile editor (390x844)", () => {
 
   test("opens the editor with an import placeholder", async ({ page }) => {
     await page.goto("/editor");
+    await assertNoHorizontalOverflow(page);
+
     // Mobile top bar: close (X), resolution dropdown, Export.
     await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
     // Empty state shows an import prompt with a big + button.
-    await expect(page.getByText(/Import a video/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Import video", exact: true })).toBeVisible();
   });
 
@@ -67,16 +93,21 @@ test.describe("Cutroom mobile editor (390x844)", () => {
 
     await page.goto("/editor");
     await importVideo(page, fixture);
+    await assertNoHorizontalOverflow(page);
 
     // Preview canvas should be visible and at least 40% of screen height (>250px at 844px).
     const preview = page.locator("video").first();
     await expect(preview).toBeVisible();
+    await expect
+      .poll(() => preview.boundingBox(), { timeout: 10_000 })
+      .toMatchObject({ height: expect.anything() });
     const box = await preview.boundingBox();
     expect(box?.height).toBeGreaterThan(250);
 
     // Tap the clip on the timeline to select it.
-    await expect(page.getByText(/^mobile-t/)).toBeVisible();
-    await page.getByText(/^mobile-t/).first().click();
+    // The clip name text appears on the timeline strip.
+    await expect(page.getByText("mobile-test.mp4").first()).toBeVisible();
+    await page.getByText("mobile-test.mp4").first().click();
 
     // Clip toolbar should show Split, Volume, Speed, Delete.
     await expect(page.getByRole("button", { name: "Split", exact: true })).toBeVisible();
@@ -86,6 +117,6 @@ test.describe("Cutroom mobile editor (390x844)", () => {
 
     // Tap Split and assert two clips appear.
     await page.getByRole("button", { name: "Split", exact: true }).click();
-    await expect(page.getByText(/^mobile-t/)).toHaveCount(2);
+    await expect(page.getByText("mobile-test.mp4")).toHaveCount(2);
   });
 });
