@@ -26,7 +26,7 @@ function generateFixtureVideo(dir: string): string {
 async function importVideo(page: Page, fixture: string) {
   // Single hidden <input type=file> shared by all mobile import entry points.
   await page.locator('input[type=file]').first().setInputFiles(fixture);
-  await expect(page.getByRole("button", { name: "smoke-test.mp4" })).toBeVisible({
+  await expect(page.getByText("mobile-test.mp4").first()).toBeVisible({
     timeout: 10_000,
   });
 }
@@ -34,18 +34,18 @@ async function importVideo(page: Page, fixture: string) {
 async function assertNoHorizontalOverflow(page: Page) {
   const innerWidth = page.viewportSize()!.width;
   // document.documentElement.scrollWidth <= innerWidth
-  await expect(
-    page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
   ).toBe(true);
   // document.body.getBoundingClientRect().width <= innerWidth
-  await expect(
-    page.evaluate(
+  expect(
+    await page.evaluate(
       () => document.body.getBoundingClientRect().width <= window.innerWidth
     )
   ).toBe(true);
   // Every direct child of the root has getBoundingClientRect().right <= innerWidth
-  await expect(
-    page.evaluate(() => {
+  expect(
+    await page.evaluate(() => {
       const root = document.querySelector(
         'div[class*="grid-rows-[48px_minmax(0,1fr)_200px_auto]"]'
       )!;

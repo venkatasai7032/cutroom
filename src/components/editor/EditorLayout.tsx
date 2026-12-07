@@ -113,7 +113,7 @@ export default function EditorLayout() {
   }
 
   return (
-    <div className="w-full max-w-[100vw] grid h-dvh grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
+    <div className="w-full max-w-[100vw] grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
       <CommandPalette />
 
       {/* Single hidden file input for all mobile media import. */}

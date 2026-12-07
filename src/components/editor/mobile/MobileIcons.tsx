@@ -50,7 +50,8 @@ const PATHS: Record<IconName, string> = {
   undo: "M3 12h12M3 12l4-4 4 4",
   redo: "M21 12H9M21 12l-4-4-4 4",
   fullscreen: "M5 5h10a1 1 0 0 1 1 1v10M19 19H9a1 1 0 0 1-1-1V9",
-  back: "M11 17l-5-5 5-5",
+  // Back = clear left chevron
+  back: "M17 7l-5 5 5 5",
   chevron: "M7 11l5 5M12 11l-5 5M5 21h14",
   edit: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7",
   audio: "M9 18V5l12-2v13M9 18c0 1.657 2.045 3 5 3s5-1.343 5-3",
@@ -65,12 +66,12 @@ const PATHS: Record<IconName, string> = {
   background: "M19.428 15.428a2 2 0 0 0-1.828 1.828A8 8 0 1 1 3.414 3.414a2 2 0 0 0-1.828 1.828A12 12 0 1 0 19.428 15.428ZM18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0z",
   // Split = vertical line with two small brackets (one on each side pointing inward)
   split: "M5 7h14M5 17h14M19 5v14M5 5v14",
-  // Volume = speaker with sound waves
-  volume: "M11 5L6 9l2 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19 12a7 7 0 1 1-7-7 7 7 0 0 1 7 7z",
-  // Speed = gauge/speedometer
-  speed: "M4 4a8 8 0 1 1 8 8 8 8 0 0 1-8-8zM12 4v8M4 12h8M7.5 7.5l2 2M16.5 16.5l2 2",
-  // Animations = small sparkle (4-point star)
-  animations: "M12 2l-1 4h-4l-1 4 1 4h4l1 4 1-4h4l-1-4h-4l-1-4z",
+  // Volume = speaker body + two arcs (not a circle)
+  volume: "M11 5L6 9l2 4V5zM15.54 8.46a5 5 0 0 1 0 7.07M19 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0z",
+  // Speed = gauge (semicircle arc with a needle)
+  speed: "M4 4a8 8 0 1 1 8 8 8 8 0 0 1-8-8zM12 12l-3-4",
+  // Animations = play-triangle inside a rounded square with two motion lines
+  animations: "M3 3h18v18H3zM9 7l3 4 3-4M7 12h10M7 16h10",
   // Delete = trash can
   delete: "M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16",
   // Mute = speaker with diagonal slash
