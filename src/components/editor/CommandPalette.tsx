@@ -5,8 +5,6 @@ import { groupResults, rankCommands, type PaletteCommand } from "../../lib/palet
 import { autoHighlight } from "../../engine/highlight";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
-import { useUiStore } from "../../store/uiStore";
-
 /**
  * Cmd/Ctrl+K command palette. Every entry is a plain store call, so the
  * palette never gets out of sync with the buttons around it.
@@ -16,8 +14,6 @@ export default function CommandPalette() {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const lang = useUiStore((s) => s.lang);
-  const setLang = useUiStore((s) => s.setLang);
   const [busy, setBusy] = useState("");
 
   const commands = useMemo<PaletteCommand[]>(() => {
@@ -125,15 +121,8 @@ export default function CommandPalette() {
         keywords: "performance smooth playback",
         run: () => pr().setFastPreview(!pr().fastPreview),
       },
-      {
-        id: "lang",
-        title: lang === "en" ? "Switch to Telugu" : "Switch to English",
-        group: "View",
-        keywords: "language telugu english",
-        run: () => setLang(lang === "en" ? "te" : "en"),
-      },
     ];
-  }, [lang, setLang]);
+  }, []);
 
   const results = useMemo(() => rankCommands(commands, query), [commands, query]);
   const groups = useMemo(() => groupResults(results), [results]);

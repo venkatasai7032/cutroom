@@ -101,10 +101,8 @@ export function captureRecipe(name: string): Recipe | null {
   const recipe: Recipe = {
     id: newCustomRecipeId(),
     label: name.trim().slice(0, 40) || "My template",
-    labelTe: name.trim().slice(0, 40) || "నా టెంప్లేట్",
     icon: "⭐",
     blurb: `Saved from a project · ${st.timeline.length} clip${st.timeline.length === 1 ? "" : "s"}`,
-    blurbTe: `ప్రాజెక్ట్ నుంచి సేవ్ చేసినది · ${st.timeline.length} క్లిప్‌లు`,
     aspect: p.aspect,
     fx: styled?.fx ? { ...styled.fx } : undefined,
     transition: second?.transition ? { ...second.transition } : undefined,

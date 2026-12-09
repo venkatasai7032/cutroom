@@ -19,11 +19,9 @@ const same = (a?: Bezier, b?: Bezier) =>
 export default function EaseCurveRow({
   curve,
   onChange,
-  te,
 }: {
   curve?: Bezier;
   onChange: (curve: Bezier | null) => void;
-  te: boolean;
 }) {
   const value = curve ?? [0.42, 0, 0.58, 1];
   return (
@@ -41,14 +39,14 @@ export default function EaseCurveRow({
             }`}
             title={`cubic-bezier(${p.curve.join(", ")})`}
           >
-            {te ? p.labelTe : p.label}
+            {p.label}
           </button>
         ))}
         {curve && (
           <button
             onClick={() => onChange(null)}
             className="ml-auto rounded bg-neutral-800 px-1 py-0.5 text-[10px] text-neutral-400 hover:text-red-300"
-            title={te ? "కర్వ్ తీసేయి" : "Remove the curve"}
+            title="Remove the curve"
           >
             ✕
           </button>

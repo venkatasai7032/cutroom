@@ -6,7 +6,7 @@ import { useProjectStore } from "../../store/projectStore";
 import { useLutStore } from "../../store/lutStore";
 import ScopesPanel from "./ScopesPanel";
 import { useProxyStore } from "../../store/proxyStore";
-import { useUiStore } from "../../store/uiStore";
+
 import { resolveRatio } from "../../lib/aspect";
 import { fxToPreviewCss } from "../../lib/fx";
 import { vignetteCss } from "../../lib/grade";
@@ -38,7 +38,6 @@ export default function PreviewPlayer() {
   const video2Ref = useRef<HTMLVideoElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
-  const lang = useUiStore((s) => s.lang);
 
   const timeline = useEditorStore((s) => s.timeline);
   // J/L cuts move the sound off the picture, so the Web Audio mixer takes over.
@@ -291,9 +290,7 @@ export default function PreviewPlayer() {
           <p className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-black/70 p-4 text-center text-sm text-amber-200">
             <span className="text-lg">🔗</span>
             <span>
-              {lang === "te"
-                ? "మీడియా ఆఫ్‌లైన్ — ప్రాజెక్ట్ తనిఖీలో ఫైల్ లింక్ చేయండి"
-                : "Media offline — relink the file in Project check"}
+              Media offline — relink the file in Project check
             </span>
           </p>
         )}

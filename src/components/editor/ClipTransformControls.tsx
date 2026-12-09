@@ -4,7 +4,6 @@ import { useEditorStore, type Easing } from "../../store/editorStore";
 import { resolveXf, segStartOf, XF_PRESETS } from "../../lib/xform";
 import { fmtTime } from "../../lib/timeline";
 import EaseCurveRow from "./EaseCurveRow";
-import { useUiStore } from "../../store/uiStore";
 
 type SliderDef = {
   key: "scale" | "x" | "y" | "rotation";
@@ -74,7 +73,6 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
   const clipboard = useEditorStore((s) => s.animClipboard);
   const setXfEase = useEditorStore((s) => s.setXfEase);
   const setXfCurve = useEditorStore((s) => s.setXfCurve);
-  const te = useUiStore((s) => s.lang) === "te";
   const resetXf = useEditorStore((s) => s.resetXf);
   const toggleFlip = useEditorStore((s) => s.toggleFlip);
   const beginEdit = useEditorStore((s) => s.beginEdit);
@@ -232,7 +230,6 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
                   <EaseCurveRow
                     curve={k.curve}
                     onChange={(c) => setXfCurve(segId, i, c)}
-                    te={te}
                   />
                 )}
               </li>

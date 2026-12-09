@@ -4,14 +4,11 @@ import { useState } from "react";
 import { RECIPES } from "../../lib/recipes";
 import { applyRecipe, captureRecipe, captureRecipePoster } from "../../engine/recipes";
 import { isCustomRecipe } from "../../lib/customRecipes";
-import { useUiStore } from "../../store/uiStore";
 import { useProjectStore } from "../../store/projectStore";
 import { useRecipeStore } from "../../store/recipeStore";
 
 /** One-tap templates: aspect, look, transitions, captions and audio defaults. */
 export default function RecipePanel() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
   const [msg, setMsg] = useState("");
   const recipeId = useProjectStore((s) => s.recipeId);
   const setRecipe = useProjectStore((s) => s.setRecipe);
@@ -25,26 +22,24 @@ export default function RecipePanel() {
   return (
     <details className="rounded border border-neutral-800 p-2">
       <summary className="cursor-pointer font-semibold">
-        {te ? "✨ టెంప్లేట్స్" : "✨ Templates"}
+        ✨ Templates
       </summary>
       <p className="mt-1 text-[11px] leading-snug text-neutral-500">
-        {te
-          ? "ఫార్మాట్, లుక్, ట్రాన్సిషన్, క్యాప్షన్ స్టైల్ — ఒక క్లిక్‌లో."
-          : "Format, look, transitions and caption style in one click."}
+        Format, look, transitions and caption style in one click.
       </p>
       {active && (
         <p className="mt-1.5 flex items-center justify-between gap-2 rounded bg-cyan-400/10 px-2 py-1 text-[11px] text-cyan-200">
           <span>
-            {te ? "కొత్త క్లిప్‌లకు" : "New clips inherit"} · {te ? active.labelTe : active.label}
+            New clips inherit · {active.label}
           </span>
           <button
             onClick={() => {
               setRecipe(null);
-              setMsg(te ? "టెంప్లేట్ ఆఫ్ చేశాం." : "Template turned off for new clips.");
+              setMsg("Template turned off for new clips.");
             }}
             className="text-cyan-300 underline"
           >
-            {te ? "ఆఫ్" : "off"}
+            off
           </button>
         </p>
       )}
@@ -68,13 +63,13 @@ export default function RecipePanel() {
             )}
             <span className="flex items-center gap-1.5 text-xs font-semibold">
               <span aria-hidden>{r.icon}</span>
-              {te ? r.labelTe : r.label}
+              {r.label}
               <span className="ml-auto text-[10px] font-normal text-neutral-500">
                 {r.aspect === "original" ? "AUTO" : r.aspect}
               </span>
             </span>
             <span className="mt-0.5 block text-[11px] leading-snug text-neutral-500">
-              {te ? r.blurbTe : r.blurb}
+              {r.blurb}
             </span>
             {isCustomRecipe(r) && (
               <span
@@ -83,7 +78,7 @@ export default function RecipePanel() {
                 onClick={(e) => {
                   e.stopPropagation();
                   removeRecipe(r.id);
-                  setMsg(te ? "టెంప్లేట్ తొలగించాం." : "Template deleted.");
+                  setMsg("Template deleted.");
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
@@ -92,7 +87,7 @@ export default function RecipePanel() {
                   }
                 }}
                 className="absolute right-1 top-1 text-[10px] text-neutral-600 hover:text-red-400"
-                title={te ? "తొలగించు" : "Delete template"}
+                title="Delete template"
               >
                 ✕
               </span>
@@ -102,28 +97,21 @@ export default function RecipePanel() {
       </div>
       <button
         onClick={async () => {
-          const name = window.prompt(
-            te ? "టెంప్లేట్ పేరు?" : "Name this template?",
-            suggestName(te ? "నా టెంప్లేట్" : "My template")
-          );
+          const name = window.prompt("Name this template?", suggestName("My template"));
           if (!name) return;
           const recipe = captureRecipe(name);
           if (!recipe) {
-            setMsg(te ? "మొదట ఒక క్లిప్ జోడించండి." : "Add a clip first.");
+            setMsg("Add a clip first.");
             return;
           }
-          setMsg(te ? "థంబ్‌నెయిల్ తయారవుతోంది…" : "Making a thumbnail…");
+          setMsg("Making a thumbnail…");
           const poster = await captureRecipePoster().catch(() => null);
           addRecipe({ ...recipe, poster: poster ?? undefined });
-          setMsg(
-            te
-              ? "టెంప్లేట్ సేవ్ అయింది — ఇప్పుడు అన్ని ప్రాజెక్ట్‌లలో కనిపిస్తుంది."
-              : "Saved — the template now appears for every project."
-          );
+          setMsg("Saved — the template now appears for every project.");
         }}
         className="mt-1.5 w-full rounded border border-dashed border-neutral-700 px-2 py-1 text-[10px] text-neutral-400 hover:border-cyan-400 hover:text-cyan-300"
       >
-        {te ? "＋ ఈ ప్రాజెక్ట్‌ను టెంప్లేట్‌గా సేవ్ చేయండి" : "+ Save this project as a template"}
+        + Save this project as a template
       </button>
       {msg && <p className="mt-1.5 text-[11px] text-cyan-300">{msg}</p>}
     </details>

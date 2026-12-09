@@ -7,7 +7,7 @@ import type { TextAnim, TransitionType } from "../store/editor/types";
 export type Template = {
   id: string;
   /** Display name, per language. */
-  name: { en: string; te: string };
+  name: string;
   /** Target aspect ratio for the project. */
   aspect: AspectId;
   /** Caption / text overlay style applied by the template. */
@@ -34,7 +34,7 @@ export type Template = {
 export const TEMPLATES: Template[] = [
   {
     id: "reels-beat",
-    name: { en: "Reels Beat", te: "రీల్స్ బీట్" },
+    name: "Reels Beat",
     aspect: "9:16",
     caption: {
       animIn: "pop",
@@ -52,7 +52,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "reels-calm",
-    name: { en: "Reels Calm", te: "రీల్స్ శాంతి" },
+    name: "Reels Calm",
     aspect: "9:16",
     caption: {
       animIn: "fade",
@@ -70,7 +70,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "shorts-punchy",
-    name: { en: "Shorts Punchy", te: "షార్ట్స్ పుంచీ" },
+    name: "Shorts Punchy",
     aspect: "9:16",
     caption: {
       animIn: "typewriter",
@@ -88,7 +88,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "shorts-clean",
-    name: { en: "Shorts Clean", te: "షార్ట్స్ క్లీన్" },
+    name: "Shorts Clean",
     aspect: "9:16",
     caption: {
       animIn: "fade",
@@ -106,7 +106,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "whatsapp-status",
-    name: { en: "WhatsApp Status", te: "వాట్సాప్ స్టేటస్" },
+    name: "WhatsApp Status",
     aspect: "9:16",
     caption: {
       animIn: "slide-up",
@@ -124,7 +124,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "youtube-cinematic",
-    name: { en: "YouTube Cinematic", te: "యూటీబ్ సినిమాటిక్" },
+    name: "YouTube Cinematic",
     aspect: "16:9",
     caption: {
       animIn: "fade",
@@ -142,7 +142,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "youtube-vlog",
-    name: { en: "YouTube Vlog", te: "యూటీబ్ వ్లాగ్" },
+    name: "YouTube Vlog",
     aspect: "16:9",
     caption: {
       animIn: "pop",
@@ -160,7 +160,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "square",
-    name: { en: "Square 1:1", te: "స్క్వేర్ 1:1" },
+    name: "Square 1:1",
     aspect: "1:1",
     caption: {
       animIn: "typewriter",
@@ -178,7 +178,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "portrait-45",
-    name: { en: "Portrait 4:5", te: "పోర్ట్రెయిట్ 4:5" },
+    name: "Portrait 4:5",
     aspect: "4:5",
     caption: {
       animIn: "slide-down",
@@ -196,7 +196,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "cinema-219",
-    name: { en: "Cinema 21:9", te: "సినెమా 21:9" },
+    name: "Cinema 21:9",
     aspect: "21:9",
     caption: {
       animIn: "fade",
@@ -214,7 +214,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "telugu-karaoke",
-    name: { en: "Telugu Karaoke", te: "తెలుగు కరోకే" },
+    name: "Telugu Karaoke",
     aspect: "9:16",
     caption: {
       animIn: "typewriter",
@@ -232,7 +232,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: "minimal",
-    name: { en: "Minimal", te: "మినిమల్" },
+    name: "Minimal",
     aspect: "16:9",
     caption: {
       animIn: "none",

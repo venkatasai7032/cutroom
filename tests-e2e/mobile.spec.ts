@@ -93,6 +93,19 @@ test.describe("Cutroom mobile editor (390x844)", () => {
     ).toBeVisible();
   });
 
+  test("hides the floating Install Cutroom button on mobile editor", async ({
+    page,
+  }) => {
+    await page.goto("/editor");
+    await expect(
+      page.getByRole("button", { name: "Close", exact: true })
+    ).toBeVisible();
+    // The floating install prompt lives on landing + Projects, not the editor.
+    await expect(
+      page.getByRole("button", { name: "Install Cutroom", exact: true })
+    ).toHaveCount(0);
+  });
+
   test("imports a video, shows the preview, and splits the clip", async ({
     page,
   }) => {

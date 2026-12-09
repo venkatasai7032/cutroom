@@ -65,16 +65,15 @@ export function formatDuration(sec: number): string {
 }
 
 /** "just now", "5 min ago", "2 h ago", "3 days ago", then a short date. */
-export function relativeTime(ms: number, now = Date.now(), lang: "en" | "te" = "en"): string {
+export function relativeTime(ms: number, now = Date.now()): string {
   const diff = Math.max(0, now - ms);
   const min = Math.floor(diff / 60000);
-  const te = lang === "te";
-  if (min < 1) return te ? "ఇప్పుడే" : "just now";
-  if (min < 60) return te ? `${min} నిమి క్రితం` : `${min} min ago`;
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
   const hours = Math.floor(min / 60);
-  if (hours < 24) return te ? `${hours} గం క్రితం` : `${hours} h ago`;
+  if (hours < 24) return `${hours} h ago`;
   const days = Math.floor(hours / 24);
-  if (days < 30) return te ? `${days} రోజుల క్రితం` : `${days} day${days === 1 ? "" : "s"} ago`;
+  if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
   const d = new Date(ms);
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 }

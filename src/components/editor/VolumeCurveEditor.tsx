@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { VOLUME_PRESETS, presetKeys } from "../../lib/volumePresets";
-import { useUiStore } from "../../store/uiStore";
 import {
   addVolumeKey,
   curvePath,
@@ -34,7 +33,6 @@ export function VolumeCurve({
   onAll?: (keys: VolumeKey[] | undefined) => void;
   label?: string;
 }) {
-  const te = useUiStore((s) => s.lang) === "te";
   const box = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const clean = normalizeVolumeKeys(keys);
@@ -134,7 +132,7 @@ export function VolumeCurve({
             onClick={() => onChange(presetKeys(p.id))}
             className="rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] hover:bg-neutral-700"
           >
-            {te ? p.labelTe : p.label}
+            {p.label}
           </button>
         ))}
         {onAll && (
@@ -143,7 +141,7 @@ export function VolumeCurve({
             className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[10px] text-cyan-200 hover:bg-cyan-500/30"
             title="Put this shape on every clip"
           >
-            {te ? "⇄ అన్ని క్లిప్‌లకి" : "⇄ All clips"}
+            {"⇄ All clips"}
           </button>
         )}
       </div>

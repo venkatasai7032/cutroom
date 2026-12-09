@@ -71,16 +71,16 @@ test.describe("Cutroom smoke tests", () => {
     page.on("pageerror", (e) => pageErrors.push(String(e)));
   });
 
-  test("home page loads, shows Telugu hero text, and opens the editor", async ({
+  test("home page loads, shows English hero text, and opens the editor", async ({
     page,
   }) => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", { name: "Cutroom", level: 1 })
     ).toBeVisible();
-    // The hero sentence appears in the paragraph and again in the bullet list.
+    // The hero paragraph states the English privacy promise.
     await expect(
-      page.getByText("మీ ఫుటేజ్ ఎప్పుడూ మీ డివైస్ ను విడిచిపెట్టదు").first()
+      page.getByText("your footage never leaves your device").first()
     ).toBeVisible();
     await page.getByRole("link", { name: /Start editing free/ }).click();
     await expect(page).toHaveURL(/\/editor/);

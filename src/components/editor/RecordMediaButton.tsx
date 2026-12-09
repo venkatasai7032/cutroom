@@ -4,14 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatClock, pickMimeType } from "../../lib/recorder";
 import { useEditorStore } from "../../store/editorStore";
 import { styleLatestSegment } from "../../engine/recipes";
-import { useUiStore } from "../../store/uiStore";
 
 type Mode = "camera" | "screen";
 
 /** Records from the camera or the screen straight into the media panel. */
 export default function RecordMediaButton() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
   const liveRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -139,16 +136,12 @@ export default function RecordMediaButton() {
               duration,
             });
             styleLatestSegment();
-            setMsg(
-              te
-                ? `రికార్డింగ్ ${formatClock(duration)} జోడించబడింది.`
-                : `Recorded ${formatClock(duration)} and added to the timeline.`
-            );
+            setMsg(`Recorded ${formatClock(duration)} and added to the timeline.`);
           } else {
-            setMsg(te ? "చాలా చిన్న రికార్డింగ్." : "That recording was too short to use.");
+            setMsg("That recording was too short to use.");
           }
         };
-        v.onerror = () => setMsg(te ? "రికార్డింగ్ చదవలేకపోయాం." : "Could not read the recording.");
+        v.onerror = () => setMsg("Could not read the recording.");
         v.src = url;
         cleanup();
       };
@@ -175,9 +168,7 @@ export default function RecordMediaButton() {
       setMsg(
         e instanceof Error
           ? e.message
-          : te
-            ? "రికార్డింగ్ ప్రారంభం కాలేదు."
-            : "Could not start recording."
+          : "Could not start recording."
       );
     } finally {
       setBusy(false);
@@ -207,7 +198,7 @@ export default function RecordMediaButton() {
   return (
     <details className="rounded border border-neutral-800 p-2">
       <summary className="cursor-pointer font-semibold">
-        {te ? "🎥 రికార్డ్ చేయండి" : "🎥 Record"}
+        🎥 Record
       </summary>
       <div className="mt-2 space-y-1.5">
         {mode ? (
@@ -242,26 +233,20 @@ export default function RecordMediaButton() {
             </div>
             <p className="text-center text-[11px] text-red-300">
               {paused ? "❚❚" : "●"} {formatClock(seconds)} —{" "}
-              {paused
-                ? te
-                  ? "పాజ్ అయింది"
-                  : "paused"
-                : te
-                  ? "రికార్డ్ అవుతోంది"
-                  : "recording"}
+              {paused ? "paused" : "recording"}
             </p>
             <div className="flex gap-1">
               <button
                 onClick={togglePause}
                 className="flex-1 rounded bg-neutral-800 px-2 py-1.5 text-[11px] font-semibold hover:bg-neutral-700"
               >
-                {paused ? (te ? "కొనసాగించు" : "Resume") : te ? "పాజ్" : "Pause"}
+                {paused ? "Resume" : "Pause"}
               </button>
               <button
                 onClick={stop}
                 className="flex-1 rounded bg-red-600 px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-red-500"
               >
-                {te ? "ఆపి జోడించండి" : "Stop and add"}
+                Stop and add
               </button>
             </div>
           </>
@@ -272,14 +257,14 @@ export default function RecordMediaButton() {
               disabled={busy}
               className="rounded bg-neutral-800 px-2 py-1.5 text-[11px] font-semibold hover:bg-neutral-700 disabled:opacity-50"
             >
-              {te ? "కెమెరా" : "Camera"}
+              Camera
             </button>
             <button
               onClick={() => void start("screen")}
               disabled={busy}
               className="rounded bg-neutral-800 px-2 py-1.5 text-[11px] font-semibold hover:bg-neutral-700 disabled:opacity-50"
             >
-              {te ? "స్క్రీన్" : "Screen"}
+              Screen
             </button>
           </div>
         )}
@@ -289,22 +274,18 @@ export default function RecordMediaButton() {
             onToggle={hydrateScript}
           >
             <summary className="cursor-pointer text-[11px] font-semibold">
-              {te ? "📜 టెలిప్రాంప్టర్" : "📜 Teleprompter"}
+              📜 Teleprompter
             </summary>
             <textarea
               value={script}
               onChange={(e) => setScript(e.target.value)}
               rows={4}
-              placeholder={
-                te
-                  ? "ఇక్కడ స్క్రిప్ట్ పేస్ట్ చేయండి — రికార్డింగ్‌లో స్క్రాల్ అవుతుంది."
-                  : "Paste your script — it scrolls while you record."
-              }
+              placeholder="Paste your script — it scrolls while you record."
               className="mt-1 w-full resize-none rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-[11px] leading-snug"
             />
             <div className="mt-1 flex items-center gap-2 text-[10px] text-neutral-500">
               <label className="flex-1">
-                {te ? "వేగం" : "Speed"}
+                Speed
                 <input
                   type="range"
                   min={1}
@@ -316,7 +297,7 @@ export default function RecordMediaButton() {
                 />
               </label>
               <label className="flex-1">
-                {te ? "పరిమాణం" : "Size"}
+                Size
                 <input
                   type="range"
                   min={12}
@@ -331,10 +312,7 @@ export default function RecordMediaButton() {
           </details>
         )}
         <p className="text-[11px] leading-snug text-neutral-500">
-          {msg ||
-            (te
-              ? "నేరుగా కెమెరా/స్క్రీన్ నుంచి రికార్డ్ చేసి టైమ్‌లైన్‌లో జోడించండి."
-              : "Capture from the camera or the screen and drop it on the timeline.")}
+          {msg || "Capture from the camera or the screen and drop it on the timeline."}
         </p>
       </div>
     </details>

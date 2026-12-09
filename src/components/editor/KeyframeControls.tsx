@@ -4,7 +4,6 @@ import { useEditorStore, type Easing } from "../../store/editorStore";
 import { OVERLAY_PRESETS } from "../../lib/animation";
 import { fmtTime } from "../../lib/timeline";
 import EaseCurveRow from "./EaseCurveRow";
-import { useUiStore } from "../../store/uiStore";
 
 export default function KeyframeControls({ overlayId }: { overlayId: string }) {
   const o = useEditorStore((s) => s.overlays.find((x) => x.id === overlayId));
@@ -15,7 +14,6 @@ export default function KeyframeControls({ overlayId }: { overlayId: string }) {
   const setKeyframes = useEditorStore((s) => s.setKeyframes);
   const setKeyEase = useEditorStore((s) => s.setKeyEase);
   const setKeyCurve = useEditorStore((s) => s.setKeyCurve);
-  const te = useUiStore((s) => s.lang) === "te";
   const copyKeys = useEditorStore((s) => s.copyOverlayKeys);
   const pasteKeys = useEditorStore((s) => s.pasteOverlayKeys);
   const clipboard = useEditorStore((s) => s.animClipboard);
@@ -142,7 +140,6 @@ export default function KeyframeControls({ overlayId }: { overlayId: string }) {
                   <EaseCurveRow
                     curve={k.curve}
                     onChange={(c) => setKeyCurve(o.id, i, c)}
-                    te={te}
                   />
                 )}
               </li>

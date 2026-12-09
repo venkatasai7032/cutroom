@@ -26,9 +26,8 @@ describe("audio library", () => {
       for (const k of required) {
         assert.ok(k in sfx, `${(sfx as Record<string, unknown>).id}: missing ${k}`);
       }
-      const title = sfx.title as { en: string; te: string };
+      const title = sfx.title as { en: string };
       assert.ok(typeof title.en === "string" && title.en.length > 0);
-      assert.ok(typeof title.te === "string" && title.te.length > 0);
       assert.ok(typeof sfx.duration === "number" && sfx.duration > 0);
       assert.equal(sfx.license, "CC0");
       assert.ok(typeof sfx.url === "string" && sfx.url.startsWith("/audio/sfx/"));

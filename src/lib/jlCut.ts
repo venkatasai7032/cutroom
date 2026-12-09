@@ -122,7 +122,6 @@ export function describeOverlap(lead: number, tail: number): string {
 export type OverlapPreset = {
   id: string;
   label: string;
-  labelTe: string;
   /** Output seconds the sound starts before the picture. */
   lead: number;
   /** Output seconds the sound runs past the picture. */
@@ -131,10 +130,6 @@ export type OverlapPreset = {
 
 /** One-tap joins, from a surgical clean cut to a loose film-style overlap. */
 export const JL_PRESETS: OverlapPreset[] = [
-  { id: "clean", label: "Clean cut", labelTe: "క్లీన్ కట్", lead: 0, tail: 0 },
-  { id: "soft", label: "Soft 0.25s", labelTe: "సాఫ్ట్ 0.25s", lead: 0.25, tail: 0.25 },
-  { id: "podcast", label: "Podcast 0.6s", labelTe: "పోడ్‌క్యాస్ట్ 0.6s", lead: 0.6, tail: 0.4 },
-  { id: "cinema", label: "Cinematic 1.2s", labelTe: "సినిమాటిక్ 1.2s", lead: 1.2, tail: 0.6 },
 ];
 
 export function presetById(id: string): OverlapPreset | undefined {

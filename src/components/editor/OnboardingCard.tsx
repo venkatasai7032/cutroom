@@ -5,12 +5,9 @@ import { createDemoProject } from "../../engine/demo";
 import { useEditorStore } from "../../store/editorStore";
 import { useExportStore } from "../../store/exportStore";
 import { useOnboardingStore } from "../../store/onboardingStore";
-import { useUiStore } from "../../store/uiStore";
 
 /** First-run checklist: four steps, a demo project, and a way to hide it. */
 export default function OnboardingCard() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
   const dismissed = useOnboardingStore((s) => s.dismissed);
   const dismiss = useOnboardingStore((s) => s.dismiss);
   const hasClips = useEditorStore((s) => s.clips.length > 0);
@@ -23,20 +20,20 @@ export default function OnboardingCard() {
   if (dismissed) return null;
 
   const steps = [
-    { done: hasClips, label: te ? "క్లిప్‌లు జోడించండి" : "Add your clips" },
-    { done: hasStyle, label: te ? "టెంప్లేట్ లేదా లుక్ వేయండి" : "Pick a template or look" },
-    { done: hasCaptions, label: te ? "ఆటో క్యాప్షన్లు" : "Run Auto captions" },
-    { done: exported, label: te ? "ఎక్స్‌పోర్ట్ చేయండి" : "Export once" },
+    { done: hasClips, label: "Add your clips" },
+    { done: hasStyle, label: "Pick a template or look" },
+    { done: hasCaptions, label: "Run Auto captions" },
+    { done: exported, label: "Export once" },
   ];
   const done = steps.filter((s) => s.done).length;
 
   async function demo() {
     if (busy) return;
     setBusy(true);
-    setMsg(te ? "డెమో క్లిప్‌లు తయారవుతున్నాయి…" : "Drawing demo clips…");
+    setMsg("Drawing demo clips…");
     try {
       await createDemoProject((m) => setMsg(m));
-      setMsg(te ? "డెమో సిద్ధం — ప్లే నొక్కండి!" : "Demo ready — hit play!");
+      setMsg("Demo ready — hit play!");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Could not build the demo.");
     } finally {
@@ -48,7 +45,7 @@ export default function OnboardingCard() {
     <div className="rounded-lg border border-cyan-400/30 bg-cyan-400/5 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold text-cyan-200">
-          {te ? "మొదలుపెట్టండి" : "Get started"} · {done}/{steps.length}
+          Get started · {done}/{steps.length}
         </p>
         <button
           onClick={dismiss}
@@ -75,7 +72,7 @@ export default function OnboardingCard() {
         disabled={busy}
         className="mt-2 w-full rounded bg-cyan-400 px-2 py-1.5 text-[11px] font-semibold text-black hover:bg-cyan-300 disabled:opacity-60"
       >
-        {busy ? (te ? "తయారవుతోంది…" : "Building…") : te ? "డెమో ప్రాజెక్ట్ చూడండి" : "Try a demo project"}
+        {busy ? ("Building…") : "Try a demo project"}
       </button>
       {msg && <p className="mt-1 text-[10px] leading-snug text-neutral-400">{msg}</p>}
     </div>

@@ -10,13 +10,9 @@ import {
   type BatchProgress,
 } from "../../engine/batchExport";
 import { useEditorStore } from "../../store/editorStore";
-import { useUiStore } from "../../store/uiStore";
-
 /** Export the same edit as Reels, square, portrait and landscape in one run. */
 export default function BatchExportPanel() {
-  const lang = useUiStore((s) => s.lang);
-  const te = lang === "te";
-  const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
+const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
   const [picked, setPicked] = useState<AspectId[]>(["9:16", "1:1", "16:9"]);
   const [shortSide, setShortSide] = useState(1080);
   const [fps, setFps] = useState(30);
@@ -46,12 +42,8 @@ export default function BatchExportPanel() {
       const failed = results.filter((r) => !r.blob);
       setMsg(
         failed.length === 0
-          ? te
-            ? `${saved} ఫైల్‌లు సేవ్ అయ్యాయి.`
-            : `${saved} file${saved === 1 ? "" : "s"} saved to your device.`
-          : te
-            ? `${saved} సేవ్ అయ్యాయి, ${failed.length} విఫలమయ్యాయి: ${failed[0]?.error ?? ""}`
-            : `${saved} saved, ${failed.length} failed: ${failed[0]?.error ?? ""}`
+          ? `${saved} file${saved === 1 ? "" : "s"} saved to your device.`
+          : `${saved} saved, ${failed.length} failed: ${failed[0]?.error ?? ""}`
       );
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Batch export failed.");
@@ -67,12 +59,10 @@ export default function BatchExportPanel() {
   return (
     <details className="rounded border border-neutral-800 p-2">
       <summary className="cursor-pointer font-semibold">
-        {te ? "📦 బ్యాచ్ ఎక్స్‌పోర్ట్" : "📦 Batch export"}
+        {"📦 Batch export"}
       </summary>
       <p className="mt-1 text-[11px] leading-snug text-neutral-500">
-        {te
-          ? "ఒకే ఎడిట్‌ను రీల్స్, స్క్వేర్, యూట్యూబ్ — అన్ని ఫార్మాట్లలో ఒకేసారి."
-          : "Render the same edit for Reels, feed and YouTube in one run."}
+        {"Render the same edit for Reels, feed and YouTube in one run."}
       </p>
 
       <div className="mt-2 space-y-1">
@@ -129,12 +119,8 @@ export default function BatchExportPanel() {
           className="w-full rounded bg-cyan-400 px-2 py-1.5 text-[11px] font-semibold text-black hover:bg-cyan-300 disabled:opacity-50"
         >
           {busy
-            ? te
-              ? "రెండర్ అవుతోంది…"
-              : "Rendering…"
-            : te
-              ? `అన్నీ ఎక్స్‌పోర్ట్ చేయండి (${picked.length})`
-              : `Export all ${picked.length}`}
+            ? "Rendering…"
+            : `Export all ${picked.length}`}
         </button>
         {job && (
           <div>
