@@ -87,6 +87,11 @@ export function restore(s: EditorState, p: Snapshot) {
     selectedOverlayId: p.overlays.some((x) => x.id === s.selectedOverlayId)
       ? s.selectedOverlayId
       : null,
+    selectedAdjustmentId: p.adjustments.some(
+      (x) => x.id === s.selectedAdjustmentId
+    )
+      ? s.selectedAdjustmentId
+      : null,
     playhead: Math.min(s.playhead, total(p.timeline)),
     isPlaying: false,
   };
@@ -100,6 +105,7 @@ export const noSel = {
   selectedTextId: null,
   selectedAudioId: null,
   selectedOverlayId: null,
+  selectedAdjustmentId: null,
 };
 
 export function sliceTimeline(timeline: Segment[], cuts: number[]): Segment[] {

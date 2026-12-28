@@ -24,6 +24,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   overlays: [],
   adjustments: [],
   ...noSel,
+  selectedAdjustmentId: null,
   clipboard: null,
   playhead: 0,
   isPlaying: false,
@@ -49,6 +50,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 export type {
   Clip,
   Fx,
+  AdjustKey,
   Adjustment,
   TransitionType,
   Transition,

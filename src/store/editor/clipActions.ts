@@ -7,6 +7,7 @@ import {
   withHistory,
   total,
   MIN_SEG,
+  noSel,
 } from "./helpers";
 import { clampTimeline, clampAudio, clampOverlays } from "../../lib/relink";
 
@@ -239,26 +240,42 @@ export function clipActions(set: Set) {
         ),
       })),
 
-    addAdjustment: (opts?: { start?: number; duration?: number; fx?: Partial<Adjustment["fx"]> }) =>
+    addAdjustment: (opts?: {
+      start?: number;
+      duration?: number;
+      trackId?: string;
+      fx?: Partial<Adjustment["fx"]>;
+    }) =>
       set((s) => {
         const at = Math.max(0, opts?.start ?? s.playhead);
         const room = Math.max(MIN_SEG, total(s.timeline) - at);
         const duration = Math.min(room, Math.max(MIN_SEG, opts?.duration ?? 3));
         const layer: Adjustment = {
           id: uid(),
-          name: "Adjustment",
+          trackId: opts?.trackId ?? "V2",
           start: at,
           duration,
+          enabled: true,
+          name: "Adjustment layer",
+          opacity: 1,
+          blend: "normal",
           fx: { ...DEFAULT_FX, ...(opts?.fx ?? {}) },
         };
         return {
           ...withHistory(s),
           adjustments: [...s.adjustments, layer],
+          selectedAdjustmentId: layer.id,
         };
       }),
 
-    updateAdjustment: (id: string, patch: Partial<Omit<Adjustment, "id" | "fx">> & { fx?: Partial<Adjustment["fx"]> }) =>
+    updateAdjustment: (
+      id: string,
+      patch: Partial<Omit<Adjustment, "id" | "fx">> & {
+        fx?: Partial<Adjustment["fx"]>;
+      }
+    ) =>
       set((s) => ({
+        ...withHistory(s),
         adjustments: s.adjustments.map((a) => {
           if (a.id !== id) return a;
           const next: Adjustment = {
@@ -266,9 +283,12 @@ export function clipActions(set: Set) {
             ...patch,
             fx: patch.fx ? { ...a.fx, ...patch.fx } : a.fx,
           };
-          const room = Math.max(0, total(s.timeline) - Math.max(0, next.start));
           next.start = Math.max(0, next.start);
-          next.duration = Math.max(MIN_SEG, Math.min(next.duration, Math.max(MIN_SEG, room)));
+          const room = Math.max(0, total(s.timeline) - next.start);
+          next.duration = Math.max(
+            MIN_SEG,
+            Math.min(next.duration, Math.max(MIN_SEG, room))
+          );
           return next;
         }),
       })),
@@ -277,6 +297,75 @@ export function clipActions(set: Set) {
       set((s) => ({
         ...withHistory(s),
         adjustments: s.adjustments.filter((a) => a.id !== id),
+        ...noSel,
+      })),
+
+    /** Re-order layers: later entries are composited on top of earlier ones. */
+    moveAdjustment: (id: string, toIndex: number) =>
+      set((s) => {
+        const list = s.adjustments;
+        const from = list.findIndex((a) => a.id === id);
+        if (from < 0) return {};
+        const to = Math.max(0, Math.min(toIndex, list.length - 1));
+        if (from === to) return {};
+        const next = list.slice();
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
+        return { ...withHistory(s), adjustments: next };
+      }),
+
+    /** Trim the start or end edge of an adjustment layer. */
+    trimAdjustment: (id: string, edge: "start" | "end", value: number) =>
+      set((s) => ({
+        ...withHistory(s),
+        adjustments: s.adjustments.map((a) => {
+          if (a.id !== id) return a;
+          const next: Adjustment = { ...a };
+          if (edge === "start") {
+            const newStart = Math.max(0, a.start + value);
+            const lost = newStart - a.start;
+            next.start = newStart;
+            next.duration = Math.max(MIN_SEG, a.duration - lost);
+          } else {
+            next.duration = Math.max(MIN_SEG, a.duration + value);
+          }
+          return next;
+        }),
+      })),
+
+    duplicateAdjustment: (id: string) =>
+      set((s) => {
+        const src = s.adjustments.find((a) => a.id === id);
+        if (!src) return {};
+        const start = Math.min(
+          src.start + src.duration,
+          Math.max(0, total(s.timeline) - MIN_SEG)
+        );
+        const copy: Adjustment = {
+          ...src,
+          id: uid(),
+          name: `${src.name} copy`,
+          start,
+        };
+        return {
+          ...withHistory(s),
+          adjustments: [...s.adjustments, copy],
+          selectedAdjustmentId: copy.id,
+        };
+      }),
+
+    toggleAdjustmentEnabled: (id: string) =>
+      set((s) => ({
+        ...withHistory(s),
+        adjustments: s.adjustments.map((a) =>
+          a.id === id ? { ...a, enabled: !a.enabled } : a
+        ),
+      })),
+
+    selectAdjustment: (id: string | null) =>
+      set((s) => ({
+        ...noSel,
+        selectedAdjustmentId: id,
       })),
 
     setAllFx: (patch: Partial<EditorState["timeline"][number]["fx"]>) =>

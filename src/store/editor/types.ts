@@ -57,13 +57,41 @@ export const DEFAULT_FX: Fx = {
   blurZoom: 0,
 };
 
+export type AdjustKey = {
+  t: number;
+  opacity?: number;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  blur?: number;
+  temperature?: number;
+  tint?: number;
+  vignette?: number;
+  ease?: Easing;
+  curve?: Bezier;
+};
+
+/** An adjustment layer grades everything underneath it for its time span.
+ * It carries no source media and never renders a solid rectangle of its own.
+ * `trackId` identifies the track it sits on; array order is the stack order
+ * (later entries are composited on top of earlier ones). */
 export type Adjustment = {
   id: string;
-  name: string;
+  trackId: string;
   start: number;
   duration: number;
+  enabled: boolean;
+  name: string;
+  /** 0 - 1; scales the strength of every effect on the layer. */
+  opacity: number;
+  /** CSS blend mode used when the layer is composited over what's beneath. */
+  blend: string;
+  /** Optional shape mask limiting where the adjustment is visible. */
+  mask?: Mask;
   /** Grade + filter applied to everything under the layer. */
   fx: Fx;
+  /** Keyframes for animatable adjustment properties, times in output seconds. */
+  keys?: AdjustKey[];
 };
 
 export type TransitionType =
@@ -281,7 +309,8 @@ export type ClipboardData =
   | { kind: "text"; item: TextOverlay }
   | { kind: "audio"; item: AudioItem }
   | { kind: "overlay"; item: OverlayItem }
-  | { kind: "segment"; item: Segment };
+  | { kind: "segment"; item: Segment }
+  | { kind: "adjustment"; item: Adjustment };
 
 export type Snapshot = {
   timeline: Segment[];
@@ -324,6 +353,7 @@ export type EditorState = {
   selectedTextId: string | null;
   selectedAudioId: string | null;
   selectedOverlayId: string | null;
+  selectedAdjustmentId: string | null;
   clipboard: ClipboardData | null;
   playhead: number;
   isPlaying: boolean;
@@ -369,12 +399,24 @@ export type EditorState = {
   switchSegmentClip: (id: string, clipId: string, start: number, end: number) => void;
   toggleCutout: (id: string) => void;
   setFx: (id: string, patch: Partial<Fx>) => void;
-  addAdjustment: (opts?: { start?: number; duration?: number; fx?: Fx }) => void;
+  addAdjustment: (opts?: {
+    start?: number;
+    duration?: number;
+    trackId?: string;
+    fx?: Partial<Adjustment["fx"]>;
+  }) => void;
   updateAdjustment: (
     id: string,
     patch: Partial<Omit<Adjustment, "id" | "fx">> & { fx?: Partial<Fx> }
   ) => void;
   removeAdjustment: (id: string) => void;
+  /** Re-order layers: later entries are composited on top of earlier ones. */
+  moveAdjustment: (id: string, toIndex: number) => void;
+  /** Trim the start or end edge of an adjustment layer. */
+  trimAdjustment: (id: string, edge: "start" | "end", value: number) => void;
+  duplicateAdjustment: (id: string) => void;
+  toggleAdjustmentEnabled: (id: string) => void;
+  selectAdjustment: (id: string | null) => void;
   setAllFx: (patch: Partial<Fx>) => void;
   setSpeed: (id: string, speed: number) => void;
   setSpeedKeys: (id: string, keys: SpeedKey[] | undefined) => void;

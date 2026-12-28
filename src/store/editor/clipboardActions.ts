@@ -1,4 +1,4 @@
-import type { EditorState, Clip, Segment } from "./types";
+import type { EditorState, Clip, Segment, Adjustment } from "./types";
 import type { StateCreator } from "zustand";
 import {
   uid,
@@ -24,6 +24,8 @@ export function clipboardActions(set: Set) {
         if (overlay) return { clipboard: { kind: "overlay", item: overlay } };
         const seg = s.timeline.find((x) => x.id === s.selectedSegmentId);
         if (seg) return { clipboard: { kind: "segment", item: seg } };
+        const adj = s.adjustments.find((x) => x.id === s.selectedAdjustmentId);
+        if (adj) return { clipboard: { kind: "adjustment", item: adj } };
         return {};
       }),
 
@@ -89,6 +91,16 @@ export function clipboardActions(set: Set) {
             overlays: [...s.overlays, item],
             ...noSel,
             selectedOverlayId: item.id,
+          };
+        }
+        if (cb.kind === "adjustment") {
+          const start = Math.max(0, s.playhead);
+          const copy: Adjustment = { ...cb.item, id: uid(), start };
+          return {
+            ...withHistory(s),
+            adjustments: [...s.adjustments, copy],
+            ...noSel,
+            selectedAdjustmentId: copy.id,
           };
         }
         const src = cb.item;
@@ -157,6 +169,20 @@ export function clipboardActions(set: Set) {
             overlays: [...s.overlays, item],
             ...noSel,
             selectedOverlayId: item.id,
+          };
+        }
+        const adj = s.adjustments.find((x) => x.id === s.selectedAdjustmentId);
+        if (adj) {
+          const start = Math.min(
+            adj.start + adj.duration,
+            Math.max(0, total(s.timeline) - MIN_SEG)
+          );
+          const copy: Adjustment = { ...adj, id: uid(), start };
+          return {
+            ...withHistory(s),
+            adjustments: [...s.adjustments, copy],
+            ...noSel,
+            selectedAdjustmentId: copy.id,
           };
         }
         const ids = new Set(s.selectedSegmentIds);

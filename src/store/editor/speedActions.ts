@@ -150,6 +150,7 @@ export function speedActions(set: Set, get: Get) {
           !s.selectedTextId &&
           !s.selectedAudioId &&
           !s.selectedOverlayId &&
+          !s.selectedAdjustmentId &&
           locks.video
         ) {
           return refuseLocked("video");
@@ -173,6 +174,15 @@ export function speedActions(set: Set, get: Get) {
             ...withHistory(s),
             overlays: s.overlays.filter((x) => x.id !== s.selectedOverlayId),
             selectedOverlayId: null,
+          };
+        }
+        if (s.selectedAdjustmentId) {
+          return {
+            ...withHistory(s),
+            adjustments: s.adjustments.filter(
+              (x) => x.id !== s.selectedAdjustmentId
+            ),
+            ...noSel,
           };
         }
         const ids = new Set(s.selectedSegmentIds);
