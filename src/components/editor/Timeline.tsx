@@ -155,6 +155,9 @@ export default function Timeline() {
   const selectedTextId = useEditorStore((s) => s.selectedTextId);
   const selectedAudioId = useEditorStore((s) => s.selectedAudioId);
   const selectedOverlayId = useEditorStore((s) => s.selectedOverlayId);
+  const selectedAdjustmentId = useEditorStore((s) => s.selectedAdjustmentId);
+  const selectAdjustment = useEditorStore((s) => s.selectAdjustment);
+  const adjustments = useEditorStore((s) => s.adjustments);
   const canUndo = useEditorStore((s) => s.past.length > 0);
   const canRedo = useEditorStore((s) => s.future.length > 0);
   const clipboard = useEditorStore((s) => s.clipboard);
@@ -174,7 +177,8 @@ export default function Timeline() {
     total,
     ...audio.map((a) => a.start + a.duration),
     ...overlays.map((o) => o.start + o.duration),
-    ...texts.map((t) => t.start + t.duration)
+    ...texts.map((t) => t.start + t.duration),
+    ...adjustments.map((a) => a.start + a.duration)
   );
   const overlayRows =
     overlays.length > 0 ? Math.max(...overlays.map((o) => o.row)) + 1 : 0;
@@ -344,7 +348,6 @@ export default function Timeline() {
   const bookmarks = useProjectStore((s) => s.bookmarks);
   const addBookmark = useProjectStore((s) => s.addBookmark);
   const removeBookmark = useProjectStore((s) => s.removeBookmark);
-  const adjustments = useEditorStore((s) => s.adjustments);
   const moveSegment = useEditorStore((s) => s.moveSegment);
 
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -573,7 +576,11 @@ export default function Timeline() {
         <button
           onClick={deleteSelected}
           disabled={
-            !selectedId && !selectedTextId && !selectedAudioId && !selectedOverlayId
+            !selectedId &&
+            !selectedTextId &&
+            !selectedAudioId &&
+            !selectedOverlayId &&
+            !selectedAdjustmentId
           }
           className={btn}
           title={hint("Delete", "delete")}
@@ -711,14 +718,48 @@ export default function Timeline() {
             </div>
 
             {adjustments.length > 0 && (
-              <div className="relative h-2" title="Adjustment layers">
-                {adjustments.map((a) => (
-                  <span
-                    key={a.id}
-                    className="pointer-events-none absolute top-0 h-1.5 rounded-sm bg-amber-400/70"
-                    style={{ left: a.start * pps, width: Math.max(3, a.duration * pps) }}
-                  />
-                ))}
+              <div className="relative mt-2" style={{ height: ROW_H }}>
+                <div
+                  className="absolute inset-y-0 left-0 w-24 border-r border-neutral-800 bg-neutral-900/50 text-[10px] text-neutral-500 flex items-center pointer-events-none"
+                  title="Adjustment layer track"
+                >
+                  Adjustment layer
+                </div>
+                {adjustments.map((a) => {
+                  const selected = selectedAdjustmentId === a.id;
+                  return (
+                    <div
+                      key={a.id}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectAdjustment(selected ? null : a.id);
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className={`absolute top-0 h-8 cursor-pointer overflow-hidden rounded border px-2 text-xs leading-7 ${
+                        selected
+                          ? "border-amber-400 bg-amber-900/40"
+                          : "border-neutral-700 bg-neutral-800"
+                      }`}
+                      style={{
+                        left: a.start * pps,
+                        width: Math.max(40, a.duration * pps),
+                        top: 0,
+                      }}
+                      title={`${a.enabled ? "Enabled" : "Disabled"} · ${fmtTime(a.start)} → ${fmtTime(a.start + a.duration)}`}
+                      aria-label={`Adjustment layer ${a.name}`}
+                    >
+                      <span className="relative block truncate pr-2">
+                        <span
+                          className="mr-1 rounded bg-amber-500/40 px-1 text-[10px] text-amber-300"
+                        >
+                          A
+                        </span>
+                        {a.name}
+                        {!a.enabled && " (disabled)"}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
 

@@ -70,6 +70,13 @@ export default function CommandPalette() {
         run: () => ed().addText(),
       },
       {
+        id: "adjustment",
+        title: "Add adjustment layer",
+        group: "Edit",
+        keywords: "grade filter color look",
+        run: () => ed().addAdjustment({ start: ed().playhead, duration: 3 }),
+      },
+      {
         id: "highlight",
         title: "Highlight reel",
         group: "AI",
