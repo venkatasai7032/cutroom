@@ -43,7 +43,7 @@ import {
 import { getSpeechEnvelope } from "./ducking";
 import { buildDuckCurve, duckAt as duckAtTime } from "../lib/duck";
 import { buildVoiceChain } from "../lib/voiceEq";
-import { activeAt, adjustmentActive } from "../lib/adjust";
+import { activeAdjustmentLayers } from "../lib/adjust";
 import { tracePen } from "../lib/pen";
 import { encodeGif, quantizeFrame } from "../lib/gif";
 import { applyGain, integratedLoudness, normalizeGain } from "../lib/loudness";
@@ -1238,24 +1238,27 @@ async function renderFrame(
   }
 
   // Adjustment layers grade the composed video, under overlays and text.
-  const adjLayer = activeAt(
+  // Lower layers apply first and higher layers apply on top; opacity scales
+  // effect strength. Overlays and text are composited afterwards so they are
+  // never affected by adjustment layers.
+  const layers = activeAdjustmentLayers(
     adjustments ?? useEditorStore.getState().adjustments,
     t
   );
-  if (adjLayer && adjustmentActive(adjLayer.fx)) {
+  for (const { adjustment, fx } of layers) {
     const sc = getGradeScratch(W, H);
     const sctx = sc.getContext("2d", { willReadFrequently: true });
-    if (sctx) {
-      sctx.clearRect(0, 0, W, H);
-      sctx.drawImage(ctx.canvas, 0, 0);
-      applyGradePixels(sctx, W, H, adjLayer.fx);
-      ctx.save();
-      ctx.filter = fxToCss(adjLayer.fx, H);
-      ctx.drawImage(sc, 0, 0);
-      ctx.restore();
-      ctx.filter = "none";
-      drawVignette(ctx, W, H, adjLayer.fx);
-    }
+    if (!sctx) continue;
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(ctx.canvas, 0, 0);
+    applyGradePixels(sctx, W, H, fx);
+    ctx.save();
+    ctx.globalCompositeOperation = adjustment.blend as GlobalCompositeOperation;
+    ctx.filter = fxToCss(fx, H);
+    ctx.drawImage(sc, 0, 0);
+    ctx.restore();
+    ctx.filter = "none";
+    drawVignette(ctx, W, H, fx);
   }
 
   await drawOverlayLayers(ctx, W, H, t, rt);

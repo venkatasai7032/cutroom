@@ -28,7 +28,10 @@ import { hasWebglFx } from "../../lib/webglFx";
 import { cssFlip, withXf } from "../../lib/xform";
 import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
-import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
+import {
+  activeAdjustmentLayers,
+  warmthWash,
+} from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
 import { needsMixer } from "../../lib/jlCut";
 import { gainAt } from "../../lib/volumeCurve";
@@ -434,18 +437,17 @@ export default function PreviewPlayer() {
           </div>
         )}
         {(() => {
-          const adj = activeAt(adjustments, playhead);
-          if (!adj || !adjustmentActive(adj.fx)) return null;
-          const wash = warmthWash(adj.fx);
-          const blurPx = ((adj.fx.blur ?? 0) * stageH) / 500;
-          const backdrop = [
-            `brightness(${adj.fx.brightness})`,
-            `contrast(${adj.fx.contrast})`,
-            `saturate(${adj.fx.saturation})`,
-            blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
+          const layers = activeAdjustmentLayers(adjustments, playhead);
+          if (layers.length === 0) return null;
+          const backdropParts: string[] = [];
+          for (const { fx } of layers) {
+            const blurPx = ((fx.blur ?? 0) * stageH) / 500;
+            backdropParts.push(`brightness(${fx.brightness})`);
+            backdropParts.push(`contrast(${fx.contrast})`);
+            backdropParts.push(`saturate(${fx.saturation})`);
+            if (blurPx > 0.05) backdropParts.push(`blur(${blurPx.toFixed(2)}px)`);
+          }
+          const backdrop = backdropParts.join(" ");
           return (
             <div
               className="pointer-events-none absolute inset-0"
@@ -455,20 +457,28 @@ export default function PreviewPlayer() {
                 WebkitBackdropFilter: backdrop,
               }}
             >
-              {wash && (
-                <div
-                  className="absolute inset-0"
-                  style={{
-                    background: wash.color,
-                    opacity: wash.opacity,
-                    mixBlendMode: wash.mode,
-                  }}
-                />
-              )}
-              <div
-                className="absolute inset-0"
-                style={{ background: vignetteCss(adj.fx, stageW, stageH) }}
-              />
+              {layers.map((layer, i) => {
+                const { fx } = layer;
+                const wash = warmthWash(fx);
+                return (
+                  <div key={i} className="absolute inset-0">
+                    {wash && (
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background: wash.color,
+                          opacity: wash.opacity,
+                          mixBlendMode: wash.mode,
+                        }}
+                      />
+                    )}
+                    <div
+                      className="absolute inset-0"
+                      style={{ background: vignetteCss(fx, stageW, stageH) }}
+                    />
+                  </div>
+                );
+              })}
             </div>
           );
         })()}

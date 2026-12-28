@@ -363,7 +363,7 @@ export function clipActions(set: Set) {
       })),
 
     selectAdjustment: (id: string | null) =>
-      set((s) => ({
+      set(() => ({
         ...noSel,
         selectedAdjustmentId: id,
       })),
