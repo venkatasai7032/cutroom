@@ -1,4 +1,6 @@
 import { easeWith } from "./easing";
+import { DEFAULT_FX } from "../store/editorStore";
+import type { Mask } from "./mask";
 import type { Adjustment, AdjustKey, Fx } from "../store/editorStore";
 
 /** Anything with a timeline span: adjustment layers today, more later. */
@@ -197,4 +199,130 @@ export function activeAdjustmentLayers(
       const { opacity, fx } = resolveAdjustment(a, t - a.start);
       return { adjustment: a, fx: scaleFxByOpacity(fx, opacity) };
     });
+}
+
+/** Shortest adjustment duration we will persist (mirrors MIN_SEG). */
+export const MIN_ADJUSTMENT_DURATION = 0.2;
+
+const KNOWN_BLENDS = new Set([
+  "normal",
+  "multiply",
+  "screen",
+  "overlay",
+  "darken",
+  "lighten",
+  "color",
+  "luminosity",
+]);
+
+const MASK_SHAPES = new Set(["circle", "rect", "linear"]);
+const KNOWN_EASES = new Set(["ease", "linear", "ease-in", "ease-out"]);
+
+function isFiniteNum(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+function sanitizeFx(fx: unknown): Fx {
+  const out: Fx = { ...DEFAULT_FX };
+  if (!fx || typeof fx !== "object") return out;
+  const f = fx as Record<string, unknown>;
+  for (const key of Object.keys(out) as (keyof Fx)[]) {
+    const v = f[key];
+    if (isFiniteNum(v)) out[key] = v;
+  }
+  return out;
+}
+
+function sanitizeMask(mask: unknown): Mask | undefined {
+  if (!mask || typeof mask !== "object") return undefined;
+  const m = mask as Record<string, unknown>;
+  const shape =
+    typeof m.shape === "string" && MASK_SHAPES.has(m.shape)
+      ? (m.shape as Mask["shape"])
+      : "circle";
+  const num = (k: string, def: number) => {
+    const v = m[k];
+    return isFiniteNum(v) ? Math.max(0, Math.min(100, v)) : def;
+  };
+  return {
+    enabled: typeof m.enabled === "boolean" ? m.enabled : true,
+    shape,
+    x: num("x", 50),
+    y: num("y", 50),
+    w: num("w", 60),
+    h: num("h", 70),
+    rotation: num("rotation", 0),
+    feather: num("feather", 12),
+    angle: num("angle", 0),
+    invert: typeof m.invert === "boolean" ? m.invert : false,
+  };
+}
+
+function sanitizeAdjustKey(k: unknown, duration: number): AdjustKey | null {
+  if (!k || typeof k !== "object") return null;
+  const key = k as Record<string, unknown>;
+  if (!isFiniteNum(key.t)) return null;
+  const t = Math.max(0, Math.min(duration, key.t));
+  const out: AdjustKey = { t };
+  for (const prop of [
+    "opacity",
+    "brightness",
+    "contrast",
+    "saturation",
+    "blur",
+    "temperature",
+    "tint",
+    "vignette",
+  ] as const) {
+    const v = key[prop];
+    if (isFiniteNum(v)) out[prop] = v;
+  }
+  const ease = key.ease;
+  if (typeof ease === "string" && KNOWN_EASES.has(ease))
+    out.ease = ease as AdjustKey["ease"];
+  return out;
+}
+
+/**
+ * Repairs an imported adjustment layer so only safe, finite values are kept.
+ * Returns null when the layer cannot be salvaged (bad start or duration), so
+ * the caller can drop it instead of corrupting the project.
+ */
+export function sanitizeAdjustment(adj: unknown): Adjustment | null {
+  if (!adj || typeof adj !== "object") return null;
+  const a = adj as Record<string, unknown>;
+  const start = a.start;
+  const duration = a.duration;
+  if (!isFiniteNum(start) || start < 0) return null;
+  if (!isFiniteNum(duration) || duration < 0) return null;
+  const dur = Math.max(MIN_ADJUSTMENT_DURATION, duration);
+  const fx = sanitizeFx(a.fx);
+  const keysRaw = a.keys;
+  const keysList: AdjustKey[] = Array.isArray(keysRaw)
+    ? keysRaw
+        .map((k) => sanitizeAdjustKey(k, dur))
+        .filter((k): k is AdjustKey => k !== null)
+    : [];
+  return {
+    id:
+      typeof a.id === "string" && a.id.length > 0
+        ? (a.id as string)
+        : crypto.randomUUID(),
+    trackId:
+      typeof a.trackId === "string" && a.trackId.length > 0
+        ? (a.trackId as string)
+        : "V2",
+    start,
+    duration: dur,
+    enabled: typeof a.enabled === "boolean" ? a.enabled : true,
+    name: typeof a.name === "string" ? a.name : "Adjustment layer",
+    opacity: isFiniteNum(a.opacity) ? Math.max(0, Math.min(1, a.opacity)) : 1,
+    blend:
+      typeof a.blend === "string" && KNOWN_BLENDS.has(a.blend)
+        ? (a.blend as Adjustment["blend"])
+        : "normal",
+    mask: sanitizeMask(a.mask),
+    fx,
+    keys: keysList.length === 0 ? undefined : keysList,
+  };
 }

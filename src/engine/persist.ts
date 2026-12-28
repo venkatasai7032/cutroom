@@ -9,6 +9,7 @@ import {
   type Segment,
   type TextOverlay,
 } from "../store/editorStore";
+import { sanitizeAdjustment } from "../lib/adjust";
 import { useProjectStore } from "../store/projectStore";
 import { useUiStore } from "../store/uiStore";
 import type { AspectId } from "../lib/aspect";
@@ -260,7 +261,9 @@ export async function importProjectFile(file: File): Promise<string> {
     texts: data.texts ?? [],
     audio: (data.audio ?? []).filter((x) => audioIds.has(x.audioId)),
     overlays: (data.overlays ?? []).filter((x) => assetIds.has(x.assetId)),
-    adjustments: data.adjustments ?? [],
+    adjustments: (data.adjustments ?? [])
+      .map(sanitizeAdjustment)
+      .filter((a): a is Adjustment => a !== null),
     selectedSegmentId: null,
     selectedTextId: null,
     selectedAudioId: null,
