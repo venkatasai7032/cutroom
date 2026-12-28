@@ -216,3 +216,59 @@ test.describe("Cutroom smoke tests", () => {
     expect(pageErrors).toEqual([]);
   });
 });
+
+test.describe("Adjustment layer (Feature 29 E2E)", () => {
+  let dir: string;
+  let fixture: string;
+  let pageErrors: string[];
+
+  test.beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "cutroom-e2e-adjustment-"));
+    if (hasFfmpeg()) fixture = generateFixtureVideo(dir);
+  });
+
+  test.afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test.beforeEach(({ page }) => {
+    pageErrors = [];
+    page.on("pageerror", (e) => pageErrors.push(String(e)));
+  });
+
+  test("add adjustment layer, apply preset, toggle enabled, export", async ({
+    page,
+  }) => {
+    test.skip(
+      !hasFfmpeg(),
+      "Skipped: ffmpeg is not available in this sandbox, so Playwright cannot launch a real browser to generate a fixture and exercise the adjustment layer UI and export."
+    );
+
+    await openEditorWithClip(page, fixture);
+
+    // Add an adjustment layer over the imported clip.
+    await page.getByRole("button", { name: /Add adjustment layer/ }).click();
+    await expect(
+      page.getByRole("button", { name: /Apply preset Black and white/ })
+    ).toBeVisible();
+
+    // Apply the black and white preset.
+    await page
+      .getByRole("button", { name: /Apply preset Black and white/ })
+      .click();
+
+    // Disable and re-enable the adjustment layer (text label, not colour only).
+    const enabledToggle = page.getByRole("checkbox", {
+      name: /^(Enabled|Disabled)$/,
+    });
+    await enabledToggle.click();
+    await expect(enabledToggle).not.toBeChecked();
+    await enabledToggle.click();
+    await expect(enabledToggle).toBeChecked();
+
+    // Open export screen and confirm no runtime error.
+    await page.getByRole("button", { name: "Export" }).first().click();
+    await expect(page.getByRole("button", { name: /Start export/ })).toBeVisible();
+    expect(pageErrors).toEqual([]);
+  });
+});
