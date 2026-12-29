@@ -42,8 +42,14 @@ Legend: `exists` = a store action and/or UI panel already implements it and can 
 | Opacity | exists | `Segment.opacity` + `segOpacity` (`src/lib/timeline.ts`), slider in `PropertiesPanel.tsx` | Per-clip opacity in preview and export |
 | Remove BG | exists | `toggleCutout` + `CutoutControl.tsx` | On-device background removal |
 | Magic erase | exists | `MagicEraseControls.tsx` + `src/lib/erase.ts`, `src/engine/erase.ts`, `src/engine/eraseTrack.ts`; mobile "Erase" clip tool in `MobileBottomToolbar.tsx`/`MobileToolPanel.tsx` | Tap points around an object/logo on the preview; filled from surroundings in preview + export. **Tracked (v2)**: "Track movement" follows the area through the clip via on-device template matching, storing interpolated keyframes |
-| Auto reframe | exists | `src/components/editor/AutoReframeButton.tsx` | Auto-reframe action |
+| Auto reframe | exists | `src/components/editor/AutoReframeButton.tsx` | Subject / face tracking modes |
 | Beauty | exists | `beauty`/`setBeauty` in `src/store/projectStore.ts`, sliders in `FxControls.tsx` | Skin smooth, brighten, teeth whiten |
+| Freeze frame | exists | `FreezeFrameButton.tsx` + `src/engine/freeze.ts`; mobile "Freeze" clip tool | Captures the playhead frame as a still layer |
+| Stabilize | exists | `StabilizeButton.tsx` + `src/engine/stabilize.ts`; mobile "Stabilize" clip tool | On-device shake reduction |
+| Mask (shape + pen) | exists | `MaskControls.tsx`, `PenMaskControls.tsx`; mobile "Mask" clip tool | Shape/pen mask with blur inside (privacy) |
+| Transition | exists | `TransitionControls.tsx`; mobile "Transition" clip tool | Transition into the selected clip |
+| Loop playback | exists | `src/lib/loop.ts`, `loopEnabled` in `exportStore.ts`, `LoopToggleButton.tsx` (Timeline transport + mobile top bar) | Loops whole timeline or the marked I/O range in preview |
+| Auto enhance | exists | `src/lib/autoEnhance.ts`, `src/engine/autoEnhance.ts`, button in `FxControls.tsx` (desktop + mobile) | Histogram-based brightness/contrast/saturation suggestion from the playhead frame |
 
 ## Text clip tools
 
@@ -78,14 +84,14 @@ Legend: `exists` = a store action and/or UI panel already implements it and can 
 | Requirement | Status | Notes |
 |-------------|--------|-------|
 | Mobile-only layout, desktop untouched | — | `useIsMobile()` (`max-width: 767px`) gates the mobile branch |
-| Top bar: close (X → /projects), resolution dropdown, Export | to build | `AspectSelect`, `ExportButton` reusable |
-| Preview with play/pause, undo/redo, fullscreen | to build | `togglePlay`, `undo`, `redo` actions |
-| Timeline: ruler, video track, clip strip, "+" at end | to build | New `MobileTimeline` |
-| "Add audio" row, "Add text" row | to build | `addAudio`, `addText` actions |
-| "Mute clip" toggle | to build | `setVolume(seg.id, 0)` |
-| Bottom toolbar ~64px, scrollable, icon above label | to build | New `MobileBottomToolbar` |
-| Clip tools with back arrow when segment selected | to build | |
-| Text / audio tool sets | to build | |
-| Tool controls in bottom panel ≤ 35dvh, chevron collapses | to build | New `MobileToolPanel` |
-| Touch targets ≥ 44px, safe-area padding | to build | |
-| No horizontal page scroll at 360×800 and 412×915 | to build | |
+| Top bar: close (X → /projects), resolution dropdown, Export | exists | `AspectSelect`, `ExportButton` in mobile `EditorLayout` |
+| Preview with play/pause, undo/redo, fullscreen | exists | `togglePlay`, `undo`, `redo` actions; loop toggle next to Play |
+| Timeline: ruler, video track, clip strip, "+" at end | exists | `mobile/MobileTimeline.tsx` |
+| "Add audio" row, "Add text" row | exists | `addAudio`, `addText` actions via `MobileFileInput` / toolbar |
+| "Mute clip" toggle | exists | `mute` clip tool in `MobileBottomToolbar.tsx` |
+| Bottom toolbar ~64px, scrollable, icon above label | exists | `mobile/MobileBottomToolbar.tsx` |
+| Clip tools with back arrow when segment selected | exists | Toolbar switches to clip tool set on selection |
+| Text / audio tool sets | exists | `TEXT_TOOL_IDS` / audio tools in `MobileBottomToolbar.tsx` |
+| Tool controls in bottom panel ≤ 35dvh, chevron collapses | exists | `mobile/MobileToolPanel.tsx` |
+| Touch targets ≥ 44px, safe-area padding | exists | `min-h-[44px]` on controls, `safe-bottom` padding |
+| No horizontal page scroll at 360×800 and 412×915 | exists | Verified layout constraints in mobile CSS |

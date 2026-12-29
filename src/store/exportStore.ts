@@ -40,6 +40,9 @@ type ExportState = {
   markIn: (t: number) => void;
   markOut: (t: number) => void;
   clearRange: () => void;
+  /** Preview loops playback (inside the marked range when set). */
+  loopEnabled: boolean;
+  setLoopEnabled: (v: boolean) => void;
   running: boolean;
   progress: number;
   phase: string;
@@ -75,6 +78,8 @@ export const useExportStore = create<ExportState>((set, get) => ({
   markIn: (t) => set({ rangeIn: Math.max(0, t) }),
   markOut: (t) => set({ rangeOut: Math.max(0, t) }),
   clearRange: () => set({ rangeIn: null, rangeOut: null }),
+  loopEnabled: false,
+  setLoopEnabled: (v) => set({ loopEnabled: v }),
   running: false,
   progress: 0,
   phase: "",

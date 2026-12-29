@@ -20,6 +20,12 @@ import CaptionsButton from "../CaptionsButton";
 import StickerPanel from "../StickerPanel";
 import AspectSelect from "../AspectSelect";
 import BackgroundPanel from "../BackgroundPanel";
+import FreezeFrameButton from "../FreezeFrameButton";
+import StabilizeButton from "../StabilizeButton";
+import MaskControls from "../MaskControls";
+import PenMaskControls from "../PenMaskControls";
+import TransitionControls from "../TransitionControls";
+import { segStartOf } from "../../../lib/xform";
 
 type PanelProps = {
   activeTool: string | null;
@@ -40,6 +46,10 @@ function labels() {
     duplicate: "Duplicate",
     reverse: "Reverse",
     eraser: "Magic erase",
+    freeze: "Freeze frame",
+    stabilize: "Stabilize",
+    mask: "Mask",
+    transition: "Transition",
     opacity: "Opacity",
     beauty: "Beauty",
     fade: "Fade",
@@ -79,6 +89,7 @@ export default function MobileToolPanel({
     if (activeTool !== "eraser" && eraseEditId) setEraseEdit(null);
   }, [activeTool, eraseEditId, setEraseEdit]);
   const timeline = useEditorStore((s) => s.timeline);
+  const playhead = useEditorStore((s) => s.playhead);
   const texts = useEditorStore((s) => s.texts);
   const seg = selectedSegmentId
     ? timeline.find((x) => x.id === selectedSegmentId)
@@ -362,6 +373,65 @@ export default function MobileToolPanel({
       {activeTool === "eraser" && !seg && (
         <div className="space-y-3 text-sm">
           <h2 className="font-semibold">{lbl.eraser}</h2>
+          <p className="text-[11px] text-neutral-500">Select a clip first.</p>
+        </div>
+      )}
+      {activeTool === "freeze" && seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.freeze}</h2>
+          <FreezeFrameButton />
+          <p className="text-[11px] text-neutral-500">
+            Freezes the frame under the playhead as a still layer for a few
+            seconds.
+          </p>
+        </div>
+      )}
+      {activeTool === "freeze" && !seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.freeze}</h2>
+          <p className="text-[11px] text-neutral-500">Select a clip first.</p>
+        </div>
+      )}
+      {activeTool === "stabilize" && seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.stabilize}</h2>
+          <StabilizeButton segId={seg.id} />
+        </div>
+      )}
+      {activeTool === "stabilize" && !seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.stabilize}</h2>
+          <p className="text-[11px] text-neutral-500">Select a clip first.</p>
+        </div>
+      )}
+      {activeTool === "mask" && seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.mask}</h2>
+          <PenMaskControls segId={seg.id} />
+          <MaskControls
+            value={seg.mask}
+            localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}
+            onChange={(mask) => updateSegment(seg.id, { mask })}
+            blur={seg.maskBlur ?? 0}
+            onBlur={(v) => updateSegment(seg.id, { maskBlur: v })}
+          />
+        </div>
+      )}
+      {activeTool === "mask" && !seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.mask}</h2>
+          <p className="text-[11px] text-neutral-500">Select a clip first.</p>
+        </div>
+      )}
+      {activeTool === "transition" && seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.transition}</h2>
+          <TransitionControls segId={seg.id} />
+        </div>
+      )}
+      {activeTool === "transition" && !seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.transition}</h2>
           <p className="text-[11px] text-neutral-500">Select a clip first.</p>
         </div>
       )}

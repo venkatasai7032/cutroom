@@ -37,6 +37,10 @@ type IconName =
   | "opacity"
   | "removebg"
   | "eraser"
+  | "freeze"
+  | "stabilize"
+  | "mask"
+  | "transition"
   | "autoreframe"
   | "beauty"
   | "add"
@@ -85,6 +89,12 @@ const PATHS: Record<IconName, string> = {
   removebg: "M20 12H4m16 0h.01M12 20h.01M12 2h.01M10.01 10.01L11 11M20.01 20.01L21 21M10 20l-2-2m2 2l3-3m4.343-4.343L20 15m-2 2l-2-2m2 2l3 3",
   // Eraser = tilted block with a base line
   eraser: "M16.5 3.5l4 4L11 17H6.5L3 13.5zM8 21h13M13.5 12.5l4 4",
+  // Freeze = snowflake asterisk; Stabilize = smoothed wave between rails;
+  // Mask = half-tone circle; Transition = overlapping frames.
+  freeze: "M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9",
+  stabilize: "M4 12c2.5-3.5 5-3.5 8 0s5.5 3.5 8 0M4 5h16M4 19h16",
+  mask: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16",
+  transition: "M3 9h10v10H3zM11 5h10v10H11z",
   autoreframe: "M11 15l-3-3m0 0l3-3m-3 3v3m6-6l3 3m0 0-3 3m3-3v-3",
   beauty: "M9.663 17h4.673M12 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM7 17a4 4 0 1 1 8 0 4 4 0 0 1-8 0z",
   add: "M12 4v16m8-8H4",
