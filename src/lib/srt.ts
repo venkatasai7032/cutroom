@@ -36,11 +36,11 @@ export function toSrt(texts: TextOverlay[]): string {
 }
 
 const TIME_RE =
-  /(\d{1,3}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,3}):(\d{2}):(\d{2})[,.](\d{1,3})/;
+  /(?:(\d{1,3}):)?(\d{1,3}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d{1,3}):)?(\d{1,3}):(\d{2})[,.](\d{1,3})/;
 
-function toSeconds(h: string, m: string, s: string, ms: string) {
+function toSeconds(h: string | undefined, m: string, s: string, ms: string) {
   return (
-    Number(h) * 3600 +
+    Number(h ?? 0) * 3600 +
     Number(m) * 60 +
     Number(s) +
     Number(ms.padEnd(3, "0")) / 1000
@@ -70,6 +70,7 @@ export function parseSrt(input: string): SrtCue[] {
     if (!m) continue;
     const start = toSeconds(m[1], m[2], m[3], m[4]);
     const end = toSeconds(m[5], m[6], m[7], m[8]);
+    // (groups 1/5 are the optional hours in short VTT timestamps)
     const text = lines
       .slice(at + 1)
       .join("\n")
@@ -79,4 +80,68 @@ export function parseSrt(input: string): SrtCue[] {
     cues.push({ start, end: Math.max(start + 0.2, end), text });
   }
   return cues.sort((a, b) => a.start - b.start);
+}
+
+/** Seconds -> ASS timestamp `H:MM:SS.cc`. */
+export function assTime(seconds: number): string {
+  const t = Math.max(0, seconds);
+  const cs = Math.round((t - Math.floor(t)) * 100);
+  let whole = Math.floor(t);
+  let centis = cs;
+  if (centis >= 100) {
+    centis -= 100;
+    whole += 1;
+  }
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor((whole % 3600) / 60);
+  const s = whole % 60;
+  return `${h}:${pad(m)}:${pad(s)}.${pad(centis)}`;
+}
+
+function assEscape(text: string): string {
+  return text
+    .replace(/\{/g, "(")
+    .replace(/\}/g, ")")
+    .replace(/\s*\n\s*/g, "\\N")
+    .trim();
+}
+
+/**
+ * Text overlays -> ASS document (Aegisub/Premiere friendly). Word-timed
+ * karaoke overlays get `\\kf` sweep tags so the highlight carries over.
+ */
+export function toAss(texts: TextOverlay[], title = "Cutroom captions"): string {
+  const list = texts
+    .filter((t) => t.text.trim().length > 0)
+    .slice()
+    .sort((a, b) => a.start - b.start);
+  const events = list.map((t) => {
+    const start = assTime(t.start);
+    const end = assTime(t.start + Math.max(0.2, t.duration));
+    let line: string;
+    if (t.words && t.words.length > 0) {
+      line = t.words
+        .map((w) => `{\\kf${Math.max(1, Math.round((w.end - w.start) * 100))}}${assEscape(w.text)}`)
+        .join(" ");
+    } else {
+      line = assEscape(t.text.trim());
+    }
+    return `Dialogue: 0,${start},${end},Default,,0,0,0,,${line}`;
+  });
+  return [
+    "[Script Info]",
+    `Title: ${title.replace(/[\r\n]+/g, " ")}`,
+    "ScriptType: v4.00+",
+    "PlayResX: 1920",
+    "PlayResY: 1080",
+    "",
+    "[V4+ Styles]",
+    "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+    "Style: Default,Arial,64,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,1,2,20,20,40,1",
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ...events,
+    "",
+  ].join("\n");
 }

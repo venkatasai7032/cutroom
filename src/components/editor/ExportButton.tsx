@@ -13,6 +13,7 @@ import { offlineAudio, offlineClips } from "../../lib/relink";
 import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
 import { resolveRatio } from "../../lib/aspect";
 import { LOUDNESS_PRESETS } from "../../lib/loudnessPresets";
+import { segmentsToEdl } from "../../lib/edl";
 import { Input, CanvasSink, UrlSource, ALL_FORMATS } from "mediabunny";
 
 /** TS 5.9's lib.dom has FileSystem* types but not `window.showSaveFilePicker`. */
@@ -498,6 +499,26 @@ export default function ExportButton() {
                       <option value="webm">WebM · VP9</option>
                       <option value="gif">GIF · animated (no audio)</option>
                     </select>
+                    <button
+                      disabled={busy}
+                      onClick={() => {
+                        const st = useEditorStore.getState();
+                        const byId = new Map(st.clips.map((c) => [c.id, c]));
+                        const text = segmentsToEdl(st.timeline, byId, fps, "Cutroom export");
+                        const url = URL.createObjectURL(
+                          new Blob([text], { type: "text/plain" }),
+                        );
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = "cutroom-edl.edl";
+                        a.click();
+                        setTimeout(() => URL.revokeObjectURL(url), 10000);
+                      }}
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1] disabled:opacity-50"
+                      title="Edit decision list — rebuild this cut in Premiere, DaVinci Resolve or Final Cut"
+                    >
+                      Download EDL
+                    </button>
                   </div>
                 </div>
                 <div>

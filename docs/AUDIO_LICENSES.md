@@ -21,6 +21,7 @@ required.
 | `public/audio/sfx/applause.wav` | Applause | CC0 | `scripts/gen-sfx.mjs` | Cutroom |
 | `public/audio/sfx/camera-shutter.wav` | Camera Shutter | CC0 | `scripts/gen-sfx.mjs` | Cutroom |
 | `public/audio/sfx/glitch.wav` | Glitch | CC0 | `scripts/gen-sfx.mjs` | Cutroom |
+| `public/audio/sfx/censor-beep.wav` | Censor Beep | CC0 | `scripts/gen-sfx.mjs` | Cutroom |
 
 ## Music loops (bundled)
 
