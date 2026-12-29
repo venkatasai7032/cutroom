@@ -1,8 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { parseSrt, toSrt } from "../../lib/srt";
+import { parseSrt, toSrt, toAss } from "../../lib/srt";
 import { useEditorStore, type TextOverlay } from "../../store/editorStore";
+import { useProjectStore } from "../../store/projectStore";
+import { buildChapters, formatChapters, captionTitle } from "../../lib/chapters";
+import { findCensorSpans } from "../../lib/censor";
+import { segDur } from "../../lib/timeline";
 import { LANG_ORDER, LANGS, canSpeak } from "../../lib/langs";
 import { translateLines } from "../../engine/translate";
 import { useModelConsent } from "../../lib/useModelConsent";
@@ -68,6 +72,90 @@ export default function SubtitleTools() {
     }
   }
 
+  /** Chapters from bookmarks + segment starts (titled by first caption). */
+  function currentChapters() {
+    const st = useEditorStore.getState();
+    const entries: { time: number; title: string; priority: number }[] = [];
+    let acc = 0;
+    st.timeline.forEach((seg, i) => {
+      const dur = segDur(seg);
+      if (i > 0) {
+        const cap = st.texts.find(
+          (t) => t.start >= acc - 0.01 && t.start < acc + Math.max(dur, 0.1),
+        );
+        const clipName = st.clips.find((c) => c.id === seg.clipId)?.name;
+        entries.push({
+          time: acc,
+          title: captionTitle(cap?.text ?? "") || clipName || `Clip ${i + 1}`,
+          priority: 2,
+        });
+      }
+      acc += dur;
+    });
+    for (const b of useProjectStore.getState().bookmarks) {
+      entries.push({ time: b.t, title: b.label || "Bookmark", priority: 3 });
+    }
+    const firstText = st.texts[0];
+    if (firstText) {
+      entries.push({
+        time: firstText.start,
+        title: captionTitle(firstText.text) || "Intro",
+        priority: 1,
+      });
+    }
+    return buildChapters(acc, entries);
+  }
+
+  /** Beep over every profane word in the word-timed captions (one undo step). */
+  function censorProfanity() {
+    const st = useEditorStore.getState();
+    const all = findCensorSpans(st.texts);
+    if (all.length === 0) {
+      setMsg(
+        "No profanity found. Censoring needs word-timed captions — generate captions first, then try again.",
+      );
+      return;
+    }
+    const total = st.timeline.reduce((a, s) => a + segDur(s), 0);
+    const existing = st.audio.filter((a) => a.audioId === "censor-beep");
+    const spans = all.filter(
+      (sp) => !existing.some((a) => Math.abs(a.start - sp.start) < 0.3),
+    );
+    if (spans.length === 0) {
+      setMsg("Those words are already beeped.");
+      return;
+    }
+    const clip = {
+      id: "censor-beep",
+      name: "Censor Beep",
+      url: "/audio/sfx/censor-beep.wav",
+      duration: 0.5,
+    };
+    st.beginEdit();
+    useEditorStore.setState((s) => ({
+      audioClips: s.audioClips.some((c) => c.id === clip.id)
+        ? s.audioClips
+        : [...s.audioClips, clip],
+      audio: [
+        ...s.audio,
+        ...spans.map((sp) => ({
+          id: crypto.randomUUID(),
+          audioId: clip.id,
+          start: sp.start,
+          offset: 0,
+          duration: Math.max(
+            0.15,
+            Math.min(sp.end, total > 0 ? total : sp.end) - sp.start,
+          ),
+          volume: 1,
+        })),
+      ],
+    }));
+    setMsg(
+      `Added ${spans.length} censor beep${spans.length > 1 ? "s" : ""}. Undo removes them.`,
+    );
+  }
+
   async function onFile(file: File) {
     try {
       const raw = await file.text();
@@ -112,13 +200,13 @@ export default function SubtitleTools() {
             );
             setMsg(`Exported ${texts.length} cues.`);
           }}
-          className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          className="min-h-[44px] rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1]"
         >
           Export .srt
         </button>
         <button
           onClick={() => fileRef.current?.click()}
-          className="rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700"
+          className="min-h-[44px] rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1]"
         >
           Import .srt
         </button>
@@ -134,6 +222,56 @@ export default function SubtitleTools() {
           e.target.value = "";
         }}
       />
+      <div className="mt-1 grid grid-cols-2 gap-1">
+        <button
+          onClick={() => {
+            if (texts.length === 0) {
+              setMsg("No text or captions to export yet.");
+              return;
+            }
+            download(toAss(texts), "cutroom-captions.ass", "text/x-ssa");
+            setMsg(`Exported ${texts.length} cues as ASS.`);
+          }}
+          className="min-h-[44px] rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1]"
+        >
+          Export .ass
+        </button>
+        <button
+          onClick={() => {
+            const ch = currentChapters();
+            download(formatChapters(ch), "cutroom-chapters.txt", "text/plain");
+            setMsg(`Downloaded ${ch.length} chapters — paste into the YouTube description.`);
+          }}
+          className="min-h-[44px] rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1]"
+        >
+          Chapters .txt
+        </button>
+        <button
+          onClick={async () => {
+            const text = formatChapters(currentChapters());
+            try {
+              await navigator.clipboard.writeText(text);
+              setMsg("Chapters copied — paste into YouTube.");
+            } catch {
+              setMsg("Clipboard blocked — use Chapters .txt instead.");
+            }
+          }}
+          className="min-h-[44px] rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1]"
+        >
+          Copy chapters
+        </button>
+        <button
+          onClick={censorProfanity}
+          className="min-h-[44px] rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1]"
+          title="Adds a beep over profane words in word-timed captions"
+        >
+          Censor beeps
+        </button>
+      </div>
+      <p className="mt-1 text-[10px] leading-snug text-neutral-600">
+        Chapters come from bookmarks and clip starts. Censor beeps need
+        word-timed captions (Auto captions).
+      </p>
       <div className="mt-2 border-t border-neutral-800 pt-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
           Translate captions

@@ -219,6 +219,19 @@ const results = [];
   results.push(writeWav(join(OUT, "glitch.wav"), SR, buf));
 }
 
+// 13. censor beep — flat 1 kHz tone with short attack/release
+{
+  const n = t(0.5);
+  const buf = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const tt = i / SR;
+    const atk = Math.min(1, tt / 0.01);
+    const rel = Math.min(1, Math.max(0, (0.5 - tt) / 0.06));
+    buf[i] = sin(1000, tt) * Math.min(atk, rel) * 0.5;
+  }
+  results.push(writeWav(join(OUT, "censor-beep.wav"), SR, buf));
+}
+
 for (const r of results) {
   console.log(`generated ${r.path} (${r.duration.toFixed(2)}s)`);
 }

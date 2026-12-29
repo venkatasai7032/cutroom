@@ -14,8 +14,8 @@ describe("audio library", () => {
     assert.equal(LIB.version, 1);
   });
 
-  it("has exactly 12 SFX entries", () => {
-    assert.equal(LIB.sfx.length, 12);
+  it("has exactly 13 SFX entries", () => {
+    assert.equal(LIB.sfx.length, 13);
   });
 
   it("every SFX has required fields", () => {
@@ -61,7 +61,7 @@ describe("audio library", () => {
     const expected = [
       "whoosh", "pop", "click", "ding", "riser", "swoosh",
       "bass-drop", "notification", "typing", "applause",
-      "camera-shutter", "glitch",
+      "camera-shutter", "glitch", "censor-beep",
     ];
     const ids = (LIB.sfx as Sfx[]).map((s) => s.id as string);
     for (const id of expected) {
