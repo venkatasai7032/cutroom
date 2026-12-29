@@ -115,7 +115,7 @@ export default function PropertiesPanel() {
     const r = resolveOverlay(o, playhead - o.start);
     const spanEnd = Math.max(total, o.start + o.duration);
     return (
-      <div className="space-y-4 text-sm">
+      <div data-tour="props" className="space-y-4 text-sm">
         <h2 className="font-semibold">Overlay</h2>
         <div>
           <p className="text-neutral-500">File</p>
@@ -362,7 +362,7 @@ export default function PropertiesPanel() {
   if (audioItem) {
     const a = audioItem;
     return (
-      <div className="space-y-4 text-sm">
+      <div data-tour="props" className="space-y-4 text-sm">
         <h2 className="font-semibold">Audio</h2>
         <button
           onClick={splitAudioAtPlayhead}
@@ -472,7 +472,7 @@ export default function PropertiesPanel() {
   if (textItem) {
     const t = textItem;
     return (
-      <div className="space-y-4 text-sm">
+      <div data-tour="props" className="space-y-4 text-sm">
         <h2 className="font-semibold">Text</h2>
         <button
           onClick={splitTextAtPlayhead}
@@ -692,7 +692,7 @@ export default function PropertiesPanel() {
   }
 
   return (
-    <div className="space-y-4 text-sm">
+    <div data-tour="props" className="space-y-4 text-sm">
       <h2 className="font-semibold">Properties</h2>
       {!seg ? (
         <p className="text-neutral-500">Select a clip, text or audio on the timeline</p>

@@ -533,7 +533,7 @@ export default function Timeline() {
     "shrink-0 whitespace-nowrap rounded bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-500 md:px-2.5 md:py-1 md:text-sm";
 
   return (
-    <div className="flex h-full flex-col">
+    <div data-tour="timeline" className="flex h-full flex-col">
       <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-white/[0.02] px-2 py-1.5 text-sm md:py-2">
         <button onClick={togglePlay} className={btn} title={hint(isPlaying ? "Pause" : "Play", "play")}>
           {isPlaying ? "Pause" : "Play"}
