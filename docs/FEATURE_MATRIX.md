@@ -48,6 +48,7 @@ Legend: `exists` = a store action and/or UI panel already implements it and can 
 | Stabilize | exists | `StabilizeButton.tsx` + `src/engine/stabilize.ts`; mobile "Stabilize" clip tool | On-device shake reduction |
 | Mask (shape + pen) | exists | `MaskControls.tsx`, `PenMaskControls.tsx`; mobile "Mask" clip tool | Shape/pen mask with blur inside (privacy) |
 | Transition | exists | `TransitionControls.tsx`; mobile "Transition" clip tool | Transition into the selected clip |
+| Cinematic LUT pack | exists | `scripts/gen-luts.mjs` → `public/luts/*.cube` + `index.json`; builtin registration in `src/store/lutStore.ts`; `LutPanel.tsx` (desktop MediaPanel + mobile Effects) | 12 built-in film looks (Teal & Orange, Blockbuster, Noir, Bleach Bypass, Cross Process…) applied per clip with strength, downloadable `.cube` for Premiere/DaVinci; custom `.cube` import still supported |
 | Loop playback | exists | `src/lib/loop.ts`, `loopEnabled` in `exportStore.ts`, `LoopToggleButton.tsx` (Timeline transport + mobile top bar) | Loops whole timeline or the marked I/O range in preview |
 | Auto enhance | exists | `src/lib/autoEnhance.ts`, `src/engine/autoEnhance.ts`, button in `FxControls.tsx` (desktop + mobile) | Histogram-based brightness/contrast/saturation suggestion from the playhead frame |
 

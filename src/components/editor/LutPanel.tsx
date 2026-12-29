@@ -28,7 +28,7 @@ export default function LutPanel() {
     <div className="rounded-xl border border-white/10">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold hover:bg-neutral-800"
+        className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold hover:bg-white/[0.05]"
       >
         <span>LUTs (cinema looks)</span>
         <span className="text-neutral-500">{open ? "−" : "+"}</span>
@@ -114,10 +114,18 @@ export default function LutPanel() {
                   className="flex items-center gap-2 rounded bg-neutral-900/60 px-2 py-1.5"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold">{l.name}</p>
+                    <p className="flex items-center gap-1.5 truncate text-xs font-semibold">
+                      <span className="truncate">{l.name}</span>
+                      {l.builtin && (
+                        <span className="shrink-0 rounded bg-cyan-400/15 px-1 py-px text-[9px] font-bold text-cyan-300">
+                          PACK
+                        </span>
+                      )}
+                    </p>
                     <p className="text-[10px] text-neutral-500">
                       {l.kind.toUpperCase()} · {l.size}
                       {l.kind === "3d" ? "³" : ""}
+                      {l.blurb ? ` · ${l.blurb}` : ""}
                     </p>
                   </div>
                   <button
