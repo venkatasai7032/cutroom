@@ -87,15 +87,38 @@ function chunkWords(chunks: Chunk[], total: number): Word[] {
   return words;
 }
 
+/** Bundled caption font stack for a Whisper language (name or ISO code). */
+export function captionFontFor(language: string): string {
+  switch (language) {
+    case "telugu":
+    case "te":
+      return "'Noto Sans Telugu', 'Nirmala UI', sans-serif";
+    case "hindi":
+    case "hi":
+      return "'Noto Sans Devanagari', 'Nirmala UI', sans-serif";
+    case "tamil":
+    case "ta":
+      return "'Noto Sans Tamil', sans-serif";
+    case "kannada":
+    case "kn":
+      return "'Noto Sans Kannada', sans-serif";
+    case "malayalam":
+    case "ml":
+      return "'Noto Sans Malayalam', sans-serif";
+    case "bengali":
+    case "bn":
+      return "'Noto Sans Bengali', sans-serif";
+    default:
+      return "Arial, sans-serif";
+  }
+}
+
 function karaokeItems(
   chunks: Chunk[],
   total: number,
   language: string
 ): Omit<TextOverlay, "id">[] {
-  const font =
-    language === "telugu" || language === "hindi"
-      ? "'Nirmala UI', sans-serif"
-      : "Arial, sans-serif";
+  const font = captionFontFor(language);
   const words = chunkWords(chunks, total);
   const PER_LINE = 4;
   const items: Omit<TextOverlay, "id">[] = [];
@@ -140,10 +163,7 @@ function toCaptionItems(
   total: number,
   language: string
 ): Omit<TextOverlay, "id">[] {
-  const font =
-    language === "telugu" || language === "hindi"
-      ? "'Nirmala UI', sans-serif"
-      : "Arial, sans-serif";
+  const font = captionFontFor(language);
   const MAX_WORDS = 5;
   const items: Omit<TextOverlay, "id">[] = [];
 

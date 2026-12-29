@@ -40,9 +40,21 @@ describe("audio library", () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it("music array is empty (no music bundled)", () => {
+  it("bundled music loops are all CC0 with required fields", () => {
     assert.equal(Array.isArray(LIB.music), true);
-    assert.equal(LIB.music.length, 0);
+    assert.ok(LIB.music.length >= 6, `only ${LIB.music.length} music loops`);
+    const required = [
+      "id", "title", "url", "mood", "duration", "license", "source", "author",
+    ] as const;
+    for (const m of LIB.music as Array<Record<string, unknown>>) {
+      for (const k of required) {
+        assert.ok(k in m, `${String(m.id)}: missing ${k}`);
+      }
+      assert.equal(m.license, "CC0");
+      assert.ok(typeof m.url === "string" && m.url.startsWith("/audio/music/"));
+      assert.ok(typeof m.url === "string" && m.url.endsWith(".wav"));
+      assert.ok(typeof m.duration === "number" && m.duration > 0);
+    }
   });
 
   it("expected SFX ids are present", () => {

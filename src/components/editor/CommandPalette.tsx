@@ -35,6 +35,20 @@ export default function CommandPalette() {
         run: () => ed().splitAtPlayhead(),
       },
       {
+        id: "split-text",
+        title: "Split text at playhead",
+        group: "Edit",
+        keywords: "cut caption text scissors",
+        run: () => ed().splitTextAtPlayhead(),
+      },
+      {
+        id: "split-audio",
+        title: "Split audio at playhead",
+        group: "Edit",
+        keywords: "cut music audio scissors",
+        run: () => ed().splitAudioAtPlayhead(),
+      },
+      {
         id: "delete",
         title: "Delete selection",
         group: "Edit",

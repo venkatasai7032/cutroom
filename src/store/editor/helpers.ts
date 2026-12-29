@@ -96,6 +96,7 @@ export const noSel = {
   selectedSegmentId: null,
   selectedSegmentIds: [] as string[],
   penEditId: null,
+  eraseEditId: null,
   animClipboard: null,
   selectedTextId: null,
   selectedAudioId: null,

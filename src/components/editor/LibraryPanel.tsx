@@ -115,7 +115,9 @@ export default function LibraryPanel() {
       </div>
 
       <div className="space-y-1 text-xs">
-        <p className="font-medium text-neutral-400">Music</p>
+        <p className="font-medium text-neutral-400">
+          Music loops <span className="text-neutral-500">(royalty-free, seamless)</span>
+        </p>
         {lib.music.length === 0 ? (
           <p className="text-[11px] text-neutral-500 italic">
             No music yet. Add your own CC0 / public-domain audio files.
@@ -132,7 +134,11 @@ export default function LibraryPanel() {
                   className="rounded p-1.5 hover:bg-neutral-800"
                   title="Preview"
                 >
-                  <span className="text-neutral-400">▶</span>
+                  {playingId === e.id ? (
+                    <span className="text-cyan-400">▌▌</span>
+                  ) : (
+                    <span className="text-neutral-400">▶</span>
+                  )}
                 </button>
                 <span className="truncate text-neutral-200">
                   {e.title.en}

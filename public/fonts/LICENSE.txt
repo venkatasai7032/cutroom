@@ -1,3 +1,14 @@
+Bundled Indic fonts (script subsets, SIL OFL 1.1, Noto Project):
+- NotoSansBengali-*.woff2, NotoSansTamil-*.woff2,
+  NotoSansKannada-*.woff2, NotoSansMalayalam-*.woff2 — like the Telugu /
+  Devanagari fonts above, from the Noto Project.
+
+Bundled display fonts (latin subsets, SIL OFL 1.1):
+- BebasNeue-Regular.woff2 — Bebas Neue by Ryoichi Tsunekawa.
+- Poppins-Regular.woff2 / Poppins-Bold.woff2 — Poppins by Indian Type Foundry.
+- Montserrat-ExtraBold.woff2 — Montserrat by Julieta Ulanovsky.
+All three are licensed under the SIL Open Font License below.
+
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/telugu)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

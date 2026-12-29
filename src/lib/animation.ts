@@ -132,7 +132,11 @@ export const TEXT_ANIM_IN: { id: TextAnim; label: string }[] = [
   { id: "fade", label: "Fade" },
   { id: "slide-up", label: "Slide up" },
   { id: "slide-down", label: "Slide down" },
+  { id: "slide-left", label: "Slide left" },
   { id: "pop", label: "Pop" },
+  { id: "bounce", label: "Bounce" },
+  { id: "rotate-in", label: "Rotate in" },
+  { id: "blur-in", label: "Blur in" },
   { id: "typewriter", label: "Typewriter" },
 ];
 
@@ -141,7 +145,11 @@ export const TEXT_ANIM_OUT: { id: TextAnim; label: string }[] = [
   { id: "fade", label: "Fade" },
   { id: "slide-up", label: "Slide up" },
   { id: "slide-down", label: "Slide down" },
+  { id: "slide-left", label: "Slide left" },
   { id: "pop", label: "Pop" },
+  { id: "bounce", label: "Bounce" },
+  { id: "rotate-in", label: "Rotate out" },
+  { id: "blur-in", label: "Blur out" },
 ];
 
 const backOut = (p: number) => {
@@ -150,11 +158,21 @@ const backOut = (p: number) => {
   return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
 };
 
+/** Classic easeOutBounce: fast attack, then a couple of decaying hops. */
+const bounceOut = (p: number) => {
+  const n1 = 7.5625;
+  const d1 = 2.75;
+  if (p < 1 / d1) return n1 * p * p;
+  if (p < 2 / d1) return n1 * (p -= 1.5 / d1) * p + 0.75;
+  if (p < 2.5 / d1) return n1 * (p -= 2.25 / d1) * p + 0.9375;
+  return n1 * (p -= 2.625 / d1) * p + 0.984375;
+};
+
 export function textAnimState(
   tx: Pick<TextOverlay, "start" | "duration" | "animIn" | "animOut" | "animDur">,
   t: number
 ) {
-  const out = { opacity: 1, dy: 0, scale: 1, chars: 1 };
+  const out = { opacity: 1, dy: 0, dx: 0, scale: 1, chars: 1, rotation: 0, blur: 0 };
   const d = Math.max(0.01, Math.min(tx.animDur ?? 0.5, tx.duration / 2));
   const local = t - tx.start;
 
@@ -175,9 +193,25 @@ export function textAnimState(
         out.opacity *= e;
         out.dy -= sign * (1 - e) * 6;
         break;
+      case "slide-left":
+        out.opacity *= e;
+        out.dx -= sign * (1 - e) * 8;
+        break;
       case "pop":
         out.opacity *= e;
         out.scale *= 0.5 + 0.5 * backOut(q);
+        break;
+      case "bounce":
+        out.opacity *= Math.min(1, q * 2.5);
+        out.scale *= isIn ? 0.3 + 0.7 * bounceOut(q) : 0.55 + 0.45 * bounceOut(q);
+        break;
+      case "rotate-in":
+        out.opacity *= e;
+        out.rotation -= sign * (1 - e) * 9;
+        break;
+      case "blur-in":
+        out.opacity *= e;
+        out.blur += (1 - e) * 14;
         break;
       case "typewriter":
         if (isIn) out.chars = Math.min(out.chars, q);

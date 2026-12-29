@@ -24,6 +24,13 @@ export function seekSourceTime(
 export const segDur = (s: TimeSeg) =>
   durationOf(s.end - s.start, normalizeKeys(s.speedKeys), s.speed ?? 1);
 
+/** Clip opacity 0 - 1 (1 when the segment never set one). */
+export function segOpacity(seg: Pick<Segment, "opacity"> | null | undefined): number {
+  const v = seg?.opacity;
+  if (v === undefined || !Number.isFinite(v)) return 1;
+  return Math.max(0, Math.min(1, v));
+}
+
 export const totalDuration = (tl: Segment[]) =>
   tl.reduce((a, s) => a + segDur(s), 0);
 

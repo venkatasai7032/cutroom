@@ -22,13 +22,24 @@ required.
 | `public/audio/sfx/camera-shutter.wav` | Camera Shutter | CC0 | `scripts/gen-sfx.mjs` | Cutroom |
 | `public/audio/sfx/glitch.wav` | Glitch | CC0 | `scripts/gen-sfx.mjs` | Cutroom |
 
-## Music (not bundled)
+## Music loops (bundled)
 
-`public/audio/library.json` ships with an empty `music` array. No music files
-are downloaded, fabricated, or included by default. Users may add their own
-music files; each added file must be CC0 or public domain, with a per-file
-source + license entry recorded in `library.json` before it appears in the
-library panel.
+Six seamless royalty-free loops ship in `public/audio/music/`, procedurally
+generated (deterministic, seeded) by `scripts/gen-music.mjs` at build time —
+chord pads, plucked melodies and simple drum patterns synthesised in code,
+no samples, no downloads.
+
+| File | Title | Mood | License | Source | Author |
+|------|-------|------|---------|--------|--------|
+| `public/audio/music/calm-piano-loop.wav` | Calm Piano Loop | calm | CC0 | `scripts/gen-music.mjs` | Cutroom |
+| `public/audio/music/lofi-chill-loop.wav` | Lofi Chill Loop | chill | CC0 | `scripts/gen-music.mjs` | Cutroom |
+| `public/audio/music/upbeat-pop-loop.wav` | Upbeat Pop Loop | upbeat | CC0 | `scripts/gen-music.mjs` | Cutroom |
+| `public/audio/music/punch-beat-loop.wav` | Punch Beat Loop | energetic | CC0 | `scripts/gen-music.mjs` | Cutroom |
+| `public/audio/music/cinematic-rise-loop.wav` | Cinematic Rise Loop | cinematic | CC0 | `scripts/gen-music.mjs` | Cutroom |
+| `public/audio/music/wedding-soft-loop.wav` | Wedding Soft Loop | romantic | CC0 | `scripts/gen-music.mjs` | Cutroom |
+
+Users may also import their own music files in the editor; anything they
+drop in themselves is their responsibility to license.
 
 No stock footage downloads, AI avatars, text-to-video, or paid APIs are used
 anywhere in the audio pipeline.

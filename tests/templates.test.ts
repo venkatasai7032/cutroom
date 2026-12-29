@@ -54,8 +54,21 @@ const VALID_ASPECTS: AspectId[] = [
 ];
 
 describe("templates", () => {
-  it("has exactly 12 templates", () => {
-    assert.equal(TEMPLATES.length, 12);
+  it("has at least the original 12 templates plus creator packs", () => {
+    assert.ok(TEMPLATES.length >= 18, `only ${TEMPLATES.length} templates`);
+  });
+
+  it("ships India creator templates", () => {
+    for (const id of [
+      "telugu-comedy",
+      "hindi-shorts",
+      "coaching-class",
+      "wedding-teaser",
+      "realtor-tour",
+      "product-sale",
+    ]) {
+      assert.ok(templateById(id), `missing template ${id}`);
+    }
   });
 
   it("every template has a unique id", () => {
@@ -93,7 +106,8 @@ describe("templates", () => {
 
   it("titleAnim is a valid TextAnim", () => {
     const VALID_ANIM: string[] = [
-      "none", "fade", "slide-up", "slide-down", "pop", "typewriter",
+      "none", "fade", "slide-up", "slide-down", "slide-left", "pop", "bounce",
+      "rotate-in", "blur-in", "typewriter",
     ];
     for (const t of TEMPLATES) {
       assert.ok(
@@ -105,7 +119,8 @@ describe("templates", () => {
 
   it("transition is valid or undefined", () => {
     const VALID_TR: string[] = [
-      "fade", "dip-black", "slide-left", "slide-right", "wipe-right",
+      "fade", "dip-black", "slide-left", "slide-right", "slide-up",
+      "slide-down", "zoom-in", "zoom-out", "wipe-right", "wipe-left",
     ];
     for (const t of TEMPLATES) {
       if (t.transition) {

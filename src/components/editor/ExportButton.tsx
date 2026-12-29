@@ -12,6 +12,7 @@ import { markedRange, useExportStore } from "../../store/exportStore";
 import { offlineAudio, offlineClips } from "../../lib/relink";
 import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
 import { resolveRatio } from "../../lib/aspect";
+import { LOUDNESS_PRESETS } from "../../lib/loudnessPresets";
 import { Input, CanvasSink, UrlSource, ALL_FORMATS } from "mediabunny";
 
 /** TS 5.9's lib.dom has FileSystem* types but not `window.showSaveFilePicker`. */
@@ -698,10 +699,11 @@ export default function ExportButton() {
                     onChange={(e) => setTargetLufs(Number(e.target.value))}
                     className="rounded border border-neutral-700 bg-neutral-900 px-1 py-0.5 disabled:opacity-40"
                   >
-                    <option value={-14}>-14 LUFS (social)</option>
-                    <option value={-16}>-16 LUFS (podcast)</option>
-                    <option value={-19}>-19 LUFS (TV)</option>
-                    <option value={-23}>-23 LUFS (broadcast)</option>
+                    {LOUDNESS_PRESETS.map((p) => (
+                      <option key={p.id} value={p.lufs}>
+                        {p.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 rounded border border-neutral-800 px-2 py-1.5 text-xs text-neutral-400">

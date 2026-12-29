@@ -14,6 +14,7 @@ import {
   locate,
   outputLocalAtSource,
   segDur,
+  segOpacity,
   seekSourceTime,
   sourceTimeAt,
   speedAtSource,
@@ -30,6 +31,7 @@ import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
+import { erasePolygonAt, hasErase } from "../../lib/erase";
 import { needsMixer } from "../../lib/jlCut";
 import { gainAt } from "../../lib/volumeCurve";
 
@@ -57,6 +59,8 @@ export default function PreviewPlayer() {
   const beauty = useProjectStore((s) => s.beauty);
   const adjustments = useEditorStore((s) => s.adjustments);
   const penEditId = useEditorStore((s) => s.penEditId);
+  const eraseEditId = useEditorStore((s) => s.eraseEditId);
+  const addErasePoint = useEditorStore((s) => s.addErasePoint);
   const addPenPoint = useEditorStore((s) => s.addPenPoint);
 
   // Dialogue EQ runs in the browser on the preview element, so what you hear
@@ -102,6 +106,10 @@ export default function PreviewPlayer() {
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
   const mainLocal = seg && loc ? Math.max(0, Math.min(segDur(seg), loc.offset)) : 0;
+  // Erase polygon shown/filled at the current frame (tracked if keys exist).
+  const eraseOverlayPts = seg
+    ? erasePolygonAt(seg.eraseKeys, seg.erase, mainLocal)
+    : undefined;
   const mainStyle = withXf(ts ? (mainIsA ? ts.a : ts.b) : {}, seg?.xf, mainLocal);
   if (seg?.flipX) mainStyle.transform = cssFlip(mainStyle.transform, true);
   const otherLocal = otherSeg
@@ -109,6 +117,15 @@ export default function PreviewPlayer() {
     : 0;
   const otherStyle = withXf(ts ? (mainIsA ? ts.b : ts.a) : {}, otherSeg?.xf, otherLocal);
   if (otherSeg?.flipX) otherStyle.transform = cssFlip(otherStyle.transform, true);
+  // Per-clip opacity multiplies any transition opacity (export does the same).
+  const mainOp = segOpacity(seg);
+  if (mainOp < 1) {
+    mainStyle.opacity = (((mainStyle.opacity as number | undefined) ?? 1) * mainOp);
+  }
+  const otherOp = segOpacity(otherSeg);
+  if (otherOp < 1) {
+    otherStyle.opacity = (((otherStyle.opacity as number | undefined) ?? 1) * otherOp);
+  }
 
   // Available space track cheyyadam (stage size kosam)
   useEffect(() => {
@@ -317,6 +334,7 @@ export default function PreviewPlayer() {
             otherSeg.lutId ||
             (otherSeg.portraitBlur ?? 0) > 0 ||
             (otherSeg.maskBlur ?? 0) > 0 ||
+            hasErase(otherSeg) ||
             hasWebglFx(otherSeg.fx)) && (
           <EffectVideoCanvas
             videoRef={video2Ref}
@@ -330,6 +348,7 @@ export default function PreviewPlayer() {
             subject={!!otherSeg.cutout}
             portraitBlur={otherSeg.portraitBlur ?? 0}
             maskBlur={otherSeg.maskBlur ?? 0}
+            erase={erasePolygonAt(otherSeg.eraseKeys, otherSeg.erase, otherLocal)}
             fx={otherSeg.fx ?? undefined}
             beauty={beauty}
             className="pointer-events-none absolute inset-0"
@@ -359,7 +378,8 @@ export default function PreviewPlayer() {
               seg?.mask?.enabled ||
               seg?.lutId ||
               (seg?.portraitBlur ?? 0) > 0 ||
-              (seg?.maskBlur ?? 0) > 0)
+              (seg?.maskBlur ?? 0) > 0 ||
+              hasErase(seg))
               ? { opacity: 0 }
               : null),
           }}
@@ -371,6 +391,7 @@ export default function PreviewPlayer() {
             seg.lutId ||
             (seg.portraitBlur ?? 0) > 0 ||
             (seg.maskBlur ?? 0) > 0 ||
+            hasErase(seg) ||
             hasWebglFx(seg.fx)) && (
           <EffectVideoCanvas
             videoRef={videoRef}
@@ -384,6 +405,7 @@ export default function PreviewPlayer() {
             subject={!!seg.cutout}
             portraitBlur={seg.portraitBlur ?? 0}
             maskBlur={seg.maskBlur ?? 0}
+            erase={eraseOverlayPts}
             fx={seg.fx ?? undefined}
             beauty={beauty}
             className="pointer-events-none absolute inset-0"
@@ -430,6 +452,44 @@ export default function PreviewPlayer() {
             </svg>
             <p className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-cyan-200">
               Click to add points · 3+ closes the mask
+            </p>
+          </div>
+        )}
+        {seg && eraseEditId === seg.id && (
+          <div
+            className="absolute inset-0 z-30 cursor-crosshair"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              addErasePoint(seg.id, {
+                x: ((e.clientX - r.left) / r.width) * 100,
+                y: ((e.clientY - r.top) / r.height) * 100,
+              });
+            }}
+          >
+            <svg
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              <polygon
+                points={penSvgPoints(eraseOverlayPts ?? seg.erase)}
+                fill="rgba(251,113,133,0.18)"
+                stroke="#fb7185"
+                strokeWidth="0.4"
+                vectorEffect="non-scaling-stroke"
+              />
+              {(eraseOverlayPts ?? seg.erase ?? []).map((p, i) => (
+                <circle
+                  key={i}
+                  cx={p.x}
+                  cy={p.y}
+                  r="0.9"
+                  fill={i === 0 ? "#fbbf24" : "#fb7185"}
+                />
+              ))}
+            </svg>
+            <p className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-rose-200">
+              Click points around what to erase · 3+ closes the area
             </p>
           </div>
         )}

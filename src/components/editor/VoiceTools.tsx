@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { LANG_ORDER, LANGS, canSpeak } from "../../lib/langs";
 import { splitSentences, joinWithGap } from "../../lib/textChunks";
@@ -19,6 +19,58 @@ export default function VoiceTools() {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [previewing, setPreviewing] = useState(false);
+
+  // Stop any browser voice when the panel goes away.
+  useEffect(() => {
+    return () => {
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {
+        // speechSynthesis unavailable — nothing to stop.
+      }
+    };
+  }, []);
+
+  /**
+   * Instant preview with the browser's built-in voices — no model download.
+   * Preview only: use "Narrate" to render audio onto the timeline.
+   */
+  function previewBrowserVoice() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      setError("This browser has no built-in voice preview.");
+      return;
+    }
+    if (previewing) {
+      window.speechSynthesis.cancel();
+      setPreviewing(false);
+      return;
+    }
+    if (!text.trim()) {
+      setError("Type something to hear it first.");
+      return;
+    }
+    setError("");
+    window.speechSynthesis.cancel();
+    const regions: Record<string, string> = {
+      te: "te-IN",
+      hi: "hi-IN",
+      ta: "ta-IN",
+      kn: "kn-IN",
+      ml: "ml-IN",
+      en: "en-IN",
+    };
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = regions[lang] ?? lang;
+    const voice = window.speechSynthesis
+      .getVoices()
+      .find((v) => v.lang.toLowerCase().startsWith(lang));
+    if (voice) u.voice = voice;
+    u.onend = () => setPreviewing(false);
+    u.onerror = () => setPreviewing(false);
+    setPreviewing(true);
+    window.speechSynthesis.speak(u);
+  }
   const { model, ready, dialogOpen, request, onConfirm, onCancel } =
     useModelConsent("tts");
 
@@ -120,6 +172,13 @@ export default function VoiceTools() {
               • Ready offline
             </span>
           )}
+        </button>
+        <button
+          onClick={previewBrowserVoice}
+          title="Hear the script instantly with your browser's voice (nothing is added to the timeline)"
+          className="rounded bg-neutral-800 px-2 py-1 text-xs font-semibold text-neutral-200 hover:bg-neutral-700"
+        >
+          {previewing ? "■ Stop" : "▶ Browser voice"}
         </button>
       </div>
       {busy && (

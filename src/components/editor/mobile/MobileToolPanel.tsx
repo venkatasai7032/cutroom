@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useEditorStore } from "../../../store/editorStore";
 import { MobileIcon } from "./MobileIcons";
+import { segOpacity } from "../../../lib/timeline";
 
 // Reused desktop panels / controls, dropped into the mobile bottom panel.
 import FxControls from "../FxControls";
@@ -10,6 +11,7 @@ import SpeedControls from "../SpeedControls";
 import ClipTransformControls from "../ClipTransformControls";
 import VolumeCurveEditor from "../VolumeCurveEditor";
 import CutoutControl from "../CutoutControl";
+import MagicEraseControls from "../MagicEraseControls";
 import AutoReframeButton from "../AutoReframeButton";
 import TextAnimControls from "../TextAnimControls";
 import TextStyleControls from "../TextStyleControls";
@@ -37,6 +39,8 @@ function labels() {
     delete: "Delete",
     duplicate: "Duplicate",
     reverse: "Reverse",
+    eraser: "Magic erase",
+    opacity: "Opacity",
     beauty: "Beauty",
     fade: "Fade",
     autoreframe: "Auto reframe",
@@ -60,9 +64,20 @@ export default function MobileToolPanel({
   const deleteSelected = useEditorStore((s) => s.deleteSelected);
   const duplicateSelected = useEditorStore((s) => s.duplicateSelected);
   const splitAtPlayhead = useEditorStore((s) => s.splitAtPlayhead);
+  const splitTextAtPlayhead = useEditorStore((s) => s.splitTextAtPlayhead);
+  const splitAudioAtPlayhead = useEditorStore((s) => s.splitAudioAtPlayhead);
   const updateSegment = useEditorStore((s) => s.updateSegment);
+  const beginEdit = useEditorStore((s) => s.beginEdit);
   const updateText = useEditorStore((s) => s.updateText);
   const toggleCutout = useEditorStore((s) => s.toggleCutout);
+  const eraseEditId = useEditorStore((s) => s.eraseEditId);
+  const setEraseEdit = useEditorStore((s) => s.setEraseEdit);
+
+  // Leaving the Erase tool stops point-drawing on the preview, so taps
+  // elsewhere never add stray erase points.
+  useEffect(() => {
+    if (activeTool !== "eraser" && eraseEditId) setEraseEdit(null);
+  }, [activeTool, eraseEditId, setEraseEdit]);
   const timeline = useEditorStore((s) => s.timeline);
   const texts = useEditorStore((s) => s.texts);
   const seg = selectedSegmentId
@@ -117,12 +132,15 @@ export default function MobileToolPanel({
             />
           </div>
           <button
-            onClick={() =>
-              updateSegment(seg.id, { reverse: !(seg.reverse ?? false) })
-            }
-            className="w-full rounded bg-neutral-800 px-3 py-1.5 text-xs hover:bg-neutral-700"
+            onClick={() => {
+              beginEdit();
+              updateSegment(seg.id, { reverse: !(seg.reverse ?? false) });
+            }}
+            className={`w-full min-h-[44px] rounded px-3 py-1.5 text-xs font-semibold ${
+              seg.reverse ? "bg-amber-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+            }`}
           >
-            {seg.reverse ? "Reverse: off" : lbl.reverse}
+            {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
           </button>
         </div>
       )}
@@ -195,17 +213,32 @@ export default function MobileToolPanel({
       {activeTool === "background" && <BackgroundPanel />}
 
       {/* ---- CLIP TOOL PANELS ---- */}
-      {activeTool === "split" && seg && (
+      {activeTool === "split" && (
         <div className="space-y-3 text-sm">
           <h2 className="font-semibold">{lbl.split}</h2>
-          <button
-            onClick={splitAtPlayhead}
-            className="w-full rounded bg-cyan-400 px-3 py-2 text-sm font-semibold text-black hover:bg-cyan-300"
-          >
-            Split at playhead
-          </button>
+          <div className="grid grid-cols-3 gap-1">
+            <button
+              onClick={splitAtPlayhead}
+              className="rounded bg-cyan-400 px-2 py-2 text-xs font-semibold text-black hover:bg-cyan-300"
+            >
+              Clip
+            </button>
+            <button
+              onClick={splitTextAtPlayhead}
+              className="rounded bg-neutral-800 px-2 py-2 text-xs font-semibold hover:bg-neutral-700"
+            >
+              Text
+            </button>
+            <button
+              onClick={splitAudioAtPlayhead}
+              className="rounded bg-neutral-800 px-2 py-2 text-xs font-semibold hover:bg-neutral-700"
+            >
+              Audio
+            </button>
+          </div>
           <p className="text-[11px] text-neutral-500">
-            Splits the selected clip at the current playhead.
+            Splits the clip, caption or sound under the playhead into two
+            pieces. Move the playhead first, then tap.
           </p>
         </div>
       )}
@@ -259,23 +292,51 @@ export default function MobileToolPanel({
         <div className="space-y-3 text-sm">
           <h2 className="font-semibold">{lbl.reverse}</h2>
           <button
-            onClick={() =>
-              updateSegment(seg.id, { reverse: !(seg.reverse ?? false) })
-            }
-            className={`w-full rounded px-3 py-1.5 text-xs font-semibold ${
+            onClick={() => {
+              beginEdit();
+              updateSegment(seg.id, { reverse: !(seg.reverse ?? false) });
+            }}
+            className={`w-full min-h-[44px] rounded px-3 py-1.5 text-xs font-semibold ${
               seg.reverse ? "bg-amber-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
             }`}
           >
             {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
           </button>
+          <p className="text-[11px] text-neutral-500">
+            Plays this clip backwards; its sound is muted while reversed.
+          </p>
         </div>
       )}
-      {activeTool === "opacity" && (
+      {activeTool === "opacity" && seg && (
         <div className="space-y-3 text-sm">
-          <h2 className="font-semibold">{lbl.opacity ?? "Opacity"}</h2>
-          <p className="text-[11px] text-neutral-500">
-            Opacity control applies to overlays; select an overlay layer.
-          </p>
+          <h2 className="font-semibold">{lbl.opacity}</h2>
+          <div>
+            <p className="mb-1 flex justify-between text-neutral-500 text-[11px]">
+              <span>Clip opacity</span>
+              <span>{Math.round(segOpacity(seg) * 100)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(segOpacity(seg) * 100)}
+              onPointerDown={beginEdit}
+              onChange={(e) =>
+                updateSegment(seg.id, { opacity: Number(e.target.value) / 100 })
+              }
+              className="w-full accent-cyan-400"
+            />
+            <p className="mt-1 text-[11px] text-neutral-500">
+              Fades this clip over what is underneath. Same in preview and export.
+            </p>
+          </div>
+        </div>
+      )}
+      {activeTool === "opacity" && !seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.opacity}</h2>
+          <p className="text-[11px] text-neutral-500">Select a clip first.</p>
         </div>
       )}
       {activeTool === "removebg" && seg && (
@@ -285,6 +346,23 @@ export default function MobileToolPanel({
             active={!!seg.cutout}
             onChange={() => toggleCutout(seg.id)}
           />
+        </div>
+      )}
+      {activeTool === "eraser" && seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.eraser}</h2>
+          <MagicEraseControls segId={seg.id} />
+          <p className="text-[11px] text-neutral-500">
+            Tap &quot;Draw area&quot;, then tap points around the object on the preview
+            above. For a moving object, tap Track movement and it follows
+            automatically. Closing this tool stops drawing.
+          </p>
+        </div>
+      )}
+      {activeTool === "eraser" && !seg && (
+        <div className="space-y-3 text-sm">
+          <h2 className="font-semibold">{lbl.eraser}</h2>
+          <p className="text-[11px] text-neutral-500">Select a clip first.</p>
         </div>
       )}
       {activeTool === "autoreframe" && seg && (

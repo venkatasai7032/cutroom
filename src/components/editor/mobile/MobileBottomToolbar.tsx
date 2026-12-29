@@ -30,6 +30,7 @@ function labels() {
     reverse: "Reverse",
     opacity: "Opacity",
     removebg: "Remove BG",
+    eraser: "Erase",
     autoreframe: "Auto reframe",
     beauty: "Beauty",
     editText: "Edit text",
@@ -85,6 +86,7 @@ const CLIP_TOOL_IDS: string[] = [
   "adjust",
   "opacity",
   "removebg",
+  "eraser",
   "autoreframe",
   "beauty",
 ];
@@ -104,6 +106,7 @@ const CLIP_ICONS: Record<string, string> = {
   adjust: "adjust",
   opacity: "opacity",
   removebg: "removebg",
+  eraser: "eraser",
   autoreframe: "autoreframe",
   beauty: "beauty",
 };

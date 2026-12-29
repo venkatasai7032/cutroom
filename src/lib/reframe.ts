@@ -138,3 +138,38 @@ export function reframeFromSamples(
     total,
   };
 }
+
+/**
+ * One face-tracking sample for {@link reframeFromSamples}: centre of the
+ * landmark bounding box plus its frame coverage. A detected face always
+ * counts as a valid sample, even a distant one whose true box area is
+ * under the subject-mode validity threshold — coverage is floored at
+ * 0.01 (the reframe maths only uses it as a found/not-found gate).
+ * Empty landmarks mean "no face in this frame" (coverage 0).
+ */
+export function faceCentreSample(
+  t: number,
+  landmarks: readonly { x: number; y: number }[],
+): SubjectSample {
+  if (!landmarks.length) return { t, cx: 0.5, cy: 0.5, coverage: 0 };
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const p of landmarks) {
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  }
+  if (!Number.isFinite(minX)) return { t, cx: 0.5, cy: 0.5, coverage: 0 };
+  const w = Math.max(0, Math.min(1, maxX) - Math.max(0, minX));
+  const h = Math.max(0, Math.min(1, maxY) - Math.max(0, minY));
+  return {
+    t,
+    cx: clamp((Math.max(0, minX) + Math.min(1, maxX)) / 2, 0, 1),
+    cy: clamp((Math.max(0, minY) + Math.min(1, maxY)) / 2, 0, 1),
+    coverage: Math.max(0.01, Math.min(1, w * h)),
+  };
+}

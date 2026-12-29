@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { JL_PRESETS } from "../../lib/jlCut";
-import { fmtTime, segDur, totalDuration } from "../../lib/timeline";
+import { fmtTime, segDur, segOpacity, totalDuration } from "../../lib/timeline";
 import FxControls from "./FxControls";
 import TransitionControls from "./TransitionControls";
 import ClipTransformControls from "./ClipTransformControls";
@@ -20,6 +20,7 @@ import SyncAudioButton from "./SyncAudioButton";
 import MatchLookButton from "./MatchLookButton";
 import MaskControls from "./MaskControls";
 import PenMaskControls from "./PenMaskControls";
+import MagicEraseControls from "./MagicEraseControls";
 import SplitScreenControls from "./SplitScreenControls";
 import StabilizeButton from "./StabilizeButton";
 import AutoReframeButton from "./AutoReframeButton";
@@ -35,8 +36,12 @@ const FONTS = [
   { label: "Verdana", value: "Verdana, sans-serif" },
   { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
   { label: "Courier New", value: "'Courier New', monospace" },
-  { label: "Poppins / system", value: "Poppins, 'Segoe UI', sans-serif" },
-  { label: "Montserrat / system", value: "Montserrat, 'Segoe UI', sans-serif" },
+  { label: "Bebas Neue (bundled)", value: "'Bebas Neue', Impact, sans-serif" },
+  { label: "Poppins (bundled)", value: "Poppins, 'Segoe UI', sans-serif" },
+  {
+    label: "Montserrat ExtraBold (bundled)",
+    value: "Montserrat, 'Segoe UI', sans-serif",
+  },
   {
     label: "Telugu (Noto / Nirmala)",
     value: "'Noto Sans Telugu', 'Nirmala UI', sans-serif",
@@ -45,6 +50,13 @@ const FONTS = [
     label: "Hindi (Noto / Nirmala)",
     value: "'Noto Sans Devanagari', 'Nirmala UI', sans-serif",
   },
+  { label: "Tamil (Noto, bundled)", value: "'Noto Sans Tamil', sans-serif" },
+  { label: "Kannada (Noto, bundled)", value: "'Noto Sans Kannada', sans-serif" },
+  {
+    label: "Malayalam (Noto, bundled)",
+    value: "'Noto Sans Malayalam', sans-serif",
+  },
+  { label: "Bengali (Noto, bundled)", value: "'Noto Sans Bengali', sans-serif" },
 ];
 
 export default function PropertiesPanel() {
@@ -82,6 +94,8 @@ export default function PropertiesPanel() {
   const updateOverlay = useEditorStore((s) => s.updateOverlay);
   const toggleCutout = useEditorStore((s) => s.toggleCutout);
   const moveOverlayOrder = useEditorStore((s) => s.moveOverlayOrder);
+  const splitTextAtPlayhead = useEditorStore((s) => s.splitTextAtPlayhead);
+  const splitAudioAtPlayhead = useEditorStore((s) => s.splitAudioAtPlayhead);
   const playhead = useEditorStore((s) => s.playhead);
   const selectedIds = useEditorStore((s) => s.selectedSegmentIds);
   const groupSelected = useEditorStore((s) => s.groupSelected);
@@ -349,6 +363,13 @@ export default function PropertiesPanel() {
     return (
       <div className="space-y-4 text-sm">
         <h2 className="font-semibold">Audio</h2>
+        <button
+          onClick={splitAudioAtPlayhead}
+          className="w-full rounded bg-neutral-800 px-2 py-1.5 text-xs font-semibold hover:bg-neutral-700"
+          title="Cut this audio into two pieces at the playhead"
+        >
+          ✂ Split audio at playhead
+        </button>
         <div>
           <p className="text-neutral-500">Track</p>
           <p className="truncate">{audioClip?.name}</p>
@@ -452,6 +473,13 @@ export default function PropertiesPanel() {
     return (
       <div className="space-y-4 text-sm">
         <h2 className="font-semibold">Text</h2>
+        <button
+          onClick={splitTextAtPlayhead}
+          className="w-full rounded bg-neutral-800 px-2 py-1.5 text-xs font-semibold hover:bg-neutral-700"
+          title="Cut this text into two pieces at the playhead (caption words split too)"
+        >
+          ✂ Split text at playhead
+        </button>
         <TextAnimControls textId={t.id} />
         <div>
           <p className={label}>Content</p>
@@ -787,6 +815,7 @@ export default function PropertiesPanel() {
           <MatchLookButton segId={seg.id} />
           <SyncAudioButton segId={seg.id} />
           <PenMaskControls segId={seg.id} />
+          <MagicEraseControls segId={seg.id} />
           <MaskControls
             value={seg.mask}
             localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}
@@ -819,6 +848,28 @@ export default function PropertiesPanel() {
             <p className="mt-1 text-[11px] leading-snug text-neutral-500">
               Keeps the subject sharp and blurs the background with the same
               on-device matte as background removal. 0% is off.
+            </p>
+          </div>
+          <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
+            <p className={label}>
+              <span>Clip opacity</span>
+              <span>{Math.round(segOpacity(seg) * 100)}%</span>
+            </p>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(segOpacity(seg) * 100)}
+              onPointerDown={() => beginEdit()}
+              onChange={(e) =>
+                updateSegment(seg.id, { opacity: Number(e.target.value) / 100 })
+              }
+              className="w-full accent-cyan-400"
+            />
+            <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+              Fades this clip over whatever is underneath. 100% is fully
+              opaque; preview and export match.
             </p>
           </div>
           <details className="rounded border border-neutral-800 p-2">
