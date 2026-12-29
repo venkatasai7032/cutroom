@@ -7,8 +7,12 @@ export const TRANSITIONS: { id: TransitionType; label: string }[] = [
   { id: "dip-black", label: "Dip to black" },
   { id: "slide-left", label: "Slide left" },
   { id: "slide-right", label: "Slide right" },
-  { id: "zoom-in", label: "Zoom" },
-  { id: "wipe-right", label: "Wipe" },
+  { id: "slide-up", label: "Slide up" },
+  { id: "slide-down", label: "Slide down" },
+  { id: "zoom-in", label: "Zoom in" },
+  { id: "zoom-out", label: "Zoom out" },
+  { id: "wipe-right", label: "Wipe right" },
+  { id: "wipe-left", label: "Wipe left" },
 ];
 
 export type TransitionState = {
@@ -85,10 +89,35 @@ export function transitionStyles(
         b: {},
         aOnTop: true,
       };
+    case "zoom-out":
+      // Outgoing clip shrinks away on top; incoming settles from slightly wide.
+      return {
+        a: { opacity: 1 - p, transform: `scale(${1 - p * 0.25})` },
+        b: { transform: `scale(${1.2 - p * 0.2})` },
+        aOnTop: true,
+      };
     case "wipe-right":
       return {
         a: {},
         b: { clipPath: `inset(0 ${(1 - p) * 100}% 0 0)` },
+        aOnTop: false,
+      };
+    case "wipe-left":
+      return {
+        a: {},
+        b: { clipPath: `inset(0 0 0 ${(1 - p) * 100}%)` },
+        aOnTop: false,
+      };
+    case "slide-up":
+      return {
+        a: { transform: `translateY(${-p * 100}%)` },
+        b: { transform: `translateY(${(1 - p) * 100}%)` },
+        aOnTop: false,
+      };
+    case "slide-down":
+      return {
+        a: { transform: `translateY(${p * 100}%)` },
+        b: { transform: `translateY(${-(1 - p) * 100}%)` },
         aOnTop: false,
       };
   }

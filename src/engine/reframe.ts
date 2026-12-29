@@ -1,7 +1,8 @@
 "use client";
 
 import { maskFor } from "./cutout";
-import type { SubjectSample } from "../lib/reframe";
+import { beautyState, loadBeautyModel } from "../lib/beauty";
+import { faceCentreSample, type SubjectSample } from "../lib/reframe";
 
 function waitEvent(el: HTMLVideoElement, name: string) {
   return new Promise<void>((resolve, reject) => {
@@ -64,23 +65,29 @@ function measure(mask: HTMLCanvasElement) {
   };
 }
 
-/**
- * Samples a video with the on-device person segmenter and returns where the
- * subject sits in each sampled frame. Nothing is uploaded.
- */
-export async function trackSubject(opts: {
+export type TrackOptions = {
   url: string;
   start: number;
   end: number;
   samples?: number;
   onProgress?: (done: number, total: number, phase: string) => void;
   isCancelled?: () => boolean;
-}): Promise<SubjectSample[]> {
+};
+
+/** Seek-sample a video range, measuring one position per sampled frame. */
+async function sampleFrames(
+  opts: TrackOptions,
+  width: number,
+  measureOne: (
+    canvas: HTMLCanvasElement,
+    t: number,
+  ) => Promise<{ cx: number; cy: number; coverage: number }>,
+): Promise<SubjectSample[]> {
   const { url, start, end } = opts;
   const span = Math.max(0.1, end - start);
   const total = Math.max(
     4,
-    Math.min(48, Math.ceil(opts.samples ?? span / 0.5))
+    Math.min(48, Math.ceil(opts.samples ?? span / 0.5)),
   );
 
   const v = document.createElement("video");
@@ -93,7 +100,7 @@ export async function trackSubject(opts: {
   await waitEvent(v, "loadedmetadata");
   if (!v.videoWidth || !v.videoHeight) throw new Error("Could not read this video.");
 
-  const W = 224;
+  const W = width;
   const H = Math.max(2, Math.round((W * v.videoHeight) / v.videoWidth));
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -109,8 +116,7 @@ export async function trackSubject(opts: {
       await seekTo(v, t);
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(v, 0, 0, W, H);
-      const mask = await maskFor(canvas, 224);
-      const m = measure(mask);
+      const m = await measureOne(canvas, t);
       samples.push({ t, cx: m.cx, cy: m.cy, coverage: m.coverage });
       opts.onProgress?.(i + 1, total, "tracking");
     }
@@ -119,4 +125,45 @@ export async function trackSubject(opts: {
     v.load();
   }
   return samples;
+}
+
+/**
+ * Samples a video with the on-device person segmenter and returns where the
+ * subject sits in each sampled frame. Nothing is uploaded.
+ */
+export async function trackSubject(opts: TrackOptions): Promise<SubjectSample[]> {
+  return sampleFrames(opts, 224, async (canvas) => {
+    const mask = await maskFor(canvas, 224);
+    return measure(mask);
+  });
+}
+
+/**
+ * Face-centre variant of {@link trackSubject}: uses the bundled
+ * FaceLandmarker (same model as beauty) and returns the largest detected
+ * face's centre per sampled frame. Frames with no face get coverage 0,
+ * which the reframe planner holds over from the last known position.
+ * Throws a friendly error when the face model is not in this build.
+ */
+export async function trackFace(opts: TrackOptions): Promise<SubjectSample[]> {
+  await loadBeautyModel();
+  const state = beautyState();
+  if (state.kind !== "ready") {
+    throw new Error(
+      state.kind === "error"
+        ? `Face model unavailable (${state.message}). Subject mode still works.`
+        : "Face model is not ready yet. Subject mode still works.",
+    );
+  }
+  const { landmarker } = state;
+  return sampleFrames(opts, 384, async (canvas, t) => {
+    let landmarks: readonly { x: number; y: number }[] = [];
+    try {
+      const result = landmarker.detect(canvas);
+      landmarks = result.faceLandmarks?.[0] ?? [];
+    } catch {
+      landmarks = [];
+    }
+    return faceCentreSample(t, landmarks);
+  });
 }

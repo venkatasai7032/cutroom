@@ -36,11 +36,12 @@ Legend: `exists` = a store action and/or UI panel already implements it and can 
 | Duplicate | exists | `duplicateSelected` (`clipboardActions.ts`) | Duplicate selected clip |
 | Replace | exists | `switchSegmentClip` (`clipActions.ts`) | Swap a segment's source clip |
 | Crop/Transform | exists | `src/components/editor/ClipTransformControls.tsx` | Scale, position, rotation, xf keys |
-| Reverse | partial | `seg.reverse` via `updateSegment` (`clipActions.ts`) | Data exists, no dedicated mobile toggle yet |
+| Reverse | exists | `seg.reverse` toggle in `MobileToolPanel.tsx` (Edit + Reverse tools), `beginEdit` for undo | Plays backwards, audio muted |
 | Filters | exists | `src/components/editor/LookLibrary.tsx` | Look presets applied via `setFx` |
 | Adjust | exists | `src/components/editor/FxControls.tsx` (BASIC / COLOUR) | Colour grading sliders |
-| Opacity | partial | `OverlayItem.opacity` exists (`types.ts`); segment-level opacity missing | Overlay opacity only, not video segment opacity |
+| Opacity | exists | `Segment.opacity` + `segOpacity` (`src/lib/timeline.ts`), slider in `PropertiesPanel.tsx` | Per-clip opacity in preview and export |
 | Remove BG | exists | `toggleCutout` + `CutoutControl.tsx` | On-device background removal |
+| Magic erase | exists | `MagicEraseControls.tsx` + `src/lib/erase.ts`, `src/engine/erase.ts`, `src/engine/eraseTrack.ts`; mobile "Erase" clip tool in `MobileBottomToolbar.tsx`/`MobileToolPanel.tsx` | Tap points around an object/logo on the preview; filled from surroundings in preview + export. **Tracked (v2)**: "Track movement" follows the area through the clip via on-device template matching, storing interpolated keyframes |
 | Auto reframe | exists | `src/components/editor/AutoReframeButton.tsx` | Auto-reframe action |
 | Beauty | exists | `beauty`/`setBeauty` in `src/store/projectStore.ts`, sliders in `FxControls.tsx` | Skin smooth, brighten, teeth whiten |
 
@@ -51,7 +52,7 @@ Legend: `exists` = a store action and/or UI panel already implements it and can 
 | Edit text | exists | `updateText` + `TextEditButton.tsx` | Edit text content |
 | Style | exists | `src/components/editor/TextStyleControls.tsx` | Font, size, colour, bold, etc. |
 | Animation | exists | `src/components/editor/TextAnimControls.tsx` | Text in/out animation |
-| Split | missing | — | No text-split action exists |
+| Split | exists | `splitTextAtPlayhead` (`textActions.ts`, `src/lib/splitItems.ts`) | Splits caption words with the text |
 | Duplicate | exists | `duplicateSelected` (`clipboardActions.ts`) | Duplicate selected text |
 | Delete | exists | `deleteSelected` (`clipActions.ts`) | Remove selected text |
 
@@ -61,7 +62,7 @@ Legend: `exists` = a store action and/or UI panel already implements it and can 
 |------|--------|-------------------|-------|
 | Volume | exists | `updateAudio` volume (`audioActions.ts`) | Audio item volume |
 | Fade | exists | `fadeIn`/`fadeOut` on `AudioItem` (`audioActions.ts`) | Audio fade in/out |
-| Split | missing | — | No audio-split action exists |
+| Split | exists | `splitAudioAtPlayhead` (`audioActions.ts`, `src/lib/splitItems.ts`) | Splits source offset + volume line |
 | Delete | exists | `deleteSelected` (`clipActions.ts`) | Remove selected audio |
 
 ## Import (moved to "+" and "Add audio")

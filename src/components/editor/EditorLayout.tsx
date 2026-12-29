@@ -64,7 +64,6 @@ export default function EditorLayout() {
     return (
       <div className="grid h-screen grid-rows-[48px_1fr_260px] bg-neutral-950 text-neutral-100">
         <CommandPalette />
-      <ExportMonitor />
         <ExportMonitor />
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />

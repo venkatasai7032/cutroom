@@ -13,6 +13,11 @@ const FONTS = [
   { label: "Trebuchet MS", value: "'Trebuchet MS', sans-serif" },
   { label: "Courier New", value: "'Courier New', monospace" },
   { label: "Telugu / Nirmala", value: "'Noto Sans Telugu', 'Nirmala UI', sans-serif" },
+  { label: "Hindi / Nirmala", value: "'Noto Sans Devanagari', 'Nirmala UI', sans-serif" },
+  { label: "Tamil (Noto)", value: "'Noto Sans Tamil', sans-serif" },
+  { label: "Kannada (Noto)", value: "'Noto Sans Kannada', sans-serif" },
+  { label: "Malayalam (Noto)", value: "'Noto Sans Malayalam', sans-serif" },
+  { label: "Bengali (Noto)", value: "'Noto Sans Bengali', sans-serif" },
 ] as const;
 
 function readLogo(file: File): Promise<string> {

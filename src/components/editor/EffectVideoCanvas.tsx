@@ -10,6 +10,8 @@ import type { ParsedCube } from "../../lib/cube";
 import type { Fx } from "../../store/editorStore";
 import { drawFitted, type FitMode } from "../../lib/fit";
 import { blurRadius } from "../../lib/portrait";
+import { applyErase } from "../../engine/erase";
+import type { PenPoint } from "../../lib/pen";
 import { useAiStore } from "../../store/aiStore";
 
 const MASK_INTERVAL = 280;
@@ -31,6 +33,7 @@ export default function EffectVideoCanvas({
   subject = false,
   portraitBlur = 0,
   maskBlur = 0,
+  erase,
   fx,
   beauty,
   className,
@@ -54,6 +57,8 @@ export default function EffectVideoCanvas({
   portraitBlur?: number;
   /** Blur inside the shape mask (0 - 100), for privacy blur. */
   maskBlur?: number;
+  /** Magic-erase polygon (percent of frame); filled from its surroundings. */
+  erase?: PenPoint[];
   /** Segment FX object; WebGL effects with intensity > 0 are applied. */
   fx?: Fx | null;
   /** Project-level beauty settings (skin smooth, brighten, teeth whiten). */
@@ -143,6 +148,8 @@ export default function EffectVideoCanvas({
         drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
         if (subject && subjectMask) applyMask(ctx, subjectMask, w, h);
       }
+      // Magic erase cleans the frame itself, before masks/LUT/FX below.
+      if (erase && erase.length >= 3) applyErase(ctx, w, h, erase);
       if (maskBlur > 0 && mask?.enabled) {
         // Privacy blur: shape selects the area to blur, everything else is sharp.
         if (!subjectCanvas.current) subjectCanvas.current = document.createElement("canvas");
@@ -219,7 +226,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur, fx, beauty]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur, erase, fx, beauty]);
 
   return (
     <canvas

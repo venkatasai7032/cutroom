@@ -110,6 +110,10 @@ export default function CaptionsButton() {
                     <option value="english">English</option>
                     <option value="hindi">Hindi</option>
                     <option value="telugu">Telugu</option>
+                    <option value="tamil">Tamil</option>
+                    <option value="kannada">Kannada</option>
+                    <option value="malayalam">Malayalam</option>
+                    <option value="bengali">Bengali</option>
                   </select>
                 </div>
                 <div>

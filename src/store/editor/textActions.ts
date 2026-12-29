@@ -1,6 +1,8 @@
 import type { EditorState, TextOverlay } from "./types";
 import type { StateCreator } from "zustand";
-import { uid, withHistory, noSel, total, MIN_SEG } from "./helpers";
+import { uid, withHistory, noSel, total, MIN_SEG, refuseLocked } from "./helpers";
+import { useProjectStore } from "../projectStore";
+import { splitTextOverlay } from "../../lib/splitItems";
 
 type Set = Parameters<StateCreator<EditorState>>[0];
 
@@ -8,6 +10,31 @@ export function textActions(set: Set) {
   return {
     selectText: (id: string | null) =>
       set({ ...noSel, selectedTextId: id }),
+
+    /** Split the selected (or playhead) text into two overlays. */
+    splitTextAtPlayhead: () =>
+      set((s) => {
+        if (useProjectStore.getState().locks.text) return refuseLocked("text");
+        const at = s.playhead;
+        const inRange = (t: TextOverlay) =>
+          at > t.start + 0.05 && at < t.start + t.duration - 0.05;
+        const target =
+          (s.selectedTextId
+            ? s.texts.find((x) => x.id === s.selectedTextId && inRange(x))
+            : undefined) ?? s.texts.find(inRange);
+        if (!target) return {};
+        const pair = splitTextOverlay(target, at, uid(), uid());
+        if (!pair) return {};
+        const texts = s.texts.flatMap((x) =>
+          x.id === target.id ? [pair[0], pair[1]] : [x],
+        );
+        return {
+          ...withHistory(s),
+          texts,
+          ...noSel,
+          selectedTextId: pair[1].id,
+        };
+      }),
 
     addText: () =>
       set((s) => {

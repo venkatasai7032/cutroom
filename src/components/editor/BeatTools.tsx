@@ -9,6 +9,8 @@ import {
   segDur,
   totalDuration,
 } from "../../lib/timeline";
+import { TRANSITIONS } from "../../lib/transition";
+import type { TransitionType } from "../../store/editorStore";
 
 export default function BeatTools() {
   const [open, setOpen] = useState(false);
@@ -18,12 +20,15 @@ export default function BeatTools() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [addTransition, setAddTransition] = useState(true);
+  const [transitionType, setTransitionType] = useState<TransitionType>("zoom-in");
 
   const timeline = useEditorStore((s) => s.timeline);
   const clips = useEditorStore((s) => s.clips);
   const audio = useEditorStore((s) => s.audio);
   const audioClips = useEditorStore((s) => s.audioClips);
   const cutAtTimes = useEditorStore((s) => s.cutAtTimes);
+  const setTransition = useEditorStore((s) => s.setTransition);
   const beats = useProjectStore((s) => s.beats);
   const bpm = useProjectStore((s) => s.bpm);
   const beatSnap = useProjectStore((s) => s.beatSnap);
@@ -118,7 +123,16 @@ export default function BeatTools() {
     if (beats.length < 2) return;
     const chosen = beats.filter((_, i) => i % stride === 0);
     cutAtTimes(chosen);
-    setStatus(`Cut the timeline into ${chosen.length + 1} beat sized pieces`);
+    if (addTransition) {
+      // Every piece after the first gets the chosen transition into it.
+      useEditorStore.getState().timeline.forEach((seg, i) => {
+        if (i > 0) setTransition(seg.id, { type: transitionType, duration: 0.3 });
+      });
+    }
+    setStatus(
+      `Cut the timeline into ${chosen.length + 1} beat sized pieces` +
+        (addTransition ? ` with ${transitionType} on each cut` : ""),
+    );
   }
 
   return (
@@ -226,6 +240,29 @@ export default function BeatTools() {
                       {n}
                     </button>
                   ))}
+                </div>
+                <div className="mt-2 flex items-center gap-2 text-xs">
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={addTransition}
+                      onChange={(e) => setAddTransition(e.target.checked)}
+                      className="accent-amber-400"
+                    />
+                    <span>Transition on each cut</span>
+                  </label>
+                  <select
+                    value={transitionType}
+                    disabled={!addTransition}
+                    onChange={(e) => setTransitionType(e.target.value as TransitionType)}
+                    className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-900 px-1.5 py-1 disabled:opacity-40"
+                  >
+                    {TRANSITIONS.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <button
                   onClick={cutToBeat}

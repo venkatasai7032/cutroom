@@ -16,6 +16,7 @@ import {
   sourceTimeAt,
   speedAtSource,
   seekSourceTime,
+  segOpacity,
   totalDuration,
 } from "../lib/timeline";
 import { audioWindow, needsMixer } from "../lib/jlCut";
@@ -51,6 +52,8 @@ import { spectralDenoise } from "../lib/denoise";
 import { blurRadius } from "../lib/portrait";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
+import { applyErase } from "./erase";
+import { erasePolygonAt } from "../lib/erase";
 import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
 import { useLutStore } from "../store/lutStore";
@@ -1033,6 +1036,11 @@ async function drawSegComposited(
 ) {
   const portrait = seg.portraitBlur ?? 0;
   const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
+  // Tracked erase (v2): polygon position at this frame's segment-local
+  // time; falls back to the static polygon when there are no keys.
+  const erasePts =
+    erasePolygonAt(seg.eraseKeys, seg.erase, outputLocalAtSource(seg, sourceTime)) ??
+    null;
   if (!seg.cutout && !seg.mask?.enabled && portrait <= 0) {
     await drawSegFrame(
       ctx,
@@ -1047,6 +1055,7 @@ async function drawSegComposited(
       fastPath,
       useSequentialDecode
     );
+    if (erasePts) applyErase(ctx, W, H, erasePts);
     return;
   }
   const sc = getCutoutScratch(W, H);
@@ -1065,6 +1074,7 @@ async function drawSegComposited(
       fastPath,
       useSequentialDecode
     );
+    if (erasePts) applyErase(ctx, W, H, erasePts);
     return;
   }
   sctx.clearRect(0, 0, W, H);
@@ -1081,6 +1091,8 @@ async function drawSegComposited(
     fastPath,
     useSequentialDecode
   );
+  // Magic erase cleans the raw frame before cutout/portrait/mask work.
+  if (erasePts) applyErase(sctx, W, H, erasePts);
   if (seg.cutout || portrait > 0) {
     const mask = await maskFor(sc, 512);
     if (seg.cutout) {
@@ -1160,6 +1172,7 @@ async function renderFrame(
       ] as const) {
         c2.fillStyle = "#000";
         c2.fillRect(0, 0, W, H);
+        c2.globalAlpha = segOpacity(timeline[which.index]);
         await drawSegComposited(
           c2,
           W,
@@ -1173,6 +1186,7 @@ async function renderFrame(
           fastPath,
           useSequentialDecode
         );
+        c2.globalAlpha = 1;
       }
       const p = tr.progress;
       switch (tr.type) {
@@ -1205,6 +1219,15 @@ async function renderFrame(
           ctx.globalAlpha = 1;
           break;
         }
+        case "zoom-out": {
+          const kb = 1.2 - p * 0.2;
+          ctx.drawImage(cb, (W - W * kb) / 2, (H - H * kb) / 2, W * kb, H * kb);
+          const ka = 1 - p * 0.25;
+          ctx.globalAlpha = 1 - p;
+          ctx.drawImage(ca, (W - W * ka) / 2, (H - H * ka) / 2, W * ka, H * ka);
+          ctx.globalAlpha = 1;
+          break;
+        }
         case "wipe-right":
           ctx.drawImage(ca, 0, 0);
           ctx.save();
@@ -1214,6 +1237,23 @@ async function renderFrame(
           ctx.drawImage(cb, 0, 0);
           ctx.restore();
           break;
+        case "wipe-left":
+          ctx.drawImage(ca, 0, 0);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(W * (1 - p), 0, W * p, H);
+          ctx.clip();
+          ctx.drawImage(cb, 0, 0);
+          ctx.restore();
+          break;
+        case "slide-up":
+          ctx.drawImage(ca, 0, -p * H);
+          ctx.drawImage(cb, 0, (1 - p) * H);
+          break;
+        case "slide-down":
+          ctx.drawImage(ca, 0, p * H);
+          ctx.drawImage(cb, 0, -(1 - p) * H);
+          break;
       }
     }
   } else {
@@ -1221,6 +1261,8 @@ async function renderFrame(
     if (loc) {
       const seg = timeline[loc.index];
       const sourceTime = sourceTimeAt(seg, loc.offset);
+      ctx.save();
+      ctx.globalAlpha = segOpacity(seg);
       await drawSegComposited(
         ctx,
         W,
@@ -1234,6 +1276,7 @@ async function renderFrame(
         fastPath,
         useSequentialDecode
       );
+      ctx.restore();
     }
   }
 

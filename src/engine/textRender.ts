@@ -14,8 +14,18 @@ type Line = { words: Word[]; width: number };
 
 const SPACE = 1;
 
-/** Font families bundled for Telugu / Devanagari captions. */
-const TEXT_FONT_FAMILIES = ["Noto Sans Telugu", "Noto Sans Devanagari"];
+/** Font families bundled for Telugu / Devanagari captions + display fonts. */
+const TEXT_FONT_FAMILIES = [
+  "Noto Sans Telugu",
+  "Noto Sans Devanagari",
+  "Noto Sans Tamil",
+  "Noto Sans Kannada",
+  "Noto Sans Malayalam",
+  "Noto Sans Bengali",
+  "Bebas Neue",
+  "Poppins",
+  "Montserrat",
+];
 
 /** Kick off font loading as soon as the renderer module is imported so the
  *  fonts are ready before the first preview frame or export frame is drawn. */
@@ -194,10 +204,12 @@ export function drawAnimatedText(
   const blockH = lines.length * lh;
   const top = -((lines.length - 1) * lh) / 2;
 
-  const cx = (tx.x / 100) * W;
+  const cx = (tx.x / 100) * W + (anim.dx / 100) * W;
   const cy = (tx.y / 100) * H + (anim.dy / 100) * H;
   ctx.translate(cx, cy);
   ctx.scale(anim.scale, anim.scale);
+  if (anim.rotation) ctx.rotate((anim.rotation * Math.PI) / 180);
+  if (anim.blur > 0.01) ctx.filter = `blur(${((anim.blur / 100) * px).toFixed(2)}px)`;
   ctx.globalAlpha = anim.opacity;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";

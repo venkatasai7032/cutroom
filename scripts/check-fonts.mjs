@@ -15,6 +15,19 @@ const FONTS = [
   "NotoSansDevanagari-Bold.woff2",
 ];
 
+// Script-subset fonts are smaller (fewer glyphs); 8 KB floor still catches
+// a truncated/empty file without rejecting legit subsets like Tamil (~14 KB).
+const SMALL_FONTS = [
+  "NotoSansBengali-Regular.woff2",
+  "NotoSansBengali-Bold.woff2",
+  "NotoSansTamil-Regular.woff2",
+  "NotoSansTamil-Bold.woff2",
+  "NotoSansKannada-Regular.woff2",
+  "NotoSansKannada-Bold.woff2",
+  "NotoSansMalayalam-Regular.woff2",
+  "NotoSansMalayalam-Bold.woff2",
+];
+
 const WOFF2_MAGIC = 0x774f4632; // 'wOF2' big-endian
 let failures = 0;
 
@@ -27,7 +40,12 @@ function ok(msg) {
   console.log(`ok: ${msg}`);
 }
 
-for (const f of FONTS) {
+const ALL = [
+  ...FONTS.map((f) => ({ f, min: 20_000 })),
+  ...SMALL_FONTS.map((f) => ({ f, min: 8_000 })),
+];
+
+for (const { f, min } of ALL) {
   const path = join(FONTS_DIR, f);
   let exists = true;
   try {
@@ -41,10 +59,10 @@ for (const f of FONTS) {
   }
 
   const buf = readFileSync(path);
-  if (buf.length <= 20_000) {
+  if (buf.length <= min) {
     fail(`${f} is ${buf.length} bytes — too small (likely a broken subset)`);
   } else {
-    ok(`${f} size ${buf.length} bytes (>20 KB)`);
+    ok(`${f} size ${buf.length} bytes (>${min / 1000} KB)`);
   }
 
   const magic = buf.readUInt32BE(0);
@@ -62,7 +80,7 @@ try {
   execSync("python3 -c 'from fontTools.ttLib import TTFont; print(\"fonttools available\")'", {
     stdio: "pipe",
   });
-  for (const f of FONTS) {
+  for (const { f } of ALL) {
     const path = join(FONTS_DIR, f);
     try {
       const out = execSync(

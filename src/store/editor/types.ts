@@ -4,6 +4,7 @@ import type { Bezier } from "../../lib/easing";
 import type { VolumeKey } from "../../lib/volumeCurve";
 import type { SplitPreset } from "../../lib/split";
 import type { TimeRange } from "../../lib/ranges";
+import type { EraseKey } from "../../lib/erase";
 export type { TimeRange };
 
 export type Clip = {
@@ -72,7 +73,11 @@ export type TransitionType =
   | "slide-left"
   | "slide-right"
   | "zoom-in"
-  | "wipe-right";
+  | "zoom-out"
+  | "wipe-right"
+  | "wipe-left"
+  | "slide-up"
+  | "slide-down";
 
 export type Transition = { type: TransitionType; duration: number };
 
@@ -113,12 +118,20 @@ export type Segment = {
   cutout?: boolean;
   /** Portrait mode: blur the background behind the subject (0 - 100). */
   portraitBlur?: number;
+  /** Clip opacity 0 - 1; missing means fully opaque. */
+  opacity?: number;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
   mask?: Mask;
   /** Blur the area inside the shape mask (0 - 100): privacy blur. */
   maskBlur?: number;
   /** Freeform pen mask: a closed polygon in percent of the output frame. */
   pen?: PenPoint[];
+  /** Magic erase region: a closed polygon in percent of the output frame
+   *  filled from its surroundings on export/preview (see lib/erase). */
+  erase?: PenPoint[];
+  /** Tracked erase: polygon positions over segment-local time (v2). When
+   *  present these win over the static `erase` polygon. */
+  eraseKeys?: EraseKey[];
   /** Plays this clip backwards (audio is muted). */
   reverse?: boolean;
   /** Mirrors the picture left-to-right (selfie footage). */
@@ -141,7 +154,17 @@ export type Segment = {
   audioTail?: number;
 };
 
-export type TextAnim = "none" | "fade" | "slide-up" | "slide-down" | "pop" | "typewriter";
+export type TextAnim =
+  | "none"
+  | "fade"
+  | "slide-up"
+  | "slide-down"
+  | "slide-left"
+  | "pop"
+  | "bounce"
+  | "rotate-in"
+  | "blur-in"
+  | "typewriter";
 
 export type TextAlign = "left" | "center" | "right";
 export type KaraokeStyle = "color" | "box" | "underline" | "pop";
@@ -316,6 +339,8 @@ export type EditorState = {
   selectedSegmentIds: string[];
   /** Segment whose pen mask is being drawn right now. */
   penEditId: string | null;
+  /** Segment whose magic-erase region is being drawn right now. */
+  eraseEditId: string | null;
   /** Copied animation, reusable on other clips and layers. */
   animClipboard:
     | { kind: "overlay"; keys: Keyframe[]; duration: number }
@@ -344,6 +369,14 @@ export type EditorState = {
   addPenPoint: (id: string, point: PenPoint) => void;
   undoPenPoint: (id: string) => void;
   clearPen: (id: string) => void;
+  setEraseEdit: (id: string | null) => void;
+  addErasePoint: (id: string, point: PenPoint) => void;
+  undoErasePoint: (id: string) => void;
+  clearErase: (id: string) => void;
+  /** Store tracked-erase keyframes (one history step). */
+  setEraseKeys: (id: string, keys: EraseKey[]) => void;
+  /** Drop tracked keyframes, back to the static polygon (one history step). */
+  clearEraseKeys: (id: string) => void;
   groupSelected: (name?: string) => void;
   ungroupSelected: () => void;
   renameGroup: (name: string) => void;
@@ -356,6 +389,8 @@ export type EditorState = {
   setRecording: (r: boolean) => void;
   togglePlay: () => void;
   splitAtPlayhead: () => void;
+  splitTextAtPlayhead: () => void;
+  splitAudioAtPlayhead: () => void;
   deleteSelected: () => void;
   beginEdit: () => void;
   trimSegment: (id: string, edge: "start" | "end", value: number) => void;

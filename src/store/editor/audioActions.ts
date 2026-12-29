@@ -1,6 +1,8 @@
 import type { EditorState, AudioClip } from "./types";
 import type { StateCreator } from "zustand";
-import { uid, withHistory, noSel, total, MIN_SEG, clampNum } from "./helpers";
+import { uid, withHistory, noSel, total, MIN_SEG, clampNum, refuseLocked } from "./helpers";
+import { useProjectStore } from "../projectStore";
+import { splitAudioItem } from "../../lib/splitItems";
 
 type Set = Parameters<StateCreator<EditorState>>[0];
 
@@ -8,6 +10,31 @@ export function audioActions(set: Set) {
   return {
     selectAudio: (id: string | null) =>
       set({ ...noSel, selectedAudioId: id }),
+
+    /** Split the selected (or playhead) music/voice item into two. */
+    splitAudioAtPlayhead: () =>
+      set((s) => {
+        if (useProjectStore.getState().locks.music) return refuseLocked("music");
+        const at = s.playhead;
+        const inRange = (a: EditorState["audio"][number]) =>
+          at > a.start + 0.05 && at < a.start + a.duration - 0.05;
+        const target =
+          (s.selectedAudioId
+            ? s.audio.find((x) => x.id === s.selectedAudioId && inRange(x))
+            : undefined) ?? s.audio.find(inRange);
+        if (!target) return {};
+        const pair = splitAudioItem(target, at, uid(), uid());
+        if (!pair) return {};
+        const audio = s.audio.flatMap((x) =>
+          x.id === target.id ? [pair[0], pair[1]] : [x],
+        );
+        return {
+          ...withHistory(s),
+          audio,
+          ...noSel,
+          selectedAudioId: pair[1].id,
+        };
+      }),
 
     addAudio: (clip: AudioClip, opts?: { start?: number; fit?: boolean }) =>
       set((s) => {

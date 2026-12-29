@@ -5,12 +5,15 @@ import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { resolveRatio } from "../../lib/aspect";
 import { reframeFromSamples } from "../../lib/reframe";
-import { trackSubject } from "../../engine/reframe";
+import { trackFace, trackSubject } from "../../engine/reframe";
 import { outputLocalAtSource, segDur } from "../../lib/timeline";
 
+export type ReframeMode = "subject" | "face";
+
 /**
- * Tracks the subject with the on-device person segmenter and builds the pan
- * keyframes that keep it centred when the project aspect changes.
+ * Tracks the subject (person segmenter) or the face (FaceLandmarker) with
+ * on-device models and builds the pan keyframes that keep it centred when
+ * the project aspect changes.
  */
 export default function AutoReframeButton({ segId }: { segId: string }) {
   const seg = useEditorStore((s) => s.timeline.find((x) => x.id === segId));
@@ -26,6 +29,7 @@ export default function AutoReframeButton({ segId }: { segId: string }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [msg, setMsg] = useState("");
+  const [mode, setMode] = useState<ReframeMode>("subject");
   const cancelRef = useRef(false);
 
   if (!seg || !clip) return null;
@@ -43,14 +47,18 @@ export default function AutoReframeButton({ segId }: { segId: string }) {
     setMsg("");
     cancelRef.current = false;
     try {
-      const samples = await trackSubject({
+      const trackOpts = {
         url: clip.url,
         start: seg.start,
         end: seg.end,
-        onProgress: (done, total) =>
+        onProgress: (done: number, total: number) =>
           setProgress(Math.round((done / total) * 100)),
         isCancelled: () => cancelRef.current,
-      });
+      };
+      const samples =
+        mode === "face"
+          ? await trackFace(trackOpts)
+          : await trackSubject(trackOpts);
       const stageAR = resolveRatio(aspect, firstClip ?? null);
       const duration = segDur(seg);
       const res = reframeFromSamples(samples, {
@@ -70,10 +78,16 @@ export default function AutoReframeButton({ segId }: { segId: string }) {
         },
       });
       if (res.keys && res.used >= Math.max(2, res.total * 0.3)) {
-        setMsg(`Subject tracked in ${res.used}/${res.total} frames.`);
+        setMsg(
+          mode === "face"
+            ? `Face centred in ${res.used}/${res.total} sampled frames.`
+            : `Subject tracked in ${res.used}/${res.total} frames.`,
+        );
       } else if (res.scale > 1.001) {
         setMsg(
-          "No clear subject found — applied a centred cover crop instead."
+          mode === "face"
+            ? "No face found in enough frames — applied a centred cover crop instead. Try Subject mode."
+            : "No clear subject found — applied a centred cover crop instead.",
         );
       } else {
         setMsg("This clip already matches the project shape.");
@@ -93,9 +107,31 @@ export default function AutoReframeButton({ segId }: { segId: string }) {
         <span className="text-[10px] uppercase text-neutral-500">on-device</span>
       </div>
       <p className="mt-1 text-[11px] leading-snug text-neutral-500">
-        Keeps the subject centred when a wide clip is shown in a tall frame. The
-        first run downloads the same small model as background removal.
+        {mode === "face"
+          ? "Keeps the face centred when a wide clip is shown in a tall frame — best for talking-head videos. Uses the bundled on-device face model."
+          : "Keeps the subject centred when a wide clip is shown in a tall frame. The first run downloads the same small model as background removal."}
       </p>
+      <div className="mt-2 grid grid-cols-2 gap-1" role="tablist" aria-label="Track what">
+        {(["subject", "face"] as const).map((m) => (
+          <button
+            key={m}
+            role="tab"
+            aria-selected={mode === m}
+            disabled={busy}
+            onClick={() => {
+              setMode(m);
+              setMsg("");
+            }}
+            className={`min-h-[44px] rounded px-2 py-1.5 text-xs font-semibold capitalize ${
+              mode === m
+                ? "bg-cyan-400 text-black"
+                : "bg-neutral-800 hover:bg-neutral-700"
+            } disabled:opacity-50`}
+          >
+            {m} tracking
+          </button>
+        ))}
+      </div>
       <div className="mt-2 grid grid-cols-2 gap-1">
         <button
           onClick={run}
