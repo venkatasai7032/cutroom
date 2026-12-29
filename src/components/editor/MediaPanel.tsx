@@ -21,6 +21,14 @@ import SequencePanel from "./SequencePanel";
 import SnapCutsPanel from "./SnapCutsPanel";
 import FitLengthPanel from "./FitLengthPanel";
 import PunchCutsPanel from "./PunchCutsPanel";
+import TranscriptPanel from "./TranscriptPanel";
+import RetentionPanel from "./RetentionPanel";
+import SfxPanel from "./SfxPanel";
+import FaceBlurPanel from "./FaceBlurPanel";
+import CaptionPresetsPanel from "./CaptionPresetsPanel";
+import StudioVoicePanel from "./StudioVoicePanel";
+import ThumbnailPanel from "./ThumbnailPanel";
+import ReviewCommentsPanel from "./ReviewCommentsPanel";
 import AutoBrollPanel from "./AutoBrollPanel";
 import HealthPanel from "./HealthPanel";
 import BackgroundPanel from "./BackgroundPanel";
@@ -178,6 +186,14 @@ export default function MediaPanel() {
       <SnapCutsPanel />
       <FitLengthPanel />
       <PunchCutsPanel />
+      <TranscriptPanel />
+      <RetentionPanel />
+      <SfxPanel />
+      <FaceBlurPanel />
+      <CaptionPresetsPanel />
+      <StudioVoicePanel />
+      <ThumbnailPanel />
+      <ReviewCommentsPanel />
       <HealthPanel />
       <StoryboardPanel />
       <HistoryPanel />

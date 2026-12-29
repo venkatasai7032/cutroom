@@ -55,6 +55,7 @@ import { transitionAt } from "../lib/transition";
 import { applyErase } from "./erase";
 import { drawVfxFrame, findVfxVariant } from "../lib/vfx";
 import { rotoActive, rotoMaskCanvas } from "../lib/roto";
+import { drawBlurPatch } from "../lib/faceBlur";
 import { erasePolygonAt } from "../lib/erase";
 import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
@@ -1218,6 +1219,16 @@ async function drawSegComposited(
     }
   } else if (seg.mask?.enabled) {
     applyShapeMask(sctx, W, H, seg.mask, local);
+  }
+  // Tracked face blur: pixelated patch following the detected face.
+  if (seg.blurTrack?.length) {
+    drawBlurPatch(
+      sctx,
+      W,
+      H,
+      seg.blurTrack,
+      Math.max(0, Math.min(seg.end - seg.start, sourceTime - seg.start)),
+    );
   }
   ctx.drawImage(sc, 0, 0);
 }

@@ -6,6 +6,7 @@ import type { SplitPreset } from "../../lib/split";
 import type { TimeRange } from "../../lib/ranges";
 import type { EraseKey } from "../../lib/erase";
 import type { RotoConfig, RotoStroke } from "../../lib/roto";
+import type { BlurPatchPoint } from "../../lib/faceBlur";
 export type { TimeRange };
 
 export type Clip = {
@@ -122,6 +123,8 @@ export type Segment = {
   /** Roto Brush: painted subject/background strokes correcting the AI
    *  subject mask, with background remove/blur/color/image modes. */
   roto?: RotoConfig;
+  /** Tracked face-blur patch following a detected face (relative to segment start). */
+  blurTrack?: BlurPatchPoint[];
   /** Clip opacity 0 - 1; missing means fully opaque. */
   opacity?: number;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
@@ -439,6 +442,8 @@ export type EditorState = {
   speedRamps: (pairs: { id: string; keys: SpeedKey[] }[]) => void;
   cutAtTimes: (times: number[]) => void;
   deleteRanges: (ranges: TimeRange[]) => void;
+  trackFaceBlur: (segmentId?: string, opts?: { sizeMul?: number }) => Promise<number>;
+  clearFaceBlur: (segmentId?: string) => void;
   setTransition: (id: string, tr: Transition | undefined) => void;
   toggleFlip: (id: string) => void;
   setXf: (
