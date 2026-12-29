@@ -21,6 +21,7 @@ import StickerPanel from "../StickerPanel";
 import AspectSelect from "../AspectSelect";
 import BackgroundPanel from "../BackgroundPanel";
 import LutPanel from "../LutPanel";
+import RotoBrushControls from "../RotoBrushControls";
 import VfxPanel from "../VfxPanel";
 import FreezeFrameButton from "../FreezeFrameButton";
 import StabilizeButton from "../StabilizeButton";
@@ -193,6 +194,7 @@ export default function MobileToolPanel({
       {activeTool === "effects" && seg && (
         <>
           <FxControls segId={seg.id} />
+          <RotoBrushControls segId={seg.id} />
           <LutPanel />
         </>
       )}

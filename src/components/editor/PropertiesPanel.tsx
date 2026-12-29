@@ -21,6 +21,7 @@ import MatchLookButton from "./MatchLookButton";
 import MaskControls from "./MaskControls";
 import PenMaskControls from "./PenMaskControls";
 import MagicEraseControls from "./MagicEraseControls";
+import RotoBrushControls from "./RotoBrushControls";
 import SplitScreenControls from "./SplitScreenControls";
 import StabilizeButton from "./StabilizeButton";
 import AutoReframeButton from "./AutoReframeButton";
@@ -816,6 +817,7 @@ export default function PropertiesPanel() {
           <SyncAudioButton segId={seg.id} />
           <PenMaskControls segId={seg.id} />
           <MagicEraseControls segId={seg.id} />
+          <RotoBrushControls segId={seg.id} />
           <MaskControls
             value={seg.mask}
             localTime={Math.max(0, playhead - segStartOf(timeline, seg.id))}

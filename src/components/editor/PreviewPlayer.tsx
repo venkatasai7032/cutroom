@@ -33,6 +33,8 @@ import { fadeGain } from "../../lib/audio";
 import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
+import { rotoActive } from "../../lib/roto";
+import RotoPaintOverlay from "./RotoPaintOverlay";
 import { erasePolygonAt, hasErase } from "../../lib/erase";
 import { needsMixer } from "../../lib/jlCut";
 import { gainAt } from "../../lib/volumeCurve";
@@ -62,6 +64,8 @@ export default function PreviewPlayer() {
   const adjustments = useEditorStore((s) => s.adjustments);
   const penEditId = useEditorStore((s) => s.penEditId);
   const eraseEditId = useEditorStore((s) => s.eraseEditId);
+  const rotoEditId = useEditorStore((s) => s.rotoEditId);
+  const rotoView = useEditorStore((s) => s.rotoView);
   const addErasePoint = useEditorStore((s) => s.addErasePoint);
   const addPenPoint = useEditorStore((s) => s.addPenPoint);
 
@@ -343,6 +347,7 @@ export default function PreviewPlayer() {
             otherSeg.lutId ||
             (otherSeg.portraitBlur ?? 0) > 0 ||
             (otherSeg.maskBlur ?? 0) > 0 ||
+            rotoActive(otherSeg.roto) ||
             hasErase(otherSeg) ||
             hasWebglFx(otherSeg.fx)) && (
           <EffectVideoCanvas
@@ -355,6 +360,7 @@ export default function PreviewPlayer() {
             lut={lutFor(otherSeg.lutId)}
             lutStrength={(otherSeg.lutStrength ?? 100) / 100}
             subject={!!otherSeg.cutout}
+            roto={otherSeg.roto ?? null}
             portraitBlur={otherSeg.portraitBlur ?? 0}
             maskBlur={otherSeg.maskBlur ?? 0}
             erase={erasePolygonAt(otherSeg.eraseKeys, otherSeg.erase, otherLocal)}
@@ -388,7 +394,8 @@ export default function PreviewPlayer() {
               seg?.lutId ||
               (seg?.portraitBlur ?? 0) > 0 ||
               (seg?.maskBlur ?? 0) > 0 ||
-              hasErase(seg))
+              hasErase(seg) ||
+              rotoActive(seg?.roto))
               ? { opacity: 0 }
               : null),
           }}
@@ -400,6 +407,7 @@ export default function PreviewPlayer() {
             seg.lutId ||
             (seg.portraitBlur ?? 0) > 0 ||
             (seg.maskBlur ?? 0) > 0 ||
+            rotoActive(seg.roto) ||
             hasErase(seg) ||
             hasWebglFx(seg.fx)) && (
           <EffectVideoCanvas
@@ -412,6 +420,8 @@ export default function PreviewPlayer() {
             lut={lutFor(seg.lutId)}
             lutStrength={(seg.lutStrength ?? 100) / 100}
             subject={!!seg.cutout}
+            roto={seg.roto ?? null}
+            rotoView={rotoView}
             portraitBlur={seg.portraitBlur ?? 0}
             maskBlur={seg.maskBlur ?? 0}
             erase={eraseOverlayPts}
@@ -501,6 +511,13 @@ export default function PreviewPlayer() {
               Click points around what to erase · 3+ closes the area
             </p>
           </div>
+        )}
+        {seg && rotoEditId === seg.id && (
+          <RotoPaintOverlay
+            segId={seg.id}
+            localTime={mainLocal}
+            strokes={seg.roto?.strokes ?? []}
+          />
         )}
         {(() => {
           const adj = activeAt(adjustments, playhead);
