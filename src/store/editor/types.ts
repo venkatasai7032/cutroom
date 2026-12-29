@@ -5,6 +5,7 @@ import type { VolumeKey } from "../../lib/volumeCurve";
 import type { SplitPreset } from "../../lib/split";
 import type { TimeRange } from "../../lib/ranges";
 import type { EraseKey } from "../../lib/erase";
+import type { RotoConfig, RotoStroke } from "../../lib/roto";
 export type { TimeRange };
 
 export type Clip = {
@@ -118,6 +119,9 @@ export type Segment = {
   cutout?: boolean;
   /** Portrait mode: blur the background behind the subject (0 - 100). */
   portraitBlur?: number;
+  /** Roto Brush: painted subject/background strokes correcting the AI
+   *  subject mask, with background remove/blur/color/image modes. */
+  roto?: RotoConfig;
   /** Clip opacity 0 - 1; missing means fully opaque. */
   opacity?: number;
   /** Shape mask (circle / rectangle / linear) with optional keyframes. */
@@ -345,6 +349,14 @@ export type EditorState = {
   penEditId: string | null;
   /** Segment whose magic-erase region is being drawn right now. */
   eraseEditId: string | null;
+  /** Segment whose roto brush strokes are being painted right now. */
+  rotoEditId: string | null;
+  /** Active roto brush: +1 subject, -1 background. */
+  rotoSign: 1 | -1;
+  /** Active roto brush diameter (fraction of the smaller frame side). */
+  rotoSize: number;
+  /** Show the corrected subject mask as a tinted overlay in preview. */
+  rotoView: boolean;
   /** Copied animation, reusable on other clips and layers. */
   animClipboard:
     | { kind: "overlay"; keys: Keyframe[]; duration: number }
@@ -381,6 +393,13 @@ export type EditorState = {
   setEraseKeys: (id: string, keys: EraseKey[]) => void;
   /** Drop tracked keyframes, back to the static polygon (one history step). */
   clearEraseKeys: (id: string) => void;
+  setRotoEdit: (id: string | null) => void;
+  setRotoBrush: (sign: 1 | -1, size: number) => void;
+  setRotoView: (view: boolean) => void;
+  addRotoStroke: (id: string, stroke: RotoStroke) => void;
+  undoRotoStroke: (id: string) => void;
+  clearRotoStrokes: (id: string) => void;
+  setRotoMode: (id: string, patch: Partial<RotoConfig>) => void;
   groupSelected: (name?: string) => void;
   ungroupSelected: () => void;
   renameGroup: (name: string) => void;

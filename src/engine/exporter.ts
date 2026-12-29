@@ -54,6 +54,7 @@ import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { applyErase } from "./erase";
 import { drawVfxFrame, findVfxVariant } from "../lib/vfx";
+import { rotoActive, rotoMaskCanvas } from "../lib/roto";
 import { erasePolygonAt } from "../lib/erase";
 import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
@@ -114,6 +115,17 @@ function loadVideo(url: string): Promise<HTMLVideoElement> {
     v.onerror = () => reject(new Error("Could not load the video"));
     v.src = url;
   });
+}
+
+const rotoBgCache = new Map<string, HTMLImageElement | null>();
+
+/** Cached loader for Roto Brush background images (data URLs). */
+async function getRotoBgImage(src: string): Promise<HTMLImageElement | null> {
+  const hit = rotoBgCache.get(src);
+  if (hit !== undefined) return hit;
+  const img = await loadImage(src).catch(() => null);
+  rotoBgCache.set(src, img);
+  return img;
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -1066,13 +1078,14 @@ async function drawSegComposited(
   useSequentialDecode: boolean = false
 ) {
   const portrait = seg.portraitBlur ?? 0;
+  const rotoCfg = rotoActive(seg.roto) ? (seg.roto ?? null) : null;
   const privacy = (seg.maskBlur ?? 0) > 0 && !!seg.mask?.enabled;
   // Tracked erase (v2): polygon position at this frame's segment-local
   // time; falls back to the static polygon when there are no keys.
   const erasePts =
     erasePolygonAt(seg.eraseKeys, seg.erase, outputLocalAtSource(seg, sourceTime)) ??
     null;
-  if (!seg.cutout && !seg.mask?.enabled && portrait <= 0) {
+  if (!seg.cutout && !seg.mask?.enabled && portrait <= 0 && !rotoCfg) {
     await drawSegFrame(
       ctx,
       W,
@@ -1124,13 +1137,16 @@ async function drawSegComposited(
   );
   // Magic erase cleans the raw frame before cutout/portrait/mask work.
   if (erasePts) applyErase(sctx, W, H, erasePts);
-  if (seg.cutout || portrait > 0) {
-    const mask = await maskFor(sc, 512);
-    if (seg.cutout) {
-      applyMask(sctx, mask, W, H);
-    } else {
-      // Portrait mode: blurred background, sharp subject composited on top.
-      const radius = blurRadius(portrait, H);
+  if (seg.cutout || portrait > 0 || rotoCfg) {
+    const rawMask = await maskFor(sc, 512);
+    // Roto Brush: bake the painted stroke corrections into the AI mask.
+    const maskLocal = Math.max(0, outputLocalAtSource(seg, sourceTime));
+    const mask = rotoCfg
+      ? (rotoMaskCanvas(rawMask, rotoCfg, maskLocal) ?? rawMask)
+      : rawMask;
+    const blurComposite = (strength: number) => {
+      // Blurred background, sharp subject composited on top.
+      const radius = blurRadius(strength, H);
       const blurred = getPortraitScratch(W, H, 0);
       const bctx = blurred.getContext("2d");
       const subject = getPortraitScratch(W, H, 1);
@@ -1147,6 +1163,42 @@ async function drawSegComposited(
         sctx.drawImage(blurred, 0, 0);
         sctx.drawImage(subject, 0, 0);
       }
+    };
+    if (rotoCfg && rotoCfg.mode === "remove") {
+      applyMask(sctx, mask, W, H);
+    } else if (rotoCfg && rotoCfg.mode === "blur" && rotoCfg.blur > 0) {
+      blurComposite(rotoCfg.blur);
+    } else if (
+      rotoCfg &&
+      (rotoCfg.mode === "color" || rotoCfg.mode === "image")
+    ) {
+      const subject = getPortraitScratch(W, H, 1);
+      const xctx = subject.getContext("2d");
+      if (xctx) {
+        xctx.clearRect(0, 0, W, H);
+        xctx.drawImage(sc, 0, 0);
+        applyMask(xctx, mask, W, H);
+        sctx.clearRect(0, 0, W, H);
+        if (rotoCfg.mode === "color") {
+          sctx.fillStyle = rotoCfg.color;
+          sctx.fillRect(0, 0, W, H);
+        } else {
+          const bg = rotoCfg.bgImage
+            ? await getRotoBgImage(rotoCfg.bgImage)
+            : null;
+          if (bg) {
+            drawFitted(sctx, bg, bg.naturalWidth || 2, bg.naturalHeight || 2, 0, 0, W, H, "cover");
+          } else {
+            sctx.fillStyle = rotoCfg.color;
+            sctx.fillRect(0, 0, W, H);
+          }
+        }
+        sctx.drawImage(subject, 0, 0);
+      }
+    } else if (seg.cutout) {
+      applyMask(sctx, mask, W, H);
+    } else {
+      blurComposite(portrait);
     }
   }
   const local = Math.max(0, outputLocalAtSource(seg, sourceTime));

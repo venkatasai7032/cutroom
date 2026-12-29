@@ -11,6 +11,7 @@ import type { Fx } from "../../store/editorStore";
 import { drawFitted, type FitMode } from "../../lib/fit";
 import { blurRadius } from "../../lib/portrait";
 import { applyErase } from "../../engine/erase";
+import { rotoActive, rotoMaskCanvas, type RotoConfig } from "../../lib/roto";
 import type { PenPoint } from "../../lib/pen";
 import { useAiStore } from "../../store/aiStore";
 
@@ -31,6 +32,8 @@ export default function EffectVideoCanvas({
   lut,
   lutStrength = 1,
   subject = false,
+  roto,
+  rotoView = false,
   portraitBlur = 0,
   maskBlur = 0,
   erase,
@@ -53,6 +56,10 @@ export default function EffectVideoCanvas({
   lutStrength?: number;
   /** Cut the background out (AI background removal). */
   subject?: boolean;
+  /** Roto Brush config: stroke-corrected subject mask + background mode. */
+  roto?: RotoConfig | null;
+  /** Show the corrected mask as a tinted overlay instead of compositing. */
+  rotoView?: boolean;
   /** Blur the background behind the subject (0 - 100). */
   portraitBlur?: number;
   /** Blur inside the shape mask (0 - 100), for privacy blur. */
@@ -68,6 +75,37 @@ export default function EffectVideoCanvas({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const maskRef = useRef<HTMLCanvasElement | null>(null);
+  const baseMaskRef = useRef<HTMLCanvasElement | null>(null);
+  const rotoRef = useRef<RotoConfig | null>(null);
+  const rotoViewRef = useRef(false);
+  const localTimeRef = useRef(0);
+  const bgImgRef = useRef<HTMLImageElement | null>(null);
+  const tintRef = useRef<HTMLCanvasElement | null>(null);
+  const tintBgRef = useRef<HTMLCanvasElement | null>(null);
+  const combineKeyRef = useRef("");
+  useEffect(() => {
+    rotoRef.current = roto ?? null;
+    rotoViewRef.current = rotoView;
+    localTimeRef.current = localTime;
+  });
+
+  // Background image for roto "image" mode (decoded once per source).
+  useEffect(() => {
+    const src = roto?.mode === "image" ? roto.bgImage : undefined;
+    if (!src) {
+      bgImgRef.current = null;
+      return;
+    }
+    if (bgImgRef.current?.src === src) return;
+    const img = new Image();
+    img.onload = () => {
+      bgImgRef.current = img;
+    };
+    img.onerror = () => {
+      bgImgRef.current = null;
+    };
+    img.src = src;
+  }, [roto]);
   const subjectCanvas = useRef<HTMLCanvasElement | null>(null);
   const busyRef = useRef(false);
   const lastRef = useRef(0);
@@ -81,7 +119,7 @@ export default function EffectVideoCanvas({
     let stopped = false;
 
     const refreshMask = (v: HTMLVideoElement) => {
-      if (!subject && portraitBlur <= 0) return;
+      if (!subject && portraitBlur <= 0 && !rotoActive(rotoRef.current)) return;
       if (busyRef.current || status === "error") return;
       busyRef.current = true;
       const small = document.createElement("canvas");
@@ -104,7 +142,14 @@ export default function EffectVideoCanvas({
       }
       maskFor(small, 320)
         .then((mask) => {
-          if (!stopped) maskRef.current = mask;
+          if (stopped) return;
+          baseMaskRef.current = mask;
+          const cfg = rotoRef.current;
+          maskRef.current =
+            rotoActive(cfg) && cfg
+              ? (rotoMaskCanvas(mask, cfg, localTimeRef.current) ?? mask)
+              : mask;
+          combineKeyRef.current = "";
         })
         .catch(() => {
           // keep the previous mask (or none) and try again later
@@ -125,14 +170,25 @@ export default function EffectVideoCanvas({
       }
       const ctx = c.getContext("2d");
       if (!ctx) return;
+      // Re-bake stroke corrections when strokes/feather/time changed
+      // (covers painting while paused without waiting for the AI refresh).
+      const rotoCfgNow = rotoRef.current;
+      if (rotoActive(rotoCfgNow) && rotoCfgNow && baseMaskRef.current) {
+        const key = `${rotoCfgNow.strokes.length}|${rotoCfgNow.feather}|${Math.floor(localTimeRef.current * 2)}`;
+        if (key !== combineKeyRef.current) {
+          combineKeyRef.current = key;
+          const combined = rotoMaskCanvas(
+            baseMaskRef.current,
+            rotoCfgNow,
+            localTimeRef.current,
+          );
+          if (combined) maskRef.current = combined;
+        }
+      }
       const subjectMask = maskRef.current;
+      const rotoCfg = rotoActive(rotoCfgNow) ? rotoCfgNow : null;
       ctx.clearRect(0, 0, w, h);
-      if (portraitBlur > 0 && subjectMask) {
-        // Blurred background, then the sharp subject on top.
-        const radius = blurRadius(portraitBlur, h);
-        ctx.filter = `blur(${radius}px)`;
-        drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
-        ctx.filter = "none";
+      const drawSubject = () => {
         if (!subjectCanvas.current) subjectCanvas.current = document.createElement("canvas");
         const sc = subjectCanvas.current;
         sc.width = w;
@@ -141,12 +197,63 @@ export default function EffectVideoCanvas({
         if (sctx) {
           sctx.clearRect(0, 0, w, h);
           drawFitted(sctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
-          applyMask(sctx, subjectMask, w, h);
+          if (subjectMask) applyMask(sctx, subjectMask, w, h);
           ctx.drawImage(sc, 0, 0);
         }
+      };
+      if (rotoCfg && rotoViewRef.current && subjectMask) {
+        // Mask view: green = subject kept, red = background removed.
+        drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
+        if (!tintRef.current) tintRef.current = document.createElement("canvas");
+        if (!tintBgRef.current) tintBgRef.current = document.createElement("canvas");
+        const tc = tintRef.current;
+        tc.width = w;
+        tc.height = h;
+        const tctx = tc.getContext("2d");
+        const bc = tintBgRef.current;
+        bc.width = w;
+        bc.height = h;
+        const bctx2 = bc.getContext("2d");
+        if (tctx && bctx2) {
+          tctx.clearRect(0, 0, w, h);
+          tctx.drawImage(subjectMask, 0, 0, w, h);
+          tctx.globalCompositeOperation = "source-in";
+          tctx.fillStyle = "rgba(34,197,94,0.5)";
+          tctx.fillRect(0, 0, w, h);
+          tctx.globalCompositeOperation = "source-over";
+          bctx2.clearRect(0, 0, w, h);
+          bctx2.fillStyle = "rgba(244,63,94,0.4)";
+          bctx2.fillRect(0, 0, w, h);
+          bctx2.globalCompositeOperation = "destination-out";
+          bctx2.drawImage(subjectMask, 0, 0, w, h);
+          bctx2.globalCompositeOperation = "source-over";
+          ctx.drawImage(bc, 0, 0);
+          ctx.drawImage(tc, 0, 0);
+        }
+      } else if (rotoCfg && subjectMask && rotoCfg.mode === "color") {
+        ctx.fillStyle = rotoCfg.color;
+        ctx.fillRect(0, 0, w, h);
+        drawSubject();
+      } else if (rotoCfg && subjectMask && rotoCfg.mode === "image" && bgImgRef.current) {
+        const bg = bgImgRef.current;
+        drawFitted(ctx, bg, bg.naturalWidth || 2, bg.naturalHeight || 2, 0, 0, w, h, "cover");
+        drawSubject();
+      } else if (rotoCfg && subjectMask && rotoCfg.mode === "blur" && rotoCfg.blur > 0) {
+        ctx.filter = `blur(${blurRadius(rotoCfg.blur, h)}px)`;
+        drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
+        ctx.filter = "none";
+        drawSubject();
+      } else if (portraitBlur > 0 && subjectMask && !rotoCfg) {
+        // Blurred background, then the sharp subject on top.
+        const radius = blurRadius(portraitBlur, h);
+        ctx.filter = `blur(${radius}px)`;
+        drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
+        ctx.filter = "none";
+        drawSubject();
       } else {
         drawFitted(ctx, v, v.videoWidth, v.videoHeight, 0, 0, w, h, fit);
-        if (subject && subjectMask) applyMask(ctx, subjectMask, w, h);
+        const doCut = rotoCfg ? rotoCfg.mode === "remove" : subject;
+        if (doCut && subjectMask) applyMask(ctx, subjectMask, w, h);
       }
       // Magic erase cleans the frame itself, before masks/LUT/FX below.
       if (erase && erase.length >= 3) applyErase(ctx, w, h, erase);
@@ -226,7 +333,7 @@ export default function EffectVideoCanvas({
       stopped = true;
       cancelAnimationFrame(raf);
     };
-  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, portraitBlur, maskBlur, erase, fx, beauty]);
+  }, [videoRef, w, h, fit, status, mask, localTime, lut, lutStrength, subject, roto, portraitBlur, maskBlur, erase, fx, beauty]);
 
   return (
     <canvas

@@ -7,6 +7,7 @@ import { textActions } from "./editor/textActions";
 import { audioActions } from "./editor/audioActions";
 import { overlayActions } from "./editor/overlayActions";
 import { penActions } from "./editor/penActions";
+import { rotoActions } from "./editor/rotoActions";
 import { xfActions } from "./editor/xfActions";
 import { keyframeActions } from "./editor/keyframeActions";
 import { speedActions } from "./editor/speedActions";
@@ -37,6 +38,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   ...audioActions(set),
   ...overlayActions(set),
   ...penActions(set),
+  ...rotoActions(set),
   ...xfActions(set),
   ...keyframeActions(set),
   ...speedActions(set, get),
