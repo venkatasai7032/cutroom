@@ -12,7 +12,7 @@ export default function AudioMixTools() {
   const [msg, setMsg] = useState("");
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <label className="flex items-start gap-2 text-xs">
         <input
           type="checkbox"

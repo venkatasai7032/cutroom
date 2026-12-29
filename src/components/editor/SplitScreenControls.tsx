@@ -10,7 +10,7 @@ export default function SplitScreenControls({ segId }: { segId: string }) {
   const selected = useEditorStore((s) => s.selectedSegmentId === segId);
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Split screen</p>
         <span className="text-[10px] uppercase text-neutral-500">2-up</span>

@@ -84,7 +84,7 @@ export default function TextStyleControls({ textId }: { textId: string }) {
                 beginEdit();
                 updateText(t.id, p.patch);
               }}
-              className="flex items-center gap-2 rounded border border-neutral-800 px-1.5 py-1 text-left text-[11px] hover:border-cyan-400"
+              className="flex items-center gap-2 rounded-xl border border-white/10 px-1.5 py-1 text-left text-[11px] hover:border-cyan-400"
             >
               <span
                 className="flex h-7 w-9 shrink-0 items-center justify-center rounded text-[11px] font-bold"
@@ -141,7 +141,7 @@ export default function TextStyleControls({ textId }: { textId: string }) {
                 beginEdit();
                 for (const id of captionIds) updateText(id, p.patch);
               }}
-              className="flex items-center gap-2 rounded border border-neutral-800 px-1.5 py-1 text-left text-[11px] hover:border-cyan-400 disabled:opacity-40"
+              className="flex items-center gap-2 rounded-xl border border-white/10 px-1.5 py-1 text-left text-[11px] hover:border-cyan-400 disabled:opacity-40"
             >
               <span
                 className="flex h-7 w-9 shrink-0 items-center justify-center rounded text-[11px] font-bold"
@@ -235,7 +235,7 @@ export default function TextStyleControls({ textId }: { textId: string }) {
               className={`rounded px-1 py-1 text-xs ${
                 st.align === a.id
                   ? "bg-cyan-400 text-black"
-                  : "bg-neutral-800 hover:bg-neutral-700"
+                  : "bg-white/[0.06] hover:bg-white/[0.1]"
               }`}
             >
               {a.label}
@@ -261,7 +261,7 @@ export default function TextStyleControls({ textId }: { textId: string }) {
         <span>UPPERCASE</span>
       </label>
 
-      <div className="rounded border border-neutral-800 p-2">
+      <div className="rounded-xl border border-white/10 p-2">
         <label className="flex items-center justify-between">
           <span className="font-semibold">Karaoke highlight</span>
           <input
@@ -291,7 +291,7 @@ export default function TextStyleControls({ textId }: { textId: string }) {
                   className={`rounded px-1 py-1 text-[11px] ${
                     st.karaokeStyle === k.id
                       ? "bg-cyan-400 text-black"
-                      : "bg-neutral-800 hover:bg-neutral-700"
+                      : "bg-white/[0.06] hover:bg-white/[0.1]"
                   }`}
                 >
                   {k.label}

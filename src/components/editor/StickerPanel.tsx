@@ -169,7 +169,7 @@ export default function StickerPanel() {
   }
 
   return (
-    <div className="rounded border border-neutral-800">
+    <div className="rounded-xl border border-white/10">
       <button
         onClick={() => setOpen((v) => !v)}
         disabled={!hasTimeline}

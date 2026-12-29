@@ -37,7 +37,7 @@ export default function ShortcutEditor() {
   }, [recording, setBinding]);
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer text-xs font-semibold">
         Keyboard shortcuts
       </summary>
@@ -50,7 +50,7 @@ export default function ShortcutEditor() {
               className={`shrink-0 rounded px-2 py-0.5 font-mono ${
                 recording === action
                   ? "bg-cyan-400 text-black"
-                  : "bg-neutral-800 hover:bg-neutral-700"
+                  : "bg-white/[0.06] hover:bg-white/[0.1]"
               }`}
             >
               {recording === action

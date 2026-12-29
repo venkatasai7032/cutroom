@@ -9,6 +9,11 @@ Bundled display fonts (latin subsets, SIL OFL 1.1):
 - Montserrat-ExtraBold.woff2 — Montserrat by Julieta Ulanovsky.
 All three are licensed under the SIL Open Font License below.
 
+UI fonts (latin subsets, SIL OFL 1.1):
+- Inter-Regular/Medium/SemiBold/Bold.woff2 — Inter by Rasmus Andersson.
+- Manrope-SemiBold/Bold/ExtraBold.woff2 — Manrope by Michael Jar.
+Both are licensed under the SIL Open Font License below.
+
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/telugu)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

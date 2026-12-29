@@ -146,7 +146,7 @@ export default function BrandTemplatePanel() {
   }
 
   return (
-    <div className="rounded border border-neutral-800">
+    <div className="rounded-xl border border-white/10">
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold hover:bg-neutral-800"

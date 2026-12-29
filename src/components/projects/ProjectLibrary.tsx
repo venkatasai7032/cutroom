@@ -159,7 +159,7 @@ const [projects, setProjects] = useState<ProjectSummary[]>([]);
             <Link href="/" className="text-sm text-neutral-500 hover:text-neutral-300">
               ← Cutroom
             </Link>
-            <h1 className="text-2xl font-black sm:text-3xl">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
               {"Your projects"}
             </h1>
             <p className="text-sm text-neutral-500">
@@ -184,7 +184,7 @@ const [projects, setProjects] = useState<ProjectSummary[]>([]);
         </header>
 
         {usage.quota > 0 && (
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-3">
+          <div className="rounded-xl border border-white/10 bg-neutral-900/60 p-3">
             <div className="flex items-center justify-between text-xs text-neutral-400">
               <span>
                 {"Browser storage"} ·{" "}
@@ -212,7 +212,7 @@ const [projects, setProjects] = useState<ProjectSummary[]>([]);
           </p>
         )}
 
-        <section className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-3">
+        <section className="rounded-xl border border-white/10 bg-neutral-900/40 p-3">
           <h2 className="text-sm font-semibold text-neutral-200">
             {"Start from a template"}
           </h2>
@@ -225,7 +225,7 @@ const [projects, setProjects] = useState<ProjectSummary[]>([]);
                 key={r.id}
                 onClick={() => createFromRecipe(r.id)}
                 disabled={busy}
-                className="rounded-lg border border-neutral-800 px-2.5 py-2 text-left hover:border-cyan-400 disabled:opacity-50"
+                className="rounded-lg border border-white/10 px-2.5 py-2 text-left hover:border-cyan-400 disabled:opacity-50"
                 title={r.blurb}
               >
                 {r.poster && (
@@ -296,7 +296,7 @@ const [projects, setProjects] = useState<ProjectSummary[]>([]);
               return (
                 <li
                   key={p.id}
-                  className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/60"
+                  className="overflow-hidden rounded-xl border border-white/10 bg-neutral-900/60"
                 >
                   <button
                     onClick={() => open(p.id)}

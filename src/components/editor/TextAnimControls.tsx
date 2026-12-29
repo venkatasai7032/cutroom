@@ -15,7 +15,7 @@ export default function TextAnimControls({ textId }: { textId: string }) {
   const dur = t.animDur ?? 0.5;
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">Animation</summary>
       <div className="mt-3 space-y-3">
         <div>

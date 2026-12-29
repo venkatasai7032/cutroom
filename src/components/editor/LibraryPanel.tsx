@@ -83,7 +83,7 @@ export default function LibraryPanel() {
         {lib.sfx.map((e) => (
           <div
             key={e.id}
-            className="flex items-center justify-between rounded border border-neutral-800 bg-neutral-900/50 px-2 py-2"
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-neutral-900/50 px-2 py-2"
           >
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <button
@@ -126,7 +126,7 @@ export default function LibraryPanel() {
           lib.music.map((e) => (
             <div
               key={e.id}
-              className="flex items-center justify-between rounded border border-neutral-800 bg-neutral-900/50 px-2 py-2"
+              className="flex items-center justify-between rounded-xl border border-white/10 bg-neutral-900/50 px-2 py-2"
             >
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <button

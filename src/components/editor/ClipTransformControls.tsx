@@ -86,10 +86,10 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
   const pose = resolveXf(seg.xf, Math.min(Math.max(0, local), dur));
   const keys = seg.xf?.keys ?? [];
   const btn =
-    "rounded bg-neutral-800 px-2 py-1.5 text-xs hover:bg-neutral-700 disabled:opacity-40";
+    "rounded-lg bg-white/[0.06] px-2 py-1.5 text-xs hover:bg-white/[0.1] disabled:opacity-40";
 
   return (
-    <details open className="rounded border border-neutral-800 p-2">
+    <details open className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">
         Transform and animation
       </summary>
@@ -190,7 +190,7 @@ export default function ClipTransformControls({ segId }: { segId: string }) {
                     className={`rounded px-2 py-1 font-mono ${
                       Math.abs(local - k.t) < 0.05
                         ? "bg-yellow-300 text-black"
-                        : "bg-neutral-800 hover:bg-neutral-700"
+                        : "bg-white/[0.06] hover:bg-white/[0.1]"
                     }`}
                   >
                     {"\u25C6"} {fmtTime(k.t)}

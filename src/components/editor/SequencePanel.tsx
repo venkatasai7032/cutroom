@@ -93,7 +93,7 @@ export default function SequencePanel() {
         setOpen(el.open);
         if (el.open) void load();
       }}
-      className="rounded border border-neutral-800 px-2 py-1.5"
+      className="rounded-xl border border-white/10 px-2 py-1.5"
     >
       <summary className="cursor-pointer text-xs font-semibold">
         Insert a project as a sequence
@@ -109,7 +109,7 @@ export default function SequencePanel() {
               key={r.id}
               disabled={busy}
               onClick={() => void insert(r.id)}
-              className="flex w-full items-center gap-2 rounded border border-neutral-800 px-2 py-1 text-left text-[11px] hover:border-cyan-400 disabled:opacity-50"
+              className="flex w-full items-center gap-2 rounded-xl border border-white/10 px-2 py-1 text-left text-[11px] hover:border-cyan-400 disabled:opacity-50"
             >
               <span className="truncate">{r.name}</span>
               <span className="ml-auto shrink-0 font-mono text-[10px] text-neutral-500">
@@ -127,7 +127,7 @@ export default function SequencePanel() {
             {groups.map((g) => (
               <div
                 key={g.id}
-                className="flex items-center gap-1 rounded border border-neutral-800 px-2 py-1 text-[11px]"
+                className="flex items-center gap-1 rounded-xl border border-white/10 px-2 py-1 text-[11px]"
               >
                 <button
                   disabled={busy}

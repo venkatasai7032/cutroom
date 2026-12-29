@@ -41,7 +41,7 @@ export default function LookLibrary() {
   }
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer text-xs font-semibold">Look library</summary>
       <div className="mt-2 flex gap-1">
         <input
@@ -67,7 +67,7 @@ export default function LookLibrary() {
         {presets.map((p) => (
           <li
             key={p.id}
-            className="flex items-center justify-between gap-1 rounded border border-neutral-800 px-1.5 py-1 text-[11px]"
+            className="flex items-center justify-between gap-1 rounded-xl border border-white/10 px-1.5 py-1 text-[11px]"
           >
             <span className="min-w-0 truncate">
               {p.name}

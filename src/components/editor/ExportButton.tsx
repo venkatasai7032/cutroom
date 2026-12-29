@@ -430,7 +430,7 @@ export default function ExportButton() {
                         className={`rounded px-2 py-1 text-[11px] disabled:opacity-50 ${
                           aspect === p.aspect && shortSide === p.shortSide
                             ? "bg-cyan-400 font-semibold text-black"
-                            : "bg-neutral-800 hover:bg-neutral-700"
+                            : "bg-white/[0.06] hover:bg-white/[0.1]"
                         }`}
                         title={`${p.aspect} · ${p.shortSide}px · ${p.fps} fps`}
                       >
@@ -511,7 +511,7 @@ export default function ExportButton() {
                         className={`rounded px-1 py-1.5 text-xs ${
                           quality === x.id
                             ? "bg-cyan-400 font-semibold text-black"
-                            : "bg-neutral-800 hover:bg-neutral-700"
+                            : "bg-white/[0.06] hover:bg-white/[0.1]"
                         }`}
                       >
                         {x.label}
@@ -534,7 +534,7 @@ export default function ExportButton() {
                       className={`rounded px-2 py-1 text-[11px] disabled:opacity-50 ${
                         sizeCap === null
                           ? "bg-cyan-400 font-semibold text-black"
-                          : "bg-neutral-800 hover:bg-neutral-700"
+                          : "bg-white/[0.06] hover:bg-white/[0.1]"
                       }`}
                     >
                       no cap
@@ -547,7 +547,7 @@ export default function ExportButton() {
                         className={`rounded px-2 py-1 text-[11px] disabled:opacity-50 ${
                           sizeCap === mb
                             ? "bg-cyan-400 font-semibold text-black"
-                            : "bg-neutral-800 hover:bg-neutral-700"
+                            : "bg-white/[0.06] hover:bg-white/[0.1]"
                         }`}
                       >
                         {mb} MB
@@ -684,7 +684,7 @@ export default function ExportButton() {
                 >
                   Export stems (dialogue + music)
                 </button>
-                <label className="flex items-center justify-between gap-2 rounded border border-neutral-800 px-2 py-1.5 text-xs text-neutral-400">
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-white/10 px-2 py-1.5 text-xs text-neutral-400">
                   <span className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -706,7 +706,7 @@ export default function ExportButton() {
                     ))}
                   </select>
                 </label>
-                <label className="flex items-center justify-between gap-2 rounded border border-neutral-800 px-2 py-1.5 text-xs text-neutral-400">
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-white/10 px-2 py-1.5 text-xs text-neutral-400">
                   <span>Noise reduction</span>
                   <select
                     value={denoise}

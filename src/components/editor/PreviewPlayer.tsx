@@ -298,7 +298,7 @@ export default function PreviewPlayer() {
       className="flex h-full w-full items-center justify-center"
     >
       <div
-        className="relative overflow-hidden bg-black ring-1 ring-neutral-800"
+        className="relative overflow-hidden rounded-xl bg-black shadow-[0_30px_90px_-25px_rgba(0,0,0,0.8)] ring-1 ring-white/10"
         style={{
           width: stageW,
           height: stageH,

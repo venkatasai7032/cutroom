@@ -38,13 +38,13 @@ export default function CutoutControl({
   }
 
   return (
-    <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
+    <div className="rounded-xl border border-white/10 bg-neutral-900/60 p-2">
       <button
         onClick={handleToggle}
         className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-xs font-semibold ${
           active
             ? "bg-fuchsia-500 text-black"
-            : "bg-neutral-800 hover:bg-neutral-700"
+            : "bg-white/[0.06] hover:bg-white/[0.1]"
         }`}
       >
         <span>✂ AI remove background</span>

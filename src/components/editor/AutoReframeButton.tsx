@@ -101,7 +101,7 @@ export default function AutoReframeButton({ segId }: { segId: string }) {
   }
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between gap-2">
         <p className="font-semibold">Auto reframe</p>
         <span className="text-[10px] uppercase text-neutral-500">on-device</span>
@@ -125,7 +125,7 @@ export default function AutoReframeButton({ segId }: { segId: string }) {
             className={`min-h-[44px] rounded px-2 py-1.5 text-xs font-semibold capitalize ${
               mode === m
                 ? "bg-cyan-400 text-black"
-                : "bg-neutral-800 hover:bg-neutral-700"
+                : "bg-white/[0.06] hover:bg-white/[0.1]"
             } disabled:opacity-50`}
           >
             {m} tracking

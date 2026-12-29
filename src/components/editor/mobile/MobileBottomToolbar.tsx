@@ -192,7 +192,7 @@ export default function MobileBottomToolbar({
   }
 
   return (
-    <nav className="safe-bottom shrink-0 border-t border-neutral-800 bg-neutral-950">
+    <nav className="safe-bottom shrink-0 border-t border-white/10 bg-neutral-950/85 shadow-[0_-12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl">
       <div className="flex shrink-0 items-center gap-1 px-2 py-1.5 overflow-x-auto">
         {(selectedSegmentId || selectedTextId || selectedAudioId) && (
           <button

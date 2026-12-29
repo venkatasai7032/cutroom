@@ -5,7 +5,7 @@ import { TRANSITIONS } from "../../lib/transition";
 
 const cls = (active: boolean) =>
   `rounded px-2 py-1.5 text-xs ${
-    active ? "bg-cyan-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+    active ? "bg-cyan-400 text-black" : "bg-white/[0.06] hover:bg-white/[0.1]"
   }`;
 
 export default function TransitionControls({ segId }: { segId: string }) {

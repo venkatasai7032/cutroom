@@ -220,7 +220,7 @@ export default function TextEditButton() {
 
             {words.length > 0 && (
               <>
-                <div className="max-h-64 overflow-y-auto rounded border border-neutral-800 bg-neutral-900/50 p-2 leading-relaxed">
+                <div className="max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-neutral-900/50 p-2 leading-relaxed">
                   {words.map((w, i) => (
                     <button
                       key={`${w.start}-${i}`}

@@ -57,7 +57,7 @@ export default function StylePackPanel() {
   }
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">Style pack</summary>
       <div className="mt-2 space-y-1 text-xs">
         <div className="flex gap-1">

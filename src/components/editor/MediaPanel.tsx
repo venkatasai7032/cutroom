@@ -186,7 +186,7 @@ export default function MediaPanel() {
         {clips.map((c) => (
           <li
             key={c.id}
-            className="flex items-center justify-between rounded border border-neutral-800 px-2 py-2 text-sm"
+            className="flex items-center justify-between rounded-xl border border-white/10 px-2 py-2 text-sm"
           >
             <span className={`truncate ${c.offline ? "text-amber-300" : ""}`}>
               {c.offline ? "🔗 " : ""}

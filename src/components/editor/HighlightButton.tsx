@@ -47,7 +47,7 @@ export default function HighlightButton() {
   }
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Highlight reel</p>
         <span className="text-[10px] uppercase text-neutral-500">one click</span>

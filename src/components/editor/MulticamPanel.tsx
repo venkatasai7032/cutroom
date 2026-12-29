@@ -68,7 +68,7 @@ const clips = useEditorStore((s) => s.clips);
 
   if (clips.length < 2) {
     return (
-      <details className="rounded border border-neutral-800 p-2">
+      <details className="rounded-xl border border-white/10 p-2">
         <summary className="cursor-pointer font-semibold">
           {"🎬 Multicam"}
         </summary>
@@ -80,7 +80,7 @@ const clips = useEditorStore((s) => s.clips);
   }
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">
         {"🎬 Multicam"}
         {angles.length > 0 && (
@@ -149,7 +149,7 @@ const clips = useEditorStore((s) => s.clips);
               </button>
             ))}
           </div>
-          <div className="rounded border border-neutral-800 p-1.5">
+          <div className="rounded-xl border border-white/10 p-1.5">
             <p className="text-[10px] font-semibold text-neutral-300">
               {"🎙 Sound from which camera?"}
             </p>
@@ -169,7 +169,7 @@ const clips = useEditorStore((s) => s.clips);
                       );
                     }}
                     className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                      locked ? "bg-emerald-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+                      locked ? "bg-emerald-400 text-black" : "bg-white/[0.06] hover:bg-white/[0.1]"
                     }`}
                   >
                     {locked ? "🔊 " : ""}

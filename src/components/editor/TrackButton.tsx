@@ -27,7 +27,7 @@ export default function TrackButton({ overlayId }: { overlayId: string }) {
   }
 
   return (
-    <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
+    <div className="rounded-xl border border-white/10 bg-neutral-900/60 p-2">
       <button
         onClick={run}
         disabled={busy}

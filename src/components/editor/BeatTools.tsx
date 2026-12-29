@@ -136,7 +136,7 @@ export default function BeatTools() {
   }
 
   return (
-    <div className="rounded border border-neutral-800">
+    <div className="rounded-xl border border-white/10">
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold hover:text-amber-300"
@@ -234,7 +234,7 @@ export default function BeatTools() {
                       className={`rounded px-1 py-1 text-xs ${
                         stride === n
                           ? "bg-amber-400 text-black"
-                          : "bg-neutral-800 hover:bg-neutral-700"
+                          : "bg-white/[0.06] hover:bg-white/[0.1]"
                       }`}
                     >
                       {n}

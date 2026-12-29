@@ -109,7 +109,7 @@ export default function MaskControls({
 
   return (
     <details
-      className="rounded border border-neutral-800 p-2"
+      className="rounded-xl border border-white/10 p-2"
       open={enabled || undefined}
     >
       <summary className="cursor-pointer font-semibold">
@@ -126,7 +126,7 @@ export default function MaskControls({
           className={`w-full rounded px-2 py-1.5 text-xs font-semibold ${
             enabled
               ? "bg-cyan-400 text-black"
-              : "bg-neutral-800 hover:bg-neutral-700"
+              : "bg-white/[0.06] hover:bg-white/[0.1]"
           }`}
         >
           {enabled ? "Mask enabled" : "Enable mask"}
@@ -145,7 +145,7 @@ export default function MaskControls({
                   className={`rounded px-1 py-1 text-[11px] ${
                     mask.shape === s.id
                       ? "bg-cyan-400 text-black"
-                      : "bg-neutral-800 hover:bg-neutral-700"
+                      : "bg-white/[0.06] hover:bg-white/[0.1]"
                   }`}
                 >
                   {s.label}
@@ -254,7 +254,7 @@ export default function MaskControls({
                       className={`rounded px-1.5 py-0.5 text-[10px] ${
                         Math.abs(k.t - localTime) < 0.1
                           ? "bg-cyan-400 text-black"
-                          : "bg-neutral-800 hover:bg-neutral-700"
+                          : "bg-white/[0.06] hover:bg-white/[0.1]"
                       }`}
                     >
                       {k.t.toFixed(2)}s
