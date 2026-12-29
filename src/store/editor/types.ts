@@ -241,6 +241,10 @@ export type OverlayAsset = {
   width: number;
   height: number;
   duration: number;
+  /** Procedural VFX variant id (lib/vfx); rendered live, no media file. */
+  vfx?: string;
+  /** Seed for the procedural variant (varies splatter/bolt shapes). */
+  vfxSeed?: number;
   /** The media is not in this browser yet; relink it from the project check. */
   offline?: boolean;
 };

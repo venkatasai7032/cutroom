@@ -18,6 +18,7 @@ import { applyMask, maskFor } from "../../engine/cutout";
 import { applyShapeMask, clipShapeMask, resolveMask, type Mask } from "../../lib/mask";
 import { blurRadius } from "../../lib/portrait";
 import { useAiStore } from "../../store/aiStore";
+import VfxCanvas from "./VfxCanvas";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
@@ -387,7 +388,14 @@ export default function OverlayLayer() {
               transform: `translate(-50%, -50%) rotate(${r.rotation}deg)`,
             }}
           >
-            {a.kind === "video" ? (
+            {a.vfx ? (
+              <VfxCanvas
+                variantId={a.vfx}
+                seed={a.vfxSeed ?? 1}
+                itemStart={o.start}
+                offset={o.offset}
+              />
+            ) : a.kind === "video" ? (
               <VideoOverlay
                 o={o}
                 asset={a}

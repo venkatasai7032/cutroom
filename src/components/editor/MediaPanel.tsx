@@ -36,6 +36,7 @@ import BrandTemplatePanel from "./BrandTemplatePanel";
 import LibraryPanel from "./LibraryPanel";
 import AudioMixTools from "./AudioMixTools";
 import LutPanel from "./LutPanel";
+import VfxPanel from "./VfxPanel";
 import ScenePanel from "./ScenePanel";
 import VoiceTools from "./VoiceTools";
 import AdjustmentPanel from "./AdjustmentPanel";
@@ -159,6 +160,7 @@ export default function MediaPanel() {
       <AdjustmentPanel />
       <PreviewQuality />
       <ShortcutEditor />
+      <VfxPanel />
       <StickerPanel />
       <FreezeFrameButton />
       <SubtitleTools />
