@@ -21,6 +21,7 @@ import StickerPanel from "../StickerPanel";
 import AspectSelect from "../AspectSelect";
 import BackgroundPanel from "../BackgroundPanel";
 import LutPanel from "../LutPanel";
+import VfxPanel from "../VfxPanel";
 import FreezeFrameButton from "../FreezeFrameButton";
 import StabilizeButton from "../StabilizeButton";
 import MaskControls from "../MaskControls";
@@ -225,7 +226,12 @@ export default function MobileToolPanel({
           <p className="text-[11px] text-neutral-500">Select a clip first.</p>
         </div>
       )}
-      {activeTool === "stickers" && <StickerPanel />}
+      {activeTool === "stickers" && (
+        <div className="space-y-3">
+          <VfxPanel />
+          <StickerPanel />
+        </div>
+      )}
       {activeTool === "aspect" && <AspectSelect />}
       {activeTool === "background" && <BackgroundPanel />}
 

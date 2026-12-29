@@ -53,6 +53,7 @@ import { blurRadius } from "../lib/portrait";
 import { fadeGain } from "../lib/audio";
 import { transitionAt } from "../lib/transition";
 import { applyErase } from "./erase";
+import { drawVfxFrame, findVfxVariant } from "../lib/vfx";
 import { erasePolygonAt } from "../lib/erase";
 import { resolveXf, xfScale } from "../lib/xform";
 import { useProjectStore } from "../store/projectStore";
@@ -99,6 +100,7 @@ type OverlayRuntime = {
   items: OverlayItem[];
   images: Map<string, HTMLImageElement>;
   videos: Map<string, HTMLVideoElement>;
+  assets: Map<string, OverlayAsset>;
   scratch: HTMLCanvasElement;
 };
 
@@ -667,6 +669,35 @@ async function drawOverlayLayers(
     const r = resolveOverlay(o, t - o.start);
     const fit: FitMode = o.fit ?? "natural";
     const w = r.scale * W;
+
+    // Procedural VFX overlays draw live (same engine as the preview).
+    const vfxAsset = rt.assets.get(o.assetId);
+    if (vfxAsset?.vfx) {
+      const variant = findVfxVariant(vfxAsset.vfx);
+      if (variant) {
+        const vh =
+          fit === "natural" ? w * (vfxAsset.height / vfxAsset.width) : r.scale * H;
+        ctx.save();
+        ctx.globalAlpha = r.opacity;
+        if (o.blend && o.blend !== "normal") {
+          ctx.globalCompositeOperation = o.blend as GlobalCompositeOperation;
+        }
+        ctx.translate((r.x / 100) * W, (r.y / 100) * H);
+        ctx.rotate((r.rotation * Math.PI) / 180);
+        ctx.translate(-w / 2, -vh / 2);
+        drawVfxFrame(
+          ctx,
+          w,
+          vh,
+          variant,
+          vfxAsset.vfxSeed ?? 1,
+          Math.max(0, t - o.start + o.offset),
+        );
+        ctx.restore();
+        continue;
+      }
+    }
+
     let source: CanvasImageSource | null = null;
     let ar = 1;
     let srcW = 0;
@@ -1439,6 +1470,7 @@ export async function exportProject(opts: ExportOptions): Promise<{
     items: overlays,
     images: new Map(),
     videos: new Map(),
+    assets: new Map(overlayAssets.map((a) => [a.id, a])),
     scratch: document.createElement("canvas"),
   };
 
@@ -1457,7 +1489,7 @@ export async function exportProject(opts: ExportOptions): Promise<{
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
       const a = overlayAssets.find((x) => x.id === o.assetId);
       if (!a) continue;
-      if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
+      if (a.kind === "image" && !a.vfx) rt.images.set(a.id, await loadImage(a.url));
       else rt.videos.set(a.id, await loadVideo(a.url));
     }
 
@@ -1690,6 +1722,7 @@ export async function exportGif(opts: GifOptions): Promise<Blob | null> {
     items: overlays,
     images: new Map(),
     videos: new Map(),
+    assets: new Map(overlayAssets.map((a) => [a.id, a])),
     scratch: document.createElement("canvas"),
   };
 
@@ -1704,7 +1737,7 @@ export async function exportGif(opts: GifOptions): Promise<Blob | null> {
       if (rt.images.has(o.assetId) || rt.videos.has(o.assetId)) continue;
       const a = overlayAssets.find((x) => x.id === o.assetId);
       if (!a) continue;
-      if (a.kind === "image") rt.images.set(a.id, await loadImage(a.url));
+      if (a.kind === "image" && !a.vfx) rt.images.set(a.id, await loadImage(a.url));
       else rt.videos.set(a.id, await loadVideo(a.url));
     }
 
