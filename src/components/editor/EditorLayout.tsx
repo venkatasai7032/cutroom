@@ -9,6 +9,7 @@ import MediaPanel from "./MediaPanel";
 import PreviewPlayer from "./PreviewPlayer";
 import PropertiesPanel from "./PropertiesPanel";
 import Timeline from "./Timeline";
+import LoopToggleButton from "./LoopToggleButton";
 import { useIsMobile } from "../../lib/useIsMobile";
 import { useEditorStore } from "../../store/editorStore";
 import CommandPalette from "./CommandPalette";
@@ -191,6 +192,7 @@ export default function EditorLayout() {
           >
             {isPlaying ? "Pause" : "Play"}
           </button>
+          <LoopToggleButton className="min-h-[44px] rounded bg-neutral-800 px-2.5 py-1.5 text-xs text-neutral-200 hover:bg-neutral-700" />
         </div>
       </section>
 

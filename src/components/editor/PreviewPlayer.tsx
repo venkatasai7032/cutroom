@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
+import { useExportStore, markedRange } from "../../store/exportStore";
+import { advancePlayhead } from "../../lib/loop";
 import { useLutStore } from "../../store/lutStore";
 import ScopesPanel from "./ScopesPanel";
 import { useProxyStore } from "../../store/proxyStore";
@@ -270,13 +272,20 @@ export default function PreviewPlayer() {
       last = now;
       const st = useEditorStore.getState();
       const total = totalDuration(st.timeline);
-      const next = st.playhead + dt;
-      if (next >= total) {
+      const ex = useExportStore.getState();
+      const adv = advancePlayhead(
+        st.playhead,
+        dt,
+        total,
+        markedRange(ex),
+        ex.loopEnabled,
+      );
+      if (adv.ended) {
         st.setPlayhead(total);
         st.setPlaying(false);
         return;
       }
-      st.setPlayhead(next);
+      st.setPlayhead(adv.next);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

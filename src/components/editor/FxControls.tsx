@@ -3,6 +3,10 @@
 import { DEFAULT_FX, useEditorStore, type Fx } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import type { BeautyFx } from "../../lib/beauty";
+import { useState } from "react";
+import { segDur, sourceTimeAt } from "../../lib/timeline";
+import { segStartOf } from "../../lib/xform";
+import { measureAutoEnhance } from "../../engine/autoEnhance";
 
 const ZERO = {
   temperature: 0,
@@ -251,6 +255,39 @@ export default function FxControls({ segId }: { segId: string }) {
   const beginEdit = useEditorStore((s) => s.beginEdit);
   const fx: Fx = { ...DEFAULT_FX, ...stored };
   const get = (k: NumKey) => fx[k] ?? DEFAULT_FX[k] ?? 0;
+  const [enhBusy, setEnhBusy] = useState(false);
+  const [enhMsg, setEnhMsg] = useState("");
+
+  async function autoEnhance() {
+    const st = useEditorStore.getState();
+    const seg = st.timeline.find((x) => x.id === segId);
+    const clip = seg ? st.clips.find((c) => c.id === seg.clipId) : undefined;
+    if (!seg || !clip) {
+      setEnhMsg("Select a clip first.");
+      return;
+    }
+    setEnhBusy(true);
+    setEnhMsg("Reading frame…");
+    try {
+      const local = Math.min(
+        segDur(seg),
+        Math.max(0, st.playhead - segStartOf(st.timeline, segId)),
+      );
+      const lv = await measureAutoEnhance(clip.url, sourceTimeAt(seg, local));
+      const clamp = (v: number, hi: number) => Math.min(hi, Math.max(0.2, v));
+      beginEdit();
+      setFx(segId, {
+        brightness: clamp(get("brightness") * lv.brightness, 2),
+        contrast: clamp(get("contrast") * lv.contrast, 2),
+        saturation: Math.min(3, Math.max(0, get("saturation") * lv.saturation)),
+      });
+      setEnhMsg("Auto enhance applied — fine-tune with the sliders below.");
+    } catch (e) {
+      setEnhMsg(e instanceof Error ? e.message : "Auto enhance failed.");
+    } finally {
+      setEnhBusy(false);
+    }
+  }
 
   const beauty = useProjectStore((s) => s.beauty);
   const setBeauty = useProjectStore((s) => s.setBeauty);
@@ -350,6 +387,19 @@ export default function FxControls({ segId }: { segId: string }) {
           Apply to all
         </button>
       </div>
+      <button
+        onClick={autoEnhance}
+        disabled={enhBusy}
+        className="min-h-[44px] w-full rounded border border-cyan-400/50 px-2 py-1.5 text-xs font-medium text-cyan-200 hover:border-cyan-300 hover:text-cyan-100 disabled:opacity-50"
+        title="Reads the frame at the playhead and suggests brightness, contrast and saturation"
+      >
+        {enhBusy ? "Reading frame…" : "Auto enhance"}
+      </button>
+      {enhMsg && (
+        <p className="text-[11px] leading-snug text-neutral-400" aria-live="polite">
+          {enhMsg}
+        </p>
+      )}
       {section("Basic", BASIC)}
       {section("Colour", COLOUR)}
       {section("Effects", EFFECTS)}

@@ -24,6 +24,7 @@ import { curvePath } from "../../lib/volumeCurve";
 import { useExportStore } from "../../store/exportStore";
 import { startVoiceover, stopVoiceover } from "../../engine/voiceover";
 import Waveform from "./Waveform";
+import LoopToggleButton from "./LoopToggleButton";
 import { useProjectStore } from "../../store/projectStore";
 import { useUiStore } from "../../store/uiStore";
 import { formatCombo } from "../../lib/shortcuts";
@@ -537,6 +538,7 @@ export default function Timeline() {
         <button onClick={togglePlay} className={btn} title={hint(isPlaying ? "Pause" : "Play", "play")}>
           {isPlaying ? "Pause" : "Play"}
         </button>
+        <LoopToggleButton className={btn} />
         <button onClick={splitAtPlayhead} className={btn} title={hint("Split at playhead", "split")}>
           Split
         </button>
