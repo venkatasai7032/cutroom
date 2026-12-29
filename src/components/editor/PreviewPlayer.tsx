@@ -34,6 +34,7 @@ import { attachVoiceEq, setPreviewVoiceEq } from "../../lib/voiceEq";
 import { activeAt, adjustmentActive, warmthWash } from "../../lib/adjust";
 import { penClipPath, penSvgPoints } from "../../lib/pen";
 import { rotoActive } from "../../lib/roto";
+import { drawBlurPatch } from "../../lib/faceBlur";
 import RotoPaintOverlay from "./RotoPaintOverlay";
 import { erasePolygonAt, hasErase } from "../../lib/erase";
 import { needsMixer } from "../../lib/jlCut";
@@ -112,6 +113,34 @@ export default function PreviewPlayer() {
   const ts = tr ? transitionStyles(tr.type, tr.progress) : null;
   const mainTop = ts ? (mainIsA ? ts.aOnTop : !ts.aOnTop) : true;
   const mainLocal = seg && loc ? Math.max(0, Math.min(segDur(seg), loc.offset)) : 0;
+  const blurCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mainLocalRef = useRef(0);
+  useEffect(() => {
+    mainLocalRef.current = mainLocal;
+  }, [mainLocal]);
+  const blurPatch = seg?.blurTrack;
+  useEffect(() => {
+    if (!blurPatch?.length) return;
+    let raf = 0;
+    const tick = () => {
+      const canvas = blurCanvasRef.current;
+      const video = videoRef.current;
+      if (canvas && video && video.videoWidth) {
+        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          drawBlurPatch(ctx, canvas.width, canvas.height, blurPatch, mainLocalRef.current);
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [blurPatch, seg]);
   // Erase polygon shown/filled at the current frame (tracked if keys exist).
   const eraseOverlayPts = seg
     ? erasePolygonAt(seg.eraseKeys, seg.erase, mainLocal)
@@ -437,6 +466,13 @@ export default function PreviewPlayer() {
             }}
           />
         )}
+        {seg?.blurTrack?.length ? (
+          <canvas
+            ref={blurCanvasRef}
+            className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+            style={{ zIndex: 6 }}
+          />
+        ) : null}
         {seg && penEditId === seg.id && (
           <div
             className="absolute inset-0 z-30 cursor-crosshair"

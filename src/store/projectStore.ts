@@ -4,6 +4,16 @@ import type { BeautyFx } from "../lib/beauty";
 import { DEFAULT_BEAUTY } from "../lib/beauty";
 import type { MasterAudio } from "../lib/masterAudio";
 
+export type ReviewComment = {
+  id: string;
+  /** Output time in seconds the note refers to. */
+  t: number;
+  author: string;
+  text: string;
+  resolved: boolean;
+  createdAt: number;
+};
+
 export type Bookmark = {
   id: string;
   /** Output time in seconds. */
@@ -28,6 +38,10 @@ type ProjectState = {
   clearMarkers: () => void;
   /** User bookmark markers with colours, snapped to like scenes. */
   bookmarks: Bookmark[];
+  comments: ReviewComment[];
+  addComment: (t: number, author: string, text: string) => void;
+  updateComment: (id: string, patch: Partial<Omit<ReviewComment, "id" | "t" | "createdAt">>) => void;
+  deleteComment: (id: string) => void;
   addBookmark: (t: number, color?: string, label?: string) => void;
   removeBookmark: (id: string) => void;
   renameBookmark: (id: string, label: string) => void;
@@ -104,6 +118,27 @@ export const useProjectStore = create<ProjectState>((set) => ({
     set((s) => ({
       bookmarks: s.bookmarks.map((b) => (b.id === id ? { ...b, label } : b)),
     })),
+  comments: [],
+  addComment: (t, author, text) =>
+    set((s) => ({
+      comments: [
+        ...s.comments,
+        {
+          id: `cm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          t: Math.max(0, t),
+          author: author.trim() || "Reviewer",
+          text: text.trim(),
+          resolved: false,
+          createdAt: Date.now(),
+        },
+      ].sort((a, b) => a.t - b.t),
+    })),
+  updateComment: (id, patch) =>
+    set((s) => ({
+      comments: s.comments.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    })),
+  deleteComment: (id) =>
+    set((s) => ({ comments: s.comments.filter((c) => c.id !== id) })),
   bgKind: "black",
   bgColor: "#101014",
   setBackground: (bgKind, color) =>

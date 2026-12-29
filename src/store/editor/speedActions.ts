@@ -11,6 +11,8 @@ import {
   refuseLocked,
 } from "./helpers";
 import { segDur } from "../../lib/timeline";
+import { trackFace } from "../../engine/reframe";
+import { blurTrack as buildBlurTrack } from "../../lib/faceBlur";
 import {
   normalizeKeys,
   splitSpeedKeys,
@@ -386,6 +388,53 @@ export function speedActions(set: Set, get: Get) {
           overlays,
           ...noSel,
           playhead: mapT(s.playhead),
+        };
+      }),
+
+    trackFaceBlur: async (segmentId?: string, opts?: { sizeMul?: number }) => {
+      const s = get();
+      const seg =
+        s.timeline.find((x) => x.id === segmentId) ??
+        s.timeline.find((x) => x.id === s.selectedSegmentId) ??
+        s.timeline[0];
+      if (!seg) throw new Error("Add a clip first.");
+      const clip = s.clips.find((c) => c.id === seg.clipId);
+      if (!clip) throw new Error("Clip not found.");
+      const dur = Math.max(0.1, seg.end - seg.start);
+      const samples = await trackFace({
+        url: clip.url,
+        start: seg.start,
+        end: seg.start + dur,
+        samples: Math.max(8, Math.min(48, Math.ceil(dur / 0.5))),
+      });
+      const patch = buildBlurTrack(samples, { sizeMul: opts?.sizeMul ?? 1.3 }).map(
+        (pt) => ({ ...pt, t: Math.max(0, pt.t - seg.start) }),
+      );
+      if (!patch.length) {
+        throw new Error("No face detected in this clip. Try Subject blur mode instead.");
+      }
+      set((st) => ({
+        ...withHistory(st),
+        timeline: st.timeline.map((x) =>
+          x.id === seg.id ? { ...x, blurTrack: patch } : x,
+        ),
+        selectedSegmentId: seg.id,
+      }));
+      return patch.length;
+    },
+
+    clearFaceBlur: (segmentId?: string) =>
+      set((s) => {
+        const id =
+          segmentId ??
+          s.timeline.find((x) => x.id === s.selectedSegmentId)?.id ??
+          s.timeline[0]?.id;
+        if (!id) return {};
+        return {
+          ...withHistory(s),
+          timeline: s.timeline.map((x) =>
+            x.id === id ? { ...x, blurTrack: undefined } : x,
+          ),
         };
       }),
 

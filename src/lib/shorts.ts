@@ -8,6 +8,7 @@
  * windows; the same slicing math runs for preview timeline building.
  */
 import type { Segment } from "../store/editor/types";
+import type { CaptionWord } from "../store/editor/types";
 import { segDur, sourceTimeAt } from "./timeline";
 import { speechDensity, type Span } from "./highlight";
 
@@ -20,6 +21,8 @@ export type ShortCandidate = {
   speech: number;
   /** Scene cuts inside the window. */
   scenes: number;
+  /** 0–1 transcript hook strength (questions, numbers, list words). */
+  hook: number;
 };
 
 export type ShortsPlanOptions = {
@@ -31,9 +34,53 @@ export type ShortsPlanOptions = {
   scenes: number[];
   speech: Span[];
   beats?: number[];
+  /** Whisper words on the output timeline — transcript-aware hook scoring. */
+  words?: CaptionWord[];
 };
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+const HOOK_WORDS = new Set([
+  "wait", "secret", "never", "always", "mistake", "mistakes", "wrong",
+  "truth", "truthfully", "honestly", "actually", "finally", "first",
+  "second", "third", "fourth", "best", "worst", "biggest", "fastest",
+  "free", "money", "rich", "stop", "listen", "watch", "nobody", "everybody",
+  "amazing", "insane", "crazy", "shocking", "surprising", "important",
+  "remember", "forget", "warning", "dangerous", "easy", "simple", "quickly",
+  "step", "steps", "reason", "reasons", "rule", "rules", "hack", "trick",
+]);
+
+const QUESTION_STARTERS = new Set([
+  "how", "why", "what", "when", "where", "who", "which", "can", "could",
+  "should", "would", "do", "does", "is", "are",
+]);
+
+function cleanWord(w: string): string {
+  return w.toLowerCase().replace(/[^a-z0-9']/g, "");
+}
+
+/**
+ * Transcript hook strength for a window: questions, numbers, list
+ * markers and power words are what make a clip rewatchable — the
+ * signals OpusClip-style AI clippers listen for. 0 when no words.
+ */
+export function hookScore(words: CaptionWord[] | undefined, start: number, end: number): number {
+  if (!words?.length) return 0;
+  const inWin = words.filter((w) => w.start >= start && w.start < end);
+  if (!inWin.length) return 0;
+  let pts = 0;
+  let prev = "";
+  for (const w of inWin) {
+    const c = cleanWord(w.text);
+    if (!c) continue;
+    if (/^\d/.test(c)) pts += 2;
+    if (HOOK_WORDS.has(c)) pts += 2;
+    if (QUESTION_STARTERS.has(c) && (prev === "" || /[.!?]$/.test(prev))) pts += 2;
+    prev = w.text;
+  }
+  // Saturating: ~6 strong signals ≈ a very hooky window.
+  return Math.min(1, pts / 12);
+}
 
 /**
  * Rank candidate windows and greedily pick the best non-overlapping set.
@@ -53,22 +100,34 @@ export function planShorts(o: ShortsPlanOptions): ShortCandidate[] {
     const speech = speechDensity(o.speech, start, end);
     const sceneN = scenes.filter((t) => t > start && t < end).length;
     const beatN = beats.filter((t) => t >= start && t < end).length;
-    const score =
+    const hook = hookScore(o.words, start, end);
+    const base =
       0.6 * speech +
       0.3 * Math.min(1, sceneN / 5) +
       0.1 * Math.min(1, beatN / 10);
-    return { score, speech, scenes: sceneN };
+    // With a transcript, hook strength reweights the ranking — a
+    // question with numbers beats pretty-but-empty footage.
+    const score = o.words?.length ? 0.55 * base + 0.45 * hook : base;
+    return { score, speech, scenes: sceneN, hook };
   };
 
   // Whole video fits in one short.
   if (total <= length * 1.15) {
-    const { score, speech, scenes: n } = scoreWindow(0, total);
-    return [{ start: 0, end: total, score, speech, scenes: n }];
+    const { score, speech, scenes: n, hook } = scoreWindow(0, total);
+    return [{ start: 0, end: total, score, speech, scenes: n, hook }];
   }
 
   const anchors = new Set<number>([0]);
   for (const s of o.speech) anchors.add(clamp(s.start, 0, total));
   for (const t of scenes) anchors.add(t);
+  if (o.words?.length) {
+    for (const w of o.words) {
+      const c = cleanWord(w.text);
+      if (HOOK_WORDS.has(c) || /^\d/.test(c)) {
+        anchors.add(clamp(w.start - 0.4, 0, total));
+      }
+    }
+  }
   for (let t = 0; t < total; t += length / 2) anchors.add(t);
 
   const minLen = Math.max(10, length * 0.55);
@@ -91,8 +150,8 @@ export function planShorts(o: ShortsPlanOptions): ShortCandidate[] {
     if (end - start < minLen) continue;
     const key = `${Math.round(start)}-${Math.round(end)}`;
     if (byKey.has(key)) continue;
-    const { score, speech, scenes: n } = scoreWindow(start, end);
-    byKey.set(key, { start, end, score, speech, scenes: n });
+    const { score, speech, scenes: n, hook } = scoreWindow(start, end);
+    byKey.set(key, { start, end, score, speech, scenes: n, hook });
   }
 
   const ranked = [...byKey.values()].sort((x, y) => y.score - x.score || x.start - y.start);

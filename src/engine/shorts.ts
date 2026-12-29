@@ -5,6 +5,7 @@ import { useProjectStore } from "../store/projectStore";
 import { detectTimelineScenes } from "./scenes";
 import { getSpeechEnvelope } from "./ducking";
 import { speechSpans } from "../lib/highlight";
+import { collectWords } from "../lib/transcript";
 import {
   planShorts,
   buildShortsTimeline,
@@ -65,6 +66,7 @@ export async function analyzeShorts(opts: {
     scenes,
     speech,
     beats: useProjectStore.getState().beats,
+    words: collectWords(st.texts),
   });
   if (!candidates.length) {
     throw new Error(

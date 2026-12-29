@@ -23,6 +23,14 @@ import BackgroundPanel from "../BackgroundPanel";
 import LutPanel from "../LutPanel";
 import RotoBrushControls from "../RotoBrushControls";
 import LongShortsPanel from "../LongShortsPanel";
+import TranscriptPanel from "../TranscriptPanel";
+import RetentionPanel from "../RetentionPanel";
+import SfxPanel from "../SfxPanel";
+import FaceBlurPanel from "../FaceBlurPanel";
+import CaptionPresetsPanel from "../CaptionPresetsPanel";
+import StudioVoicePanel from "../StudioVoicePanel";
+import ThumbnailPanel from "../ThumbnailPanel";
+import ReviewCommentsPanel from "../ReviewCommentsPanel";
 import VfxPanel from "../VfxPanel";
 import FreezeFrameButton from "../FreezeFrameButton";
 import StabilizeButton from "../StabilizeButton";
@@ -198,6 +206,14 @@ export default function MobileToolPanel({
           <RotoBrushControls segId={seg.id} />
           <LutPanel />
           <LongShortsPanel />
+          <TranscriptPanel />
+          <RetentionPanel />
+          <SfxPanel />
+          <FaceBlurPanel />
+          <CaptionPresetsPanel />
+          <StudioVoicePanel />
+          <ThumbnailPanel />
+          <ReviewCommentsPanel />
         </>
       )}
       {activeTool === "effects" && !seg && (
