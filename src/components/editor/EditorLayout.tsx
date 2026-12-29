@@ -13,6 +13,7 @@ import LoopToggleButton from "./LoopToggleButton";
 import { useIsMobile } from "../../lib/useIsMobile";
 import { useEditorStore } from "../../store/editorStore";
 import CommandPalette from "./CommandPalette";
+import EditorTour from "./EditorTour";
 import ProjectTitle from "./ProjectTitle";
 import ExportMonitor from "./ExportMonitor";
 // Mobile-only editor shell components.
@@ -65,6 +66,7 @@ export default function EditorLayout() {
     return (
       <div className="grid h-screen grid-rows-[48px_1fr_260px] bg-neutral-950 text-neutral-100">
         <CommandPalette />
+        <EditorTour />
         <ExportMonitor />
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />
@@ -111,6 +113,7 @@ export default function EditorLayout() {
   return (
     <div className="w-full max-w-[100vw] grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
       <CommandPalette />
+        <EditorTour />
 
       {/* Single hidden file input for all mobile media import. */}
       <MobileFileInput />

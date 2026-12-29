@@ -5,6 +5,7 @@ import { createDemoProject } from "../../engine/demo";
 import { useEditorStore } from "../../store/editorStore";
 import { useExportStore } from "../../store/exportStore";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { startEditorTour } from "../../lib/tour";
 
 /** First-run checklist: four steps, a demo project, and a way to hide it. */
 export default function OnboardingCard() {
@@ -73,6 +74,12 @@ export default function OnboardingCard() {
         className="mt-2 w-full rounded bg-cyan-400 px-2 py-1.5 text-[11px] font-semibold text-black hover:bg-cyan-300 disabled:opacity-60"
       >
         {busy ? ("Building…") : "Try a demo project"}
+      </button>
+      <button
+        onClick={() => startEditorTour()}
+        className="mt-1.5 w-full rounded border border-cyan-400/40 px-2 py-1.5 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-400/10"
+      >
+        ▶ Take the 1-minute tour
       </button>
       {msg && <p className="mt-1 text-[10px] leading-snug text-neutral-400">{msg}</p>}
     </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ACTION_LABELS, formatCombo } from "../../lib/shortcuts";
 import { useUiStore } from "../../store/uiStore";
+import { startEditorTour } from "../../lib/tour";
 
 /** Floating help: the four-step tour, shortcuts and the privacy promise. */
 export default function HelpButton() {
@@ -49,6 +50,16 @@ const [open, setOpen] = useState(false);
               </button>
             </div>
 
+            <button
+              onClick={() => {
+                setOpen(false);
+                startEditorTour();
+              }}
+              className="mt-3 min-h-[44px] w-full rounded bg-cyan-400 px-3 py-2 text-xs font-semibold text-neutral-950 hover:bg-cyan-300"
+            >
+              ▶ Take the 1-minute editor tour
+            </button>
+
             <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-cyan-300">
               {"Four steps"}
             </h3>
@@ -65,6 +76,11 @@ const [open, setOpen] = useState(false);
             </h3>
             <ul className="mt-1 space-y-1 text-[12px] leading-snug text-neutral-300">
               {([
+                    "🎬 VFX overlays: Overlays tab → Fire / Lightning / Blood / Smoke / Magic / Weather + a style — drag, blend and trim like any layer; preview = export.",
+                    "🖌 Roto brush: select a clip → Properties → paint + subject / − background to fix the AI matte, then remove, blur, colour or replace the background.",
+                    "🎞 Long video → Shorts: Tools tab — finds the best moments of a long video and downloads each as its own vertical short, captions and subject tracking included.",
+                    "🎨 Cinematic LUTs: Effects tab → 12 built-in film looks with a strength slider; download any .cube for Premiere / DaVinci.",
+                    "🔇 Chapters & censor: Subtitle tools export YouTube chapters and bleep swear words automatically.",
                     "🎙 Multicam: sync the angles, press 1-9 to cut, ⚡ auto-cut when the speaker changes.",
                     "🔊 Sound lock: tap a camera number to keep that one track under every cut.",
                     "🎚 J / L cuts: shift the sound ±1.5 s in Properties, or use a preset.",
