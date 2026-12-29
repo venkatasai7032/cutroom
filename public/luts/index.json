@@ -1,0 +1,74 @@
+[
+  {
+    "id": "builtin-teal-orange",
+    "name": "Teal & Orange",
+    "file": "/luts/teal-orange.cube",
+    "blurb": "Blockbuster look — teal shadows, warm skin highlights"
+  },
+  {
+    "id": "builtin-blockbuster",
+    "name": "Blockbuster",
+    "file": "/luts/blockbuster.cube",
+    "blurb": "Big-screen contrast with deep teal shadows"
+  },
+  {
+    "id": "builtin-bleach-bypass",
+    "name": "Bleach Bypass",
+    "file": "/luts/bleach-bypass.cube",
+    "blurb": "Silvered, desaturated, high-contrast grit"
+  },
+  {
+    "id": "builtin-noir",
+    "name": "Noir",
+    "file": "/luts/noir.cube",
+    "blurb": "Hard black-and-white, crushed shadows"
+  },
+  {
+    "id": "builtin-vintage-film",
+    "name": "Vintage Film",
+    "file": "/luts/vintage-film.cube",
+    "blurb": "Faded old-film warmth with lifted blacks"
+  },
+  {
+    "id": "builtin-cross-process",
+    "name": "Cross Process",
+    "file": "/luts/cross-process.cube",
+    "blurb": "Chemical colour shifts — green shadows, magenta highs"
+  },
+  {
+    "id": "builtin-golden-hour",
+    "name": "Golden Hour",
+    "file": "/luts/golden-hour.cube",
+    "blurb": "Sunset warmth, glowing highlights, gentle contrast"
+  },
+  {
+    "id": "builtin-moody-berlin",
+    "name": "Moody Berlin",
+    "file": "/luts/moody-berlin.cube",
+    "blurb": "Cold desaturated greys and steel blues"
+  },
+  {
+    "id": "builtin-cyberpunk-neon",
+    "name": "Cyberpunk Neon",
+    "file": "/luts/cyberpunk-neon.cube",
+    "blurb": "Magenta highs, cyan shadows, pushed saturation"
+  },
+  {
+    "id": "builtin-seventies-warm",
+    "name": "70s Warm",
+    "file": "/luts/seventies-warm.cube",
+    "blurb": "Retro warmth, soft contrast, lifted blacks"
+  },
+  {
+    "id": "builtin-arctic-cold",
+    "name": "Arctic Cold",
+    "file": "/luts/arctic-cold.cube",
+    "blurb": "Icy blue highlights, deep cold shadows"
+  },
+  {
+    "id": "builtin-romantic-soft",
+    "name": "Romantic Soft",
+    "file": "/luts/romantic-soft.cube",
+    "blurb": "Soft contrast, rosy highlights — weddings & romance"
+  }
+]

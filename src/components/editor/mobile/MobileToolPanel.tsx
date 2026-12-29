@@ -20,6 +20,7 @@ import CaptionsButton from "../CaptionsButton";
 import StickerPanel from "../StickerPanel";
 import AspectSelect from "../AspectSelect";
 import BackgroundPanel from "../BackgroundPanel";
+import LutPanel from "../LutPanel";
 import FreezeFrameButton from "../FreezeFrameButton";
 import StabilizeButton from "../StabilizeButton";
 import MaskControls from "../MaskControls";
@@ -188,7 +189,12 @@ export default function MobileToolPanel({
           {!textItem && <p className="text-[11px] text-neutral-500">Select a text item first.</p>}
         </div>
       )}
-      {activeTool === "effects" && seg && <FxControls segId={seg.id} />}
+      {activeTool === "effects" && seg && (
+        <>
+          <FxControls segId={seg.id} />
+          <LutPanel />
+        </>
+      )}
       {activeTool === "effects" && !seg && (
         <div className="space-y-3 text-sm">
           <h2 className="font-semibold">Effects</h2>
