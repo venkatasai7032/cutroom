@@ -134,7 +134,7 @@ export default function EditorLayout() {
       </header>
 
       {/* Row 2: Preview area — video canvas centered, aspect-ratio respected. */}
-      <section className="min-w-0 min-h-0 overflow-hidden bg-neutral-900 p-2 relative flex flex-col items-center justify-center">
+      <section className="min-w-0 min-h-0 overflow-hidden bg-neutral-950 p-2 relative flex flex-col items-center justify-center">
         <PreviewPlayer />
         {clips.length === 0 && (
           <div className="flex flex-col items-center justify-center gap-3 p-6 text-neutral-500">

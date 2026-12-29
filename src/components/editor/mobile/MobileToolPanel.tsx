@@ -103,7 +103,7 @@ export default function MobileToolPanel({
 
   return (
     <div
-      className="safe-bottom absolute inset-x-0 bottom-16 z-30 max-h-[35dvh] overflow-y-auto rounded-t-xl border-t border-neutral-700 bg-neutral-950 p-3 shadow-2xl"
+      className="safe-bottom absolute inset-x-0 bottom-16 z-30 max-h-[35dvh] overflow-y-auto rounded-t-3xl border-t border-white/10 bg-neutral-950/95 p-3 shadow-[0_-24px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl"
     >
       <div className="flex items-center justify-between mb-2">
         <button
@@ -148,7 +148,7 @@ export default function MobileToolPanel({
               updateSegment(seg.id, { reverse: !(seg.reverse ?? false) });
             }}
             className={`w-full min-h-[44px] rounded px-3 py-1.5 text-xs font-semibold ${
-              seg.reverse ? "bg-amber-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+              seg.reverse ? "bg-amber-400 text-black" : "bg-white/[0.06] hover:bg-white/[0.1]"
             }`}
           >
             {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
@@ -308,7 +308,7 @@ export default function MobileToolPanel({
               updateSegment(seg.id, { reverse: !(seg.reverse ?? false) });
             }}
             className={`w-full min-h-[44px] rounded px-3 py-1.5 text-xs font-semibold ${
-              seg.reverse ? "bg-amber-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+              seg.reverse ? "bg-amber-400 text-black" : "bg-white/[0.06] hover:bg-white/[0.1]"
             }`}
           >
             {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}

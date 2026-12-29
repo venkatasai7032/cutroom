@@ -179,7 +179,7 @@ export default function HealthPanel() {
   const missing = health?.missing ?? [];
 
   return (
-    <details className="rounded border border-neutral-800 px-2 py-1.5">
+    <details className="rounded-xl border border-white/10 px-2 py-1.5">
       <summary className="cursor-pointer text-xs font-semibold">
         Project check
       </summary>

@@ -100,7 +100,7 @@ export default function MagicEraseControls({ segId }: { segId: string }) {
 
   const tracked = (eraseKeys?.length ?? 0) > 0;
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Magic erase</p>
         <span className="text-[10px] uppercase text-neutral-500">on-device</span>
@@ -111,7 +111,7 @@ export default function MagicEraseControls({ segId }: { segId: string }) {
           className={`min-h-[44px] rounded px-2 py-1.5 text-xs font-semibold ${
             editing
               ? "bg-rose-500/30 text-rose-100"
-              : "bg-neutral-800 hover:bg-neutral-700"
+              : "bg-white/[0.06] hover:bg-white/[0.1]"
           }`}
         >
           {editing ? "Done" : erase?.length ? "Edit area" : "Draw area"}

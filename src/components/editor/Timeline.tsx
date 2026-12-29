@@ -511,7 +511,7 @@ export default function Timeline() {
   }
 
   const btn =
-    "shrink-0 whitespace-nowrap rounded bg-neutral-800 px-3 py-2 text-xs font-medium hover:bg-neutral-700 disabled:opacity-40 md:px-2.5 md:py-1 md:text-sm";
+    "shrink-0 whitespace-nowrap rounded-lg bg-white/[0.06] px-3 py-2 text-xs font-medium hover:bg-white/[0.1] disabled:opacity-40 md:px-2.5 md:py-1 md:text-sm";
   const hint = (label: string, action: keyof typeof bindings) => {
     const combo = formatCombo(bindings[action] ?? "");
     return combo ? `${label} (${combo})` : label;
@@ -534,7 +534,7 @@ export default function Timeline() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-neutral-800 px-2 py-1.5 text-sm md:py-2">
+      <div className="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-white/[0.02] px-2 py-1.5 text-sm md:py-2">
         <button onClick={togglePlay} className={btn} title={hint(isPlaying ? "Pause" : "Play", "play")}>
           {isPlaying ? "Pause" : "Play"}
         </button>

@@ -314,7 +314,7 @@ export default function FxControls({ segId }: { segId: string }) {
   );
 
   const section = (title: string, defs: SliderDef[]) => (
-    <details open className="rounded border border-neutral-800 p-2">
+    <details open className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">{title}</summary>
       <div className="mt-3 space-y-3">{defs.map(renderSlider)}</div>
     </details>
@@ -331,7 +331,7 @@ export default function FxControls({ segId }: { segId: string }) {
               beginEdit();
               setFx(segId, p.fx);
             }}
-            className="group overflow-hidden rounded border border-neutral-800 text-left hover:border-cyan-400"
+            className="group overflow-hidden rounded-xl border border-white/10 text-left hover:border-cyan-400"
           >
             <span
               className="block h-8 w-full"
@@ -357,7 +357,7 @@ export default function FxControls({ segId }: { segId: string }) {
               beginEdit();
               setFx(segId, p.fx);
             }}
-            className="group overflow-hidden rounded border border-neutral-800 text-left hover:border-cyan-400"
+            className="group overflow-hidden rounded-xl border border-white/10 text-left hover:border-cyan-400"
           >
             <span className="block h-8 w-full bg-neutral-800" />
             <span className="block truncate px-1.5 py-1 text-[10px] text-neutral-300 group-hover:text-cyan-300">
@@ -408,7 +408,7 @@ export default function FxControls({ segId }: { segId: string }) {
         Beauty
       </p>
       {!beautyConsent && (
-        <div className="rounded border border-neutral-800 bg-neutral-900/50 p-2">
+        <div className="rounded-xl border border-white/10 bg-neutral-900/50 p-2">
           <p className="text-[11px] text-neutral-400 mb-2">
             Beauty needs the on-device face model.{" "}
             <button

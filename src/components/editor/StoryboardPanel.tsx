@@ -32,7 +32,7 @@ export default function StoryboardPanel() {
   if (timeline.length === 0) return null;
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">
         🎞️ Storyboard
         <span className="ml-1 text-[11px] font-normal text-neutral-500">{timeline.length}</span>

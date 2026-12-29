@@ -25,7 +25,7 @@ export default function LutPanel() {
   }, [open, load]);
 
   return (
-    <div className="rounded border border-neutral-800">
+    <div className="rounded-xl border border-white/10">
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between px-3 py-2 text-sm font-semibold hover:bg-neutral-800"
@@ -133,7 +133,7 @@ export default function LutPanel() {
                     className={`rounded px-2 py-1 text-[11px] font-semibold ${
                       active
                         ? "bg-cyan-400 text-black"
-                        : "bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40"
+                        : "bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40"
                     }`}
                   >
                     {active ? "In use" : "Apply"}

@@ -43,7 +43,7 @@ export default function ProjectBackup() {
   }
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <p className="font-semibold">Project backup</p>
       <div className="mt-2 grid grid-cols-2 gap-1">
         <button

@@ -11,7 +11,7 @@ export default function BackgroundPanel() {
   const setBg = useProjectStore((s) => s.setBackground);
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">
         🎨 Background
       </summary>
@@ -22,7 +22,7 @@ export default function BackgroundPanel() {
         <button
           onClick={() => setBg("black")}
           className={`flex-1 rounded px-2 py-1 text-[11px] ${
-            kind === "black" ? "bg-cyan-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+            kind === "black" ? "bg-cyan-400 text-black" : "bg-white/[0.06] hover:bg-white/[0.1]"
           }`}
         >
           Black
@@ -30,7 +30,7 @@ export default function BackgroundPanel() {
         <button
           onClick={() => setBg("colour")}
           className={`flex-1 rounded px-2 py-1 text-[11px] ${
-            kind === "colour" ? "bg-cyan-400 text-black" : "bg-neutral-800 hover:bg-neutral-700"
+            kind === "colour" ? "bg-cyan-400 text-black" : "bg-white/[0.06] hover:bg-white/[0.1]"
           }`}
         >
           Colour

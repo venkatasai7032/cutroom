@@ -65,7 +65,7 @@ export default function FreezeFrameButton() {
   }
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <p className="font-semibold">Freeze frame</p>
       <div className="mt-2 flex items-center gap-2">
         <input

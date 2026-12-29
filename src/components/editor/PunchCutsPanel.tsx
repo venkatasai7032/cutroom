@@ -36,7 +36,7 @@ const timeline = useEditorStore((s) => s.timeline);
   };
 
   return (
-    <details className="rounded border border-neutral-800 px-2 py-1.5">
+    <details className="rounded-xl border border-white/10 px-2 py-1.5">
       <summary className="cursor-pointer text-xs font-semibold">
         {"Punch every cut"}
       </summary>
@@ -49,7 +49,7 @@ const timeline = useEditorStore((s) => s.timeline);
               className={`flex-1 rounded px-1.5 py-1 text-[11px] ${
                 amount === a.pct
                   ? "bg-cyan-400 font-semibold text-black"
-                  : "bg-neutral-800 hover:bg-neutral-700"
+                  : "bg-white/[0.06] hover:bg-white/[0.1]"
               }`}
             >
               {a.label}

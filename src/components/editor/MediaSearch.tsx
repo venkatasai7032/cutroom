@@ -53,7 +53,7 @@ export default function MediaSearch() {
   if (clips.length === 0) return null;
 
   return (
-    <div className="space-y-2 rounded border border-neutral-800 p-2">
+    <div className="space-y-2 rounded-xl border border-white/10 p-2">
       <div className="flex gap-1">
         <input
           value={query}

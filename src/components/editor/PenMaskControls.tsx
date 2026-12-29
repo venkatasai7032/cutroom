@@ -17,7 +17,7 @@ export default function PenMaskControls({ segId }: { segId: string }) {
     }));
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Pen mask</p>
         <span className="text-[10px] uppercase text-neutral-500">
@@ -30,7 +30,7 @@ export default function PenMaskControls({ segId }: { segId: string }) {
           className={`rounded px-2 py-1.5 text-xs font-semibold ${
             editing
               ? "bg-cyan-500/30 text-cyan-100"
-              : "bg-neutral-800 hover:bg-neutral-700"
+              : "bg-white/[0.06] hover:bg-white/[0.1]"
           }`}
         >
           {editing ? "Done drawing" : pen?.length ? "Edit points" : "Draw mask"}

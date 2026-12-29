@@ -38,7 +38,7 @@ export default function AdjustmentPanel() {
   const live = activeAt(adjustments, playhead);
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Adjustment layer</p>
         <button
@@ -124,7 +124,7 @@ export default function AdjustmentPanel() {
                       <button
                         key={p.label}
                         onClick={() => updateAdjustment(a.id, { fx: p.fx })}
-                        className="overflow-hidden rounded border border-neutral-800 hover:border-amber-400"
+                        className="overflow-hidden rounded-xl border border-white/10 hover:border-amber-400"
                       >
                         <span
                           className="block h-5 w-full"

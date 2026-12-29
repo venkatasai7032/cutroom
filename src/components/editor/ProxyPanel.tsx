@@ -49,7 +49,7 @@ export default function ProxyPanel() {
   if (clips.length === 0) return null;
 
   return (
-    <div className="rounded border border-neutral-800 p-2 text-xs">
+    <div className="rounded-xl border border-white/10 p-2 text-xs">
       <p className="flex justify-between font-semibold">
         <span>Editing proxies</span>
         <span className="text-neutral-500">

@@ -25,7 +25,7 @@ export default function EaseCurveRow({
 }) {
   const value = curve ?? [0.42, 0, 0.58, 1];
   return (
-    <div className="mt-1 rounded border border-neutral-800 px-1.5 py-1">
+    <div className="mt-1 rounded-xl border border-white/10 px-1.5 py-1">
       <div className="flex flex-wrap items-center gap-1">
         <span className="text-[10px] text-neutral-500">∿</span>
         {BEZIER_PRESETS.map((p) => (

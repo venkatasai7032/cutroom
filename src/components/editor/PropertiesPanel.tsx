@@ -148,7 +148,7 @@ export default function PropertiesPanel() {
                 className={`rounded px-1 py-1 text-[11px] capitalize ${
                   (o.fit ?? "natural") === f
                     ? "bg-cyan-400 text-black"
-                    : "bg-neutral-800 hover:bg-neutral-700"
+                    : "bg-white/[0.06] hover:bg-white/[0.1]"
                 }`}
               >
                 {f}
@@ -805,7 +805,7 @@ export default function PropertiesPanel() {
             className={`w-full rounded px-2 py-1.5 text-xs font-semibold ${
               seg.reverse
                 ? "bg-amber-400 text-black"
-                : "bg-neutral-800 hover:bg-neutral-700"
+                : "bg-white/[0.06] hover:bg-white/[0.1]"
             }`}
           >
             {seg.reverse ? "Reverse: on (audio muted)" : "Reverse clip"}
@@ -828,7 +828,7 @@ export default function PropertiesPanel() {
             onChange={() => toggleCutout(seg.id)}
             note="Removes the background from this clip on your device and keeps the subject over whatever is underneath. Export re-runs the model for every frame, so it is slower."
           />
-          <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
+          <div className="rounded-xl border border-white/10 bg-neutral-900/60 p-2">
             <p className={label}>
               <span>Portrait blur</span>
               <span>{Math.round(seg.portraitBlur ?? 0)}%</span>
@@ -850,7 +850,7 @@ export default function PropertiesPanel() {
               on-device matte as background removal. 0% is off.
             </p>
           </div>
-          <div className="rounded border border-neutral-800 bg-neutral-900/60 p-2">
+          <div className="rounded-xl border border-white/10 bg-neutral-900/60 p-2">
             <p className={label}>
               <span>Clip opacity</span>
               <span>{Math.round(segOpacity(seg) * 100)}%</span>
@@ -872,7 +872,7 @@ export default function PropertiesPanel() {
               opaque; preview and export match.
             </p>
           </div>
-          <details className="rounded border border-neutral-800 p-2">
+          <details className="rounded-xl border border-white/10 p-2">
             <summary className="cursor-pointer font-semibold">Audio fades</summary>
             <div className="mt-3 space-y-3">
               <div>

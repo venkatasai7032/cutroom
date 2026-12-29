@@ -31,7 +31,7 @@ export default function CollabPanel() {
   }
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Live session</p>
         <span
@@ -47,7 +47,7 @@ export default function CollabPanel() {
         className={`mt-2 w-full rounded px-2 py-1.5 text-xs font-semibold ${
           on
             ? "bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-            : "bg-neutral-800 hover:bg-neutral-700"
+            : "bg-white/[0.06] hover:bg-white/[0.1]"
         }`}
       >
         {on ? "Leave session" : "Start live session"}

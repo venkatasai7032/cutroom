@@ -41,7 +41,7 @@ export default function ScenePanel() {
   }
 
   return (
-    <div className="rounded border border-neutral-800 p-2">
+    <div className="rounded-xl border border-white/10 p-2">
       <div className="flex items-center justify-between">
         <p className="font-semibold">Scenes</p>
         <span className="text-[10px] uppercase text-neutral-500">on-device</span>

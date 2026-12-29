@@ -31,7 +31,7 @@ export default function FitLengthPanel() {
   };
 
   return (
-    <details className="rounded border border-neutral-800 px-2 py-1.5">
+    <details className="rounded-xl border border-white/10 px-2 py-1.5">
       <summary className="cursor-pointer text-xs font-semibold">
         Fit to a length
         <span className="ml-1 font-mono text-[10px] text-neutral-500">

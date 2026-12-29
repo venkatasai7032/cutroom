@@ -41,7 +41,7 @@ export default function VersionPanel() {
   }
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer text-xs font-semibold">
         Version history
       </summary>
@@ -61,7 +61,7 @@ export default function VersionPanel() {
         {items.map((v) => (
           <li
             key={v.id}
-            className="flex items-start justify-between gap-2 rounded border border-neutral-800 px-1.5 py-1 text-[11px]"
+            className="flex items-start justify-between gap-2 rounded-xl border border-white/10 px-1.5 py-1 text-[11px]"
           >
             <span className="min-w-0">
               <span className="block truncate text-neutral-300">{v.summary}</span>

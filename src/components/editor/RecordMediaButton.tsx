@@ -196,7 +196,7 @@ export default function RecordMediaButton() {
   }
 
   return (
-    <details className="rounded border border-neutral-800 p-2">
+    <details className="rounded-xl border border-white/10 p-2">
       <summary className="cursor-pointer font-semibold">
         🎥 Record
       </summary>
@@ -270,7 +270,7 @@ export default function RecordMediaButton() {
         )}
         {!mode && (
           <details
-            className="rounded border border-neutral-800 p-1.5"
+            className="rounded-xl border border-white/10 p-1.5"
             onToggle={hydrateScript}
           >
             <summary className="cursor-pointer text-[11px] font-semibold">

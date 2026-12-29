@@ -50,7 +50,7 @@ export default function SpeedControls({ segId }: { segId: string }) {
   const duration = segDur(seg);
   const srcDuration = seg.end - seg.start;
   const btn =
-    "rounded bg-neutral-800 px-1 py-1 text-xs hover:bg-neutral-700";
+    "rounded-lg bg-white/[0.06] px-1 py-1 text-xs hover:bg-white/[0.1]";
 
   function pointFrom(e: { clientX: number; clientY: number }) {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -158,7 +158,7 @@ export default function SpeedControls({ segId }: { segId: string }) {
               className={`rounded px-1 py-1 text-xs ${
                 !ramped && (seg.speed ?? 1) === v
                   ? "bg-cyan-400 text-black"
-                  : "bg-neutral-800 hover:bg-neutral-700"
+                  : "bg-white/[0.06] hover:bg-white/[0.1]"
               }`}
             >
               {v}x
@@ -179,7 +179,7 @@ export default function SpeedControls({ segId }: { segId: string }) {
         )}
       </div>
 
-      <div className="rounded border border-neutral-800 p-2">
+      <div className="rounded-xl border border-white/10 p-2">
         <div className="mb-1 flex items-center justify-between">
           <span className="text-xs font-semibold">Speed ramp</span>
           <span className="font-mono text-[11px] text-neutral-400">
@@ -267,7 +267,7 @@ export default function SpeedControls({ segId }: { segId: string }) {
                 className={`rounded px-1 py-1 text-[10px] ${
                   active
                     ? "bg-cyan-400 text-black"
-                    : "bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40"
+                    : "bg-white/[0.06] hover:bg-white/[0.1] disabled:opacity-40"
                 }`}
                 title="Speed curve between keys"
               >

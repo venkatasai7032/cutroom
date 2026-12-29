@@ -69,7 +69,7 @@ export function VolumeCurve({
         ref={box}
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
-        className="h-16 w-full cursor-crosshair touch-none rounded border border-neutral-800 bg-neutral-950"
+        className="h-16 w-full cursor-crosshair touch-none rounded-xl border border-white/10 bg-neutral-950"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           const { u, gain } = point(e);
