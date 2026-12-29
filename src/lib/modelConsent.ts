@@ -1,4 +1,4 @@
-export type ModelId = "whisper" | "modnet" | "clip" | "translate" | "tts";
+export type ModelId = "whisper" | "modnet" | "clip" | "translate" | "tts" | "kokoro";
 
 export type ModelInfo = {
   id: ModelId;
@@ -12,6 +12,7 @@ export const AI_MODELS: Record<ModelId, ModelInfo> = {
   clip: { id: "clip", name: "CLIP (Clip Search)", size: "~150 MB" },
   translate: { id: "translate", name: "Translation Model", size: "~120 MB" },
   tts: { id: "tts", name: "Text-to-Speech Model", size: "~60 MB" },
+  kokoro: { id: "kokoro", name: "Kokoro Neural Voice (English)", size: "~95 MB" },
 };
 
 const keyFor = (id: ModelId) => `cutroom-model-ready:${id}`;
