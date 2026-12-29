@@ -22,6 +22,7 @@
     "kokoro-js": "^1.2.1",
     "mediabunny": "^1.62.1",
     "next": "^16.4.6",
+    "onnxruntime-web": "^1.31.1",
     "postcss": "^8.5.31",
     "react": "19.3.0",
     "react-dom": "19.3.0",

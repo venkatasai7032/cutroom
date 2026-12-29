@@ -41,9 +41,9 @@ describe("srt extended", () => {
 });
 
 describe("modelConsent", () => {
-  it("defines all 6 AI models with sizes", () => {
+  it("defines all 7 AI models with sizes", () => {
     const keys = Object.keys(AI_MODELS);
-    assert.equal(keys.length, 6);
+    assert.equal(keys.length, 7);
     for (const k of keys) {
       const m = AI_MODELS[k as keyof typeof AI_MODELS];
       assert.ok(m.name.length > 0);
