@@ -4,6 +4,8 @@ import { useState } from "react";
 import { generateCaptions } from "../../engine/captions";
 import { useEditorStore } from "../../store/editorStore";
 import { useModelConsent } from "../../lib/useModelConsent";
+import { usePremiumStore } from "../../store/premiumStore";
+import { toTenglish } from "../../lib/tenglish";
 import { ModelDownloadDialog } from "./ModelDownloadDialog";
 
 
@@ -28,6 +30,7 @@ export default function CaptionsButton() {
   }
 
   async function start() {
+    if (!usePremiumStore.getState().requirePremium("captions")) return;
     const consented = await request();
     if (!consented) return; // user cancelled — abort cleanly, no error toast
     setBusy(true);
@@ -36,15 +39,24 @@ export default function CaptionsButton() {
     setStatus("");
     useEditorStore.getState().setPlaying(false);
     try {
-      const items = await generateCaptions({
+      const engineLang = language === "tenglish" ? "telugu" : language;
+      const rawItems = await generateCaptions({
         model,
-        language,
+        language: engineLang,
         karaoke,
         onStatus: (m, p) => {
           setStatus(m);
           setProgress(p ?? null);
         },
       });
+      const items =
+        language === "tenglish"
+          ? rawItems.map((it) => ({
+              ...it,
+              text: toTenglish(it.text),
+              words: it.words?.map((w) => ({ ...w, text: toTenglish(w.text) })),
+            }))
+          : rawItems;
       useEditorStore.getState().addCaptions(items);
       setOpen(false);
       setStatus("");
@@ -67,13 +79,14 @@ export default function CaptionsButton() {
     <>
       <button
         onClick={async () => {
+          if (!usePremiumStore.getState().requirePremium("captions")) return;
           const consented = await request();
           if (!consented) return;
           openDialog();
         }}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
-        Auto captions
+        Auto captions ⭐PRO
         {ready && (
           <span className="ml-2 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
             • Ready offline
@@ -110,6 +123,7 @@ export default function CaptionsButton() {
                     <option value="english">English</option>
                     <option value="hindi">Hindi</option>
                     <option value="telugu">Telugu</option>
+                    <option value="tenglish">Tenglish (Telugu in English letters)</option>
                     <option value="tamil">Tamil</option>
                     <option value="kannada">Kannada</option>
                     <option value="malayalam">Malayalam</option>

@@ -2,6 +2,7 @@
 
 import { DEFAULT_FX, useEditorStore, type Fx } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
+import { usePremiumStore } from "../../store/premiumStore";
 import type { BeautyFx } from "../../lib/beauty";
 import { useState } from "react";
 import { segDur, sourceTimeAt } from "../../lib/timeline";
@@ -328,6 +329,7 @@ export default function FxControls({ segId }: { segId: string }) {
           <button
             key={p.label}
             onClick={() => {
+              if (!usePremiumStore.getState().requirePremium("effects")) return;
               beginEdit();
               setFx(segId, p.fx);
             }}
@@ -354,6 +356,7 @@ export default function FxControls({ segId }: { segId: string }) {
           <button
             key={p.label}
             onClick={() => {
+              if (!usePremiumStore.getState().requirePremium("effects")) return;
               beginEdit();
               setFx(segId, p.fx);
             }}

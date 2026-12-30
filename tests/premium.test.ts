@@ -46,7 +46,7 @@ describe("PREMIUM_FEATURES", () => {
   it("lists the three gated power features with unique ids", () => {
     assert.deepEqual(
       PREMIUM_FEATURES.map((f) => f.id),
-      ["longs-shorts", "batch-export", "roto-brush"],
+      ["longs-shorts", "batch-export", "roto-brush", "captions", "voice", "effects", "caption-styles"],
     );
     for (const f of PREMIUM_FEATURES) {
       assert.ok(f.name.length > 0);
