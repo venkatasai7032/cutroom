@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { usePremiumStore } from "../../store/premiumStore";
 import { LANG_ORDER, LANGS, canSpeak } from "../../lib/langs";
 import { splitSentences, joinWithGap } from "../../lib/textChunks";
 import { synthesize } from "../../engine/tts";
@@ -208,6 +209,7 @@ export default function VoiceTools() {
 
   async function generate() {
     if (busy) return;
+    if (!usePremiumStore.getState().requirePremium("voice")) return;
     if (engine === "kokoro") return generateKokoro();
     if (engine === "piper-te") return generatePiper();
     const consented = await request();

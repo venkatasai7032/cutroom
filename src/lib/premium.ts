@@ -20,7 +20,14 @@ export const PREMIUM_PERIOD_LABEL = "month";
 export const PREMIUM_DAYS = 31;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type PremiumFeatureId = "longs-shorts" | "batch-export" | "roto-brush";
+export type PremiumFeatureId =
+  | "longs-shorts"
+  | "batch-export"
+  | "roto-brush"
+  | "captions"
+  | "voice"
+  | "effects"
+  | "caption-styles";
 
 export const PREMIUM_FEATURES: {
   id: PremiumFeatureId;
@@ -41,6 +48,26 @@ export const PREMIUM_FEATURES: {
     id: "roto-brush",
     name: "Roto Brush masks",
     blurb: "Paint-perfect subject masks for cutouts and blur backgrounds.",
+  },
+  {
+    id: "captions",
+    name: "Auto captions + Tenglish",
+    blurb: "Karaoke auto-captions in 8 languages, plus Roman-Telugu (Tenglish) mode.",
+  },
+  {
+    id: "voice",
+    name: "Neural voices",
+    blurb: "Kokoro + Telugu Piper + MMS narration rendered onto your timeline.",
+  },
+  {
+    id: "effects",
+    name: "Effects & VFX",
+    blurb: "One-tap effect presets and all 42 procedural VFX overlays.",
+  },
+  {
+    id: "caption-styles",
+    name: "Pro caption styles",
+    blurb: "Viral Pop, Hormozi, MrBeast and more trending caption packs.",
   },
 ];
 
