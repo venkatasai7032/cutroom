@@ -2,8 +2,11 @@
 
 import { create } from "zustand";
 import {
+  PREMIUM_DAYS,
   isPremiumActive,
-  premiumExpiryFrom,
+  nextExpiry,
+  parsePremiumPlan,
+  premiumPlan,
   premiumRedirectSucceeded,
   type PremiumFeatureId,
 } from "../lib/premium";
@@ -48,7 +51,7 @@ type PremiumState = {
   requirePremium: (feature: PremiumFeatureId) => boolean;
   openModal: (feature?: PremiumFeatureId | null) => void;
   closeModal: () => void;
-  activate: () => void;
+  activate: (days?: number) => void;
   clearJustActivated: () => void;
   /** If the URL carries ?premium=success (payment return), activate once. */
   consumeRedirect: () => boolean;
@@ -71,8 +74,8 @@ export const usePremiumStore = create<PremiumState>((set, get) => ({
   openModal: (feature = null) => set({ modalOpen: true, modalFeature: feature }),
   closeModal: () => set({ modalOpen: false, modalFeature: null }),
 
-  activate: () => {
-    const expiresAt = premiumExpiryFrom();
+  activate: (days: number = PREMIUM_DAYS) => {
+    const expiresAt = nextExpiry(get().expiresAt, Date.now(), days);
     saveExpiry(expiresAt);
     set({ expiresAt, justActivated: true, modalOpen: false, modalFeature: null });
   },
@@ -82,10 +85,11 @@ export const usePremiumStore = create<PremiumState>((set, get) => ({
   consumeRedirect: () => {
     if (typeof window === "undefined") return false;
     if (!premiumRedirectSucceeded(window.location.search)) return false;
-    get().activate();
+    get().activate(premiumPlan(parsePremiumPlan(window.location.search)).days);
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("premium");
+      url.searchParams.delete("plan");
       window.history.replaceState(null, "", url.toString());
     } catch {
       // history unavailable — activation already applied

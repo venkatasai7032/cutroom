@@ -1,12 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import { usePremiumStore } from "../../store/premiumStore";
 import {
-  PREMIUM_CHECKOUT_URL,
   PREMIUM_FEATURES,
   PREMIUM_PERIOD_LABEL,
+  PREMIUM_PLANS,
   PREMIUM_PRICE_LABEL,
+  checkoutUrlFor,
   premiumDaysLeft,
+  premiumPlan,
+  type PremiumPlanId,
 } from "../../lib/premium";
 
 /**
@@ -20,12 +24,15 @@ export default function PremiumModal() {
   const feature = usePremiumStore((s) => s.modalFeature);
   const expiresAt = usePremiumStore((s) => s.expiresAt);
   const justActivated = usePremiumStore((s) => s.justActivated);
+  const [planId, setPlanId] = useState<PremiumPlanId>("yearly");
   const closeModal = usePremiumStore((s) => s.closeModal);
   const clearJustActivated = usePremiumStore((s) => s.clearJustActivated);
 
   const active = usePremiumStore((s) => s.isActive());
   if (!open) return null;
   const wanted = PREMIUM_FEATURES.find((f) => f.id === feature);
+  const plan = premiumPlan(planId);
+  const checkoutUrl = checkoutUrlFor(planId);
 
   function close() {
     clearJustActivated();
@@ -50,7 +57,7 @@ export default function PremiumModal() {
               ⭐ Cutroom Premium
             </h2>
             <p className="mt-0.5 text-xs text-neutral-400">
-              {PREMIUM_PRICE_LABEL} / {PREMIUM_PERIOD_LABEL} · cancel anytime ·
+              from {PREMIUM_PRICE_LABEL}/{PREMIUM_PERIOD_LABEL} · cancel anytime ·
               basic editing stays free forever
             </p>
           </div>
@@ -80,6 +87,54 @@ export default function PremiumModal() {
           </p>
         ) : null}
 
+        <div
+          className="mt-4 grid grid-cols-3 gap-1.5"
+          role="radiogroup"
+          aria-label="Billing period"
+        >
+          {PREMIUM_PLANS.map((pl) => {
+            const selected = pl.id === planId;
+            return (
+              <button
+                key={pl.id}
+                role="radio"
+                aria-checked={selected}
+                onClick={() => setPlanId(pl.id)}
+                className={`relative min-h-[68px] rounded-xl border px-2.5 py-2 text-left ${
+                  selected
+                    ? "border-amber-300 bg-amber-300/10"
+                    : "border-white/10 bg-white/[0.03] hover:border-white/25"
+                }`}
+              >
+                {pl.bestValue ? (
+                  <span className="absolute -top-2 right-1.5 rounded bg-amber-300 px-1 py-px text-[8px] font-bold text-neutral-950">
+                    BEST VALUE
+                  </span>
+                ) : null}
+                <span className="block text-[11px] font-semibold text-neutral-300">
+                  {pl.name}
+                </span>
+                <span className="block text-base font-bold text-neutral-50">
+                  {pl.priceLabel}
+                  <span className="text-[11px] font-normal text-neutral-400">
+                    {" "}
+                    / {pl.periodLabel}
+                  </span>
+                </span>
+                {pl.saveLabel ? (
+                  <span className="block text-[10px] font-semibold text-emerald-300">
+                    {pl.saveLabel}
+                  </span>
+                ) : (
+                  <span className="block text-[10px] text-neutral-500">
+                    Flexible
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         <ul className="mt-4 space-y-2">
           {PREMIUM_FEATURES.map((f) => (
             <li
@@ -106,14 +161,14 @@ export default function PremiumModal() {
         </p>
 
         <div className="mt-4 flex gap-2">
-          {PREMIUM_CHECKOUT_URL ? (
+          {checkoutUrl ? (
             <a
-              href={PREMIUM_CHECKOUT_URL}
+              href={checkoutUrl}
               target="_blank"
               rel="noreferrer"
               className="flex min-h-[48px] flex-1 items-center justify-center rounded-xl bg-amber-300 px-4 py-2.5 text-sm font-bold text-neutral-950 hover:bg-amber-200"
             >
-              Go Premium — {PREMIUM_PRICE_LABEL}/{PREMIUM_PERIOD_LABEL}
+              {active ? "Extend Premium" : "Go Premium"} — {plan.priceLabel}/{plan.periodLabel}
             </a>
           ) : (
             <button
