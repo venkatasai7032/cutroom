@@ -10,6 +10,7 @@ import {
   type BatchProgress,
 } from "../../engine/batchExport";
 import { useEditorStore } from "../../store/editorStore";
+import { usePremiumStore } from "../../store/premiumStore";
 /** Export the same edit as Reels, square, portrait and landscape in one run. */
 export default function BatchExportPanel() {
 const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
@@ -27,6 +28,7 @@ const hasTimeline = useEditorStore((s) => s.timeline.length > 0);
 
   async function run() {
     if (busy || picked.length === 0) return;
+    if (!usePremiumStore.getState().requirePremium("batch-export")) return;
     setBusy(true);
     setMsg("");
     setJob(null);
