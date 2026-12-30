@@ -83,8 +83,8 @@ export function isPremiumActive(
 }
 
 /** Expiry timestamp for a fresh pass starting at `now`. */
-export function premiumExpiryFrom(now: number = Date.now()): number {
-  return now + PREMIUM_DAYS * DAY_MS;
+export function premiumExpiryFrom(now: number = Date.now(), days: number = PREMIUM_DAYS): number {
+  return now + days * DAY_MS;
 }
 
 /** Days remaining (rounded up), 0 when inactive/expired. */
@@ -94,6 +94,97 @@ export function premiumDaysLeft(
 ): number {
   if (!isPremiumActive(expiresAt, now)) return 0;
   return Math.ceil(((expiresAt as number) - now) / DAY_MS);
+}
+
+export type PremiumPlanId = "monthly" | "halfyear" | "yearly";
+
+export type PremiumPlan = {
+  id: PremiumPlanId;
+  name: string;
+  priceLabel: string;
+  periodLabel: string;
+  days: number;
+  saveLabel?: string;
+  bestValue?: boolean;
+};
+
+/** Billing periods. 6 months = $5 (save 17%), 1 year = $9 (save 25%). */
+export const PREMIUM_PLANS: PremiumPlan[] = [
+  {
+    id: "monthly",
+    name: "Monthly",
+    priceLabel: "$1",
+    periodLabel: "month",
+    days: PREMIUM_DAYS,
+  },
+  {
+    id: "halfyear",
+    name: "6 Months",
+    priceLabel: "$5",
+    periodLabel: "6 months",
+    days: 183,
+    saveLabel: "Save 17%",
+  },
+  {
+    id: "yearly",
+    name: "1 Year",
+    priceLabel: "$9",
+    periodLabel: "year",
+    days: 365,
+    saveLabel: "Save 25%",
+    bestValue: true,
+  },
+];
+
+export function premiumPlan(id: string | null | undefined): PremiumPlan {
+  return PREMIUM_PLANS.find((p) => p.id === id) ?? PREMIUM_PLANS[0]!;
+}
+
+/** Plan id from the payment return redirect (`?premium=success&plan=yearly`). */
+export function parsePremiumPlan(search: string): PremiumPlanId {
+  try {
+    return premiumPlan(new URLSearchParams(search).get("plan")).id;
+  } catch {
+    return "monthly";
+  }
+}
+
+/**
+ * Next expiry after (re)activating for `days`: stacks onto the current
+ * expiry when still active, otherwise starts fresh from `now`.
+ */
+export function nextExpiry(
+  current: number | null,
+  now: number,
+  days: number,
+): number {
+  const base = isPremiumActive(current, now) ? (current as number) : now;
+  return base + days * DAY_MS;
+}
+
+export type PremiumEnv = {
+  monthly?: string;
+  halfyear?: string;
+  yearly?: string;
+  legacy?: string;
+};
+
+/**
+ * Checkout URL for a plan. Env keys are read literally so Next inlines
+ * them at build time; tests can inject an env record instead.
+ */
+export function checkoutUrlFor(
+  plan: PremiumPlanId,
+  env: PremiumEnv = {
+    monthly: process.env.NEXT_PUBLIC_PREMIUM_CHECKOUT_URL_MONTHLY,
+    halfyear: process.env.NEXT_PUBLIC_PREMIUM_CHECKOUT_URL_HALF_YEAR,
+    yearly: process.env.NEXT_PUBLIC_PREMIUM_CHECKOUT_URL_YEARLY,
+    legacy: process.env.NEXT_PUBLIC_PREMIUM_CHECKOUT_URL,
+  },
+): string {
+  if (plan === "halfyear") return env.halfyear ?? "";
+  if (plan === "yearly") return env.yearly ?? "";
+  return env.monthly ?? env.legacy ?? "";
 }
 
 /**

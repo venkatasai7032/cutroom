@@ -3,9 +3,14 @@ import assert from "node:assert/strict";
 import {
   PREMIUM_DAYS,
   PREMIUM_FEATURES,
+  PREMIUM_PLANS,
+  checkoutUrlFor,
   isPremiumActive,
+  nextExpiry,
+  parsePremiumPlan,
   premiumDaysLeft,
   premiumExpiryFrom,
+  premiumPlan,
   premiumRedirectSucceeded,
 } from "../src/lib/premium.ts";
 
@@ -52,5 +57,63 @@ describe("PREMIUM_FEATURES", () => {
       assert.ok(f.name.length > 0);
       assert.ok(f.blurb.length > 0);
     }
+  });
+});
+
+describe("PREMIUM_PLANS", () => {
+  it("monthly $1/31d, halfyear $5/183d, yearly $9/365d", () => {
+    assert.deepEqual(
+      PREMIUM_PLANS.map((p) => [p.id, p.priceLabel, p.days]),
+      [
+        ["monthly", "$1", 31],
+        ["halfyear", "$5", 183],
+        ["yearly", "$9", 365],
+      ],
+    );
+    assert.equal(premiumPlan("yearly").bestValue, true);
+    assert.equal(premiumPlan("bogus").id, "monthly");
+    assert.equal(premiumPlan(null).id, "monthly");
+  });
+});
+
+describe("parsePremiumPlan", () => {
+  it("reads plan param, defaults monthly", () => {
+    assert.equal(parsePremiumPlan("?premium=success&plan=halfyear"), "halfyear");
+    assert.equal(parsePremiumPlan("?plan=yearly"), "yearly");
+    assert.equal(parsePremiumPlan("?premium=success"), "monthly");
+    assert.equal(parsePremiumPlan("?plan=nope"), "monthly");
+    assert.equal(parsePremiumPlan(""), "monthly");
+  });
+});
+
+describe("nextExpiry (stacking renewals)", () => {
+  const now = 1_700_000_000_000;
+  it("starts fresh when expired or absent", () => {
+    assert.equal(nextExpiry(null, now, 31), now + 31 * DAY);
+    assert.equal(nextExpiry(now - DAY, now, 31), now + 31 * DAY);
+  });
+  it("stacks onto remaining time when active", () => {
+    const current = now + 10 * DAY;
+    assert.equal(nextExpiry(current, now, 365), current + 365 * DAY);
+  });
+});
+
+describe("checkoutUrlFor", () => {
+  it("prefers per-plan URLs, legacy falls back to monthly only", () => {
+    const env = {
+      monthly: "https://pay.example/m",
+      halfyear: "https://pay.example/h",
+      yearly: "https://pay.example/y",
+      legacy: "https://pay.example/legacy",
+    };
+    assert.equal(checkoutUrlFor("monthly", env), "https://pay.example/m");
+    assert.equal(checkoutUrlFor("halfyear", env), "https://pay.example/h");
+    assert.equal(checkoutUrlFor("yearly", env), "https://pay.example/y");
+    assert.equal(
+      checkoutUrlFor("monthly", { legacy: "https://pay.example/legacy" }),
+      "https://pay.example/legacy",
+    );
+    assert.equal(checkoutUrlFor("yearly", { legacy: "x" }), "");
+    assert.equal(checkoutUrlFor("monthly", {}), "");
   });
 });
