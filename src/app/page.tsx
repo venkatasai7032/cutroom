@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import AdSlot from "@/components/ads/AdSlot";
 
 type FEATURE = {
   title: string;
@@ -447,6 +448,11 @@ export default function Home() {
           </div>
         </section>
 
+        <AdSlot
+          slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME}
+          className="mx-auto mt-16 w-full max-w-3xl px-2"
+        />
+
         {/* How it works */}
         <section id="how" className="scroll-mt-24 pt-28">
           <div className="mx-auto max-w-2xl text-center">
@@ -541,6 +547,11 @@ export default function Home() {
             </Link>
           </div>
         </section>
+
+        <AdSlot
+          slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME_2}
+          className="mx-auto mt-24 w-full max-w-3xl px-2"
+        />
 
         <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-white/5 pt-8 text-xs text-neutral-500">
           <span className="flex items-center gap-2">
