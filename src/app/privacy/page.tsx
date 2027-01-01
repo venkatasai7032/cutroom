@@ -37,9 +37,11 @@ export default function PrivacyPage() {
               No accounts, no tracking
             </h2>
             <p className="mt-1">
-              There is no sign-up, no login, no analytics, no advertising SDK
-              and no third-party tracking. The app does not collect, sell or
-              share personal data of any kind.
+              There is no sign-up, no login and no analytics. The free
+              tier may show advertising powered by Google AdSense (see the
+              Advertising section below); Premium removes ads completely.
+              The app itself does not collect, sell or share personal data
+              of any kind.
             </p>
           </div>
 
@@ -71,6 +73,36 @@ export default function PrivacyPage() {
               clearing its storage removes all of your data permanently. You
               can also export a project file (`.cutroom`) at any time to keep a
               copy.
+            </p>
+          </div>
+
+          <div>
+            <h2 className="font-semibold text-neutral-100">Advertising</h2>
+            <p className="mt-1">
+              On the free tier, this site shows ads served by Google
+              AdSense. Google and its partners may use cookies and similar
+              technologies to serve, measure and (where permitted)
+              personalise ads based on your visits to this and other sites.
+              Advertising never receives your media, projects or edits —
+              those stay on your device. Premium users see no ads and no
+              advertising cookies are set for them. You can learn how
+              Google uses data and opt out of personalised ads at{" "}
+              <span className="text-neutral-200">
+                myadcenter.google.com
+              </span>
+              .
+            </p>
+          </div>
+
+          <div>
+            <h2 className="font-semibold text-neutral-100">Payments</h2>
+            <p className="mt-1">
+              Premium checkout is handled by our payment provider (such as
+              the store you choose at checkout). Card, bank and UPI details
+              go directly to that provider — Cutroom never sees or stores
+              them. After a successful payment your browser only receives a
+              success flag, and your Premium expiry date is stored locally
+              on your own device.
             </p>
           </div>
 
