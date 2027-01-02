@@ -14,6 +14,7 @@ import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
 import { resolveRatio } from "../../lib/aspect";
 import { LOUDNESS_PRESETS } from "../../lib/loudnessPresets";
 import { segmentsToEdl } from "../../lib/edl";
+import AdSlot from "../ads/AdSlot";
 import { Input, CanvasSink, UrlSource, ALL_FORMATS } from "mediabunny";
 
 /** TS 5.9's lib.dom has FileSystem* types but not `window.showSaveFilePicker`. */
@@ -29,6 +30,13 @@ declare global {
       }
     ) => Promise<FileSystemFileHandle>;
   }
+}
+
+/** "45s" / "2m 05s" for the export elapsed/remaining labels. */
+function fmtDuration(totalSec: number): string {
+  const sec = Math.max(0, Math.round(totalSec));
+  if (sec < 60) return `${sec}s`;
+  return `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, "0")}s`;
 }
 
 const RESOLUTIONS = [
@@ -80,6 +88,21 @@ export default function ExportButton() {
   const busy = useExportStore((s) => s.running);
   const progress = useExportStore((s) => s.progress);
   const phase = useExportStore((s) => s.phase);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    const startedAt = Date.now();
+    const iv = setInterval(
+      () => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)),
+      500,
+    );
+    return () => clearInterval(iv);
+  }, [busy]);
+  const progressPct = Math.round(progress * 100);
+  const etaSec =
+    busy && progress > 0.03 && progress < 1 && elapsedSec >= 2
+      ? Math.round((elapsedSec * (1 - progress)) / progress)
+      : null;
   const error = useExportStore((s) => s.error);
   const warning = useExportStore((s) => s.warning);
   const paused = useExportStore((s) => s.paused);
@@ -660,16 +683,35 @@ export default function ExportButton() {
                 </div>
 
                 {(busy || progress > 0) && (
-                  <div>
-                    <div className="h-2 overflow-hidden rounded bg-neutral-800">
+                  <div className="rounded-xl border border-cyan-400/25 bg-cyan-400/5 px-3 py-3">
+                    <div className="flex items-end justify-between gap-3">
+                      <p className="text-sm font-semibold text-neutral-100">
+                        {phase || "Exporting"}
+                      </p>
+                      <p className="text-3xl leading-none font-bold text-cyan-300">
+                        {progressPct}%
+                      </p>
+                    </div>
+                    <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-neutral-800">
                       <div
-                        className="h-full bg-cyan-400 transition-all"
-                        style={{ width: `${Math.round(progress * 100)}%` }}
+                        className="h-full bg-cyan-400 transition-all duration-300"
+                        style={{ width: `${progressPct}%` }}
                       />
                     </div>
-                    <p className="mt-1 text-neutral-400">
-                      {phase} {Math.round(progress * 100)}%
-                    </p>
+                    {busy ? (
+                      <p className="mt-1.5 text-[11px] text-neutral-400">
+                        {fmtDuration(elapsedSec)} elapsed
+                        {etaSec !== null
+                          ? ` · about ${fmtDuration(etaSec)} left`
+                          : ""}
+                      </p>
+                    ) : null}
+                    {busy && (
+                      <AdSlot
+                        slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EXPORT}
+                        className="mt-3"
+                      />
+                    )}
                   </div>
                 )}
 

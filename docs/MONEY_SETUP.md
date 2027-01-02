@@ -8,8 +8,14 @@ website over HTTPS.
 ## 1. Ads (Google AdSense)
 
 App-side ready: `src/lib/ads.ts` + `src/components/ads/AdSlot.tsx`.
-Ads render **only** when env vars are set; Premium users never see ads.
-Slots: homepage ×2, projects page ×1. No ads inside the editor canvas.
+Ads render **only** when env vars are set, and only in one place: the
+export dialog, while a video is rendering next to the progress
+percentage. Free and Premium users see them equally; the ad disappears
+when rendering finishes, and exporting is never slowed to extend it.
+Cutroom ships as an app only — there is no marketing website, so there
+are no homepage/page ads. (For a Play Store native build, Google
+requires AdMob in-app ads instead of web AdSense tags in a WebView —
+swap the network then, keeping the same export-dialog placement.)
 
 Steps for the owner:
 
@@ -19,14 +25,12 @@ Steps for the owner:
 2. Create an account at <https://adsense.google.com> with a Google
    account; add your domain and request review (approval can take
    days to ~2 weeks).
-3. After approval, copy your publisher id (`ca-pub-…`) and create three
-   **responsive/display** ad units (home, home-bottom, projects).
+3. After approval, copy your publisher id (`ca-pub-…`) and create one
+   **responsive/display** ad unit for the export dialog.
 4. Set in the hosting dashboard (Vercel → Settings → Environment
    Variables) and redeploy:
    - `NEXT_PUBLIC_ADSENSE_CLIENT`
-   - `NEXT_PUBLIC_ADSENSE_SLOT_HOME`
-   - `NEXT_PUBLIC_ADSENSE_SLOT_HOME_2`
-   - `NEXT_PUBLIC_ADSENSE_SLOT_PROJECTS`
+   - `NEXT_PUBLIC_ADSENSE_SLOT_EXPORT`
 5. AdSense payouts: add your bank account + tax info inside AdSense
    when earnings cross its threshold, and verify your identity/address
    (PIN by post) before the payment threshold.

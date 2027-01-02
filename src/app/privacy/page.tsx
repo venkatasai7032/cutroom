@@ -37,11 +37,11 @@ export default function PrivacyPage() {
               No accounts, no tracking
             </h2>
             <p className="mt-1">
-              There is no sign-up, no login and no analytics. The free
-              tier may show advertising powered by Google AdSense (see the
-              Advertising section below); Premium removes ads completely.
-              The app itself does not collect, sell or share personal data
-              of any kind.
+              There is no sign-up, no login and no analytics. Advertising
+              appears only inside the export dialog while a video is
+              rendering (see the Advertising section below). The app
+              itself does not collect, sell or share personal data of any
+              kind.
             </p>
           </div>
 
@@ -79,13 +79,15 @@ export default function PrivacyPage() {
           <div>
             <h2 className="font-semibold text-neutral-100">Advertising</h2>
             <p className="mt-1">
-              On the free tier, this site shows ads served by Google
-              AdSense. Google and its partners may use cookies and similar
+              While a video is exporting, the export dialog shows ads
+              served by Google AdSense next to the rendering progress. Google and its partners may use cookies and similar
               technologies to serve, measure and (where permitted)
               personalise ads based on your visits to this and other sites.
               Advertising never receives your media, projects or edits —
-              those stay on your device. Premium users see no ads and no
-              advertising cookies are set for them. You can learn how
+              those stay on your device. Ads never appear while you are
+              editing, they are shown only during rendering — equally for
+              free and Premium users — and exporting is never slowed down
+              to extend them. You can learn how
               Google uses data and opt out of personalised ads at{" "}
               <span className="text-neutral-200">
                 myadcenter.google.com
