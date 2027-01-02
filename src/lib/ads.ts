@@ -4,12 +4,10 @@
  * Ads are OFF until the owner creates an AdSense account, gets the site
  * approved, creates ad units, and sets:
  *   NEXT_PUBLIC_ADSENSE_CLIENT=ca-pub-XXXXXXXXXXXXXXXX
- *   NEXT_PUBLIC_ADSENSE_SLOT_HOME=1234567890   (homepage unit 1)
- *   NEXT_PUBLIC_ADSENSE_SLOT_HOME_2=1234567890 (homepage unit 2)
- *   NEXT_PUBLIC_ADSENSE_SLOT_PROJECTS=1234567890
+ *   NEXT_PUBLIC_ADSENSE_SLOT_EXPORT=1234567890 (export-dialog unit)
  * at build time (these are `NEXT_PUBLIC_*`, so changing them needs a
- * rebuild/redeploy). Premium users never see ads — ad-free is part of
- * the Premium perk, enforced in the AdSlot component.
+ * rebuild/redeploy). The single placement is the export dialog while a
+ * video renders, for free and Premium users alike.
  */
 
 export type AdSenseEnv = {

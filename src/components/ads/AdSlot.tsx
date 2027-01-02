@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { adsenseClientId, adsenseScriptUrl } from "../../lib/ads";
-import { usePremiumStore } from "../../store/premiumStore";
 
 declare global {
   interface Window {
@@ -29,6 +28,12 @@ function loadAdSenseScript(clientId: string): Promise<void> {
   return scriptPromise;
 }
 
+/**
+ * One ad unit. Currently used only inside the export dialog while a
+ * video renders — shown to free and Premium users alike, and gone the
+ * moment rendering finishes. Renders nothing until AdSense env vars
+ * are configured (see src/lib/ads.ts).
+ */
 export default function AdSlot({
   slotId,
   className,
@@ -37,9 +42,8 @@ export default function AdSlot({
   slotId?: string;
   className?: string;
 }) {
-  const premiumActive = usePremiumStore((s) => s.isActive());
   const clientId = adsenseClientId();
-  const enabled = Boolean(clientId && slotId) && !premiumActive;
+  const enabled = Boolean(clientId && slotId);
 
   useEffect(() => {
     if (!enabled || !clientId || !slotId) return;
