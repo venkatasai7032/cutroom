@@ -14,7 +14,7 @@ import { SIZE_CHIPS, planForSize } from "../../lib/exportSize";
 import { resolveRatio } from "../../lib/aspect";
 import { LOUDNESS_PRESETS } from "../../lib/loudnessPresets";
 import { segmentsToEdl } from "../../lib/edl";
-import AdSlot from "../ads/AdSlot";
+import ExportAd from "../ads/ExportAd";
 import { Input, CanvasSink, UrlSource, ALL_FORMATS } from "mediabunny";
 
 /** TS 5.9's lib.dom has FileSystem* types but not `window.showSaveFilePicker`. */
@@ -707,10 +707,7 @@ export default function ExportButton() {
                       </p>
                     ) : null}
                     {busy && (
-                      <AdSlot
-                        slotId={process.env.NEXT_PUBLIC_ADSENSE_SLOT_EXPORT}
-                        className="mt-3"
-                      />
+                      <ExportAd />
                     )}
                   </div>
                 )}
