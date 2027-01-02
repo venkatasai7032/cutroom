@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
-import { usePremiumStore } from "../../store/premiumStore";
 import {
   VFX_CATEGORIES,
   VFX_VARIANTS,
@@ -45,7 +44,6 @@ export default function VfxPanel() {
 
   function add(variant: VfxVariant) {
     if (!hasTimeline) return;
-    if (!usePremiumStore.getState().requirePremium("effects")) return;
     const st = useEditorStore.getState();
     st.setPlaying(false);
     const assetId = crypto.randomUUID();

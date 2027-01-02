@@ -30,7 +30,7 @@ function loadAdSenseScript(clientId: string): Promise<void> {
 
 /**
  * One ad unit. Currently used only inside the export dialog while a
- * video renders — shown to free and Premium users alike, and gone the
+ * video renders — shown to every user, and gone the
  * moment rendering finishes. Renders nothing until AdSense env vars
  * are configured (see src/lib/ads.ts).
  */

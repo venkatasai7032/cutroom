@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { analyzeShorts, buildAndExportShorts } from "../../engine/shorts";
-import { usePremiumStore } from "../../store/premiumStore";
 import { fmtTime } from "../../lib/timeline";
 import type { ShortCandidate } from "../../lib/shorts";
 import { useModelConsent } from "../../lib/useModelConsent";
@@ -42,7 +41,6 @@ export default function LongShortsPanel() {
 
   async function analyze() {
     if (busy) return;
-    if (!usePremiumStore.getState().requirePremium("longs-shorts")) return;
     setBusy(true);
     setError("");
     setStatus("Analyzing your video…");
@@ -124,7 +122,6 @@ export default function LongShortsPanel() {
     });
   }
 
-  const premiumActive = usePremiumStore((s) => s.isActive());
   const check = "flex items-center gap-2 text-xs text-neutral-300";
   const box = "h-3.5 w-3.5 accent-cyan-400";
   const select =
@@ -136,7 +133,7 @@ export default function LongShortsPanel() {
         onClick={() => setOpen((v) => !v)}
         className="flex min-h-[44px] w-full items-center justify-between px-3 py-2 text-sm font-semibold hover:text-fuchsia-400"
       >
-        <span>🎬 Long video → Shorts{!premiumActive ? <span className="ml-1 rounded bg-amber-300 px-1 py-0.5 text-[9px] font-bold text-neutral-950">PRO</span> : null}</span>
+        <span>🎬 Long video → Shorts</span>
         <span className="text-neutral-500">{open ? "−" : "+"}</span>
       </button>
       {open && (

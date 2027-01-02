@@ -11,15 +11,12 @@ export type CaptionPreset = {
   id: string;
   name: string;
   blurb: string;
-  /** Premium-only look (upgrade sheet gates applying it). */
-  premium?: boolean;
   patch: Partial<Omit<TextOverlay, "id" | "text" | "start" | "duration" | "words">>;
 };
 
 export const CAPTION_PRESETS: CaptionPreset[] = [
   {
     id: "viral-pop",
-    premium: true,
     name: "Viral Pop",
     blurb: "Word-by-word karaoke pop in yellow — the #1 Shorts look.",
     patch: {
@@ -43,7 +40,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "hormozi",
-    premium: true,
     name: "Hormozi Blocks",
     blurb: "Chunky white caps, thick outline, karaoke colour sweep.",
     patch: {
@@ -67,7 +63,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "mrbeast",
-    premium: true,
     name: "MrBeast",
     blurb: "Big yellow words, black outline — maximum thumbnail energy.",
     patch: {
@@ -112,7 +107,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "highlight",
-    premium: true,
     name: "Highlight",
     blurb: "Yellow marker plate, black text — study-notes energy.",
     patch: {
@@ -135,7 +129,7 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   {
     id: "minimal",
     name: "Minimal",
-    blurb: "Soft white text, gentle fade. Premium/calm channels.",
+    blurb: "Soft white text, gentle fade. calm channels.",
     patch: {
       bold: false,
       color: "#ffffff",
@@ -157,7 +151,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
     id: "neon-nights",
     name: "Neon Nights",
     blurb: "Cyan glow outline + underline karaoke. Night-drive energy.",
-    premium: true,
     patch: {
       bold: true,
       color: "#a5f3fc",
@@ -181,7 +174,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
     id: "gradient-pop",
     name: "Gradient Pop",
     blurb: "Magenta karaoke box pop — loud, fun, Gen-Z favourite.",
-    premium: true,
     patch: {
       bold: true,
       color: "#ffffff",
@@ -202,7 +194,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "cinematic-serif",
-    premium: true,
     name: "Cinematic Serif",
     blurb: "Elegant serif lower-third for films, travel and quotes.",
     patch: {
@@ -225,7 +216,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "pixel-arcade",
-    premium: true,
     name: "Pixel Arcade",
     blurb: "Green mono text on black plate — retro gaming captions.",
     patch: {
@@ -248,7 +238,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "underline-pro",
-    premium: true,
     name: "Underline Pro",
     blurb: "Clean underline karaoke in cyan — professional explainer look.",
     patch: {
@@ -271,7 +260,6 @@ export const CAPTION_PRESETS: CaptionPreset[] = [
   },
   {
     id: "typewriter",
-    premium: true,
     name: "Typewriter",
     blurb: "Cream mono typewriter reveal — storytelling and vlogs.",
     patch: {

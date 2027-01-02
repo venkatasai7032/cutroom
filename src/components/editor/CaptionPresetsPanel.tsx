@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useProjectStore } from "../../store/projectStore";
 import { CAPTION_PRESETS, presetPatch } from "../../lib/captionPresets";
-import { usePremiumStore } from "../../store/premiumStore";
 import { hasTeluguScript, toTenglish } from "../../lib/tenglish";
 import { resolveRatio } from "../../lib/aspect";
 
@@ -20,15 +19,10 @@ export default function CaptionPresetsPanel() {
     (s) => s.texts.filter((t) => (t.words?.length ?? 0) > 0).length,
   );
 
-  const premiumActive = usePremiumStore((s) => s.isActive());
-
   function apply(presetId: string) {
     const st = useEditorStore.getState();
     const preset = CAPTION_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    if (preset.premium && !usePremiumStore.getState().requirePremium("caption-styles")) {
-      return;
-    }
     const r = resolveRatio(useProjectStore.getState().aspect, null);
     const aw = Math.max(r, 1);
     const ah = Math.max(1 / Math.max(r, 0.01), 1);
@@ -48,7 +42,6 @@ export default function CaptionPresetsPanel() {
   }
 
   function convertTenglish() {
-    if (!usePremiumStore.getState().requirePremium("captions")) return;
     const st = useEditorStore.getState();
     let n = 0;
     for (const tx of st.texts) {
@@ -92,11 +85,6 @@ export default function CaptionPresetsPanel() {
               >
                 <span className="block text-xs font-bold text-neutral-100">
                   {p.name}
-                  {p.premium && !premiumActive ? (
-                    <span className="ml-1 rounded bg-amber-300 px-1 py-0.5 text-[9px] font-bold text-neutral-950">
-                      PRO
-                    </span>
-                  ) : null}
                 </span>
                 <span className="block truncate text-[10px] text-neutral-500">
                   {p.blurb}
@@ -106,7 +94,7 @@ export default function CaptionPresetsPanel() {
           </div>
           <button
             onClick={convertTenglish}
-            disabled={!premiumActive && captionCount === 0}
+            disabled={captionCount === 0}
             className="min-h-[40px] w-full rounded bg-fuchsia-400/15 px-2.5 py-1.5 text-xs font-semibold text-fuchsia-200 hover:bg-fuchsia-400/25 disabled:opacity-40"
           >
             Convert captions to Tenglish (Roman Telugu)
