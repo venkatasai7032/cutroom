@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AspectSelect from "./AspectSelect";
 import ExportButton from "./ExportButton";
-import PremiumButton, { PremiumActivator } from "./PremiumButton";
-import PremiumModal from "./PremiumModal";
 import MediaPanel from "./MediaPanel";
 import PreviewPlayer from "./PreviewPlayer";
 import PropertiesPanel from "./PropertiesPanel";
@@ -69,8 +67,6 @@ export default function EditorLayout() {
       <div className="grid h-screen grid-rows-[48px_1fr_260px] bg-neutral-950 text-neutral-100">
         <CommandPalette />
         <EditorTour />
-        <PremiumActivator />
-        <PremiumModal />
         <ExportMonitor />
         <header className="flex items-center justify-between border-b border-neutral-800 px-4">
           <Logo />
@@ -91,8 +87,6 @@ export default function EditorLayout() {
               Projects
             </Link>
             <AspectSelect />
-            <PremiumButton />
-            <PremiumButton />
             <ExportButton />
           </div>
         </header>
@@ -120,8 +114,6 @@ export default function EditorLayout() {
     <div className="w-full max-w-[100vw] grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[48px_minmax(0,1fr)_200px_auto] bg-neutral-950 text-neutral-100 overflow-hidden">
       <CommandPalette />
         <EditorTour />
-        <PremiumActivator />
-        <PremiumModal />
 
       {/* Single hidden file input for all mobile media import. */}
       <MobileFileInput />

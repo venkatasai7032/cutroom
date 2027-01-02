@@ -7,7 +7,7 @@
  *   NEXT_PUBLIC_ADSENSE_SLOT_EXPORT=1234567890 (export-dialog unit)
  * at build time (these are `NEXT_PUBLIC_*`, so changing them needs a
  * rebuild/redeploy). The single placement is the export dialog while a
- * video renders, for free and Premium users alike.
+ * video renders, for every user.
  */
 
 export type AdSenseEnv = {

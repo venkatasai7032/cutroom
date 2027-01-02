@@ -86,8 +86,8 @@ export default function PrivacyPage() {
               personalise ads based on your visits to this and other sites.
               Advertising never receives your media, projects or edits —
               those stay on your device. Ads never appear while you are
-              editing, they are shown only during rendering — equally for
-              free and Premium users — and exporting is never slowed down
+              editing, they are shown only during rendering — for every
+              user — and exporting is never slowed down
               to extend them. You can learn how
               Google uses data and opt out of personalised ads at{" "}
               <span className="text-neutral-200">
@@ -97,17 +97,6 @@ export default function PrivacyPage() {
             </p>
           </div>
 
-          <div>
-            <h2 className="font-semibold text-neutral-100">Payments</h2>
-            <p className="mt-1">
-              Premium checkout is handled by our payment provider (such as
-              the store you choose at checkout). Card, bank and UPI details
-              go directly to that provider — Cutroom never sees or stores
-              them. After a successful payment your browser only receives a
-              success flag, and your Premium expiry date is stored locally
-              on your own device.
-            </p>
-          </div>
 
           <div>
             <h2 className="font-semibold text-neutral-100">Contact</h2>

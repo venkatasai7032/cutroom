@@ -4,7 +4,6 @@ import { useState } from "react";
 import { generateCaptions } from "../../engine/captions";
 import { useEditorStore } from "../../store/editorStore";
 import { useModelConsent } from "../../lib/useModelConsent";
-import { usePremiumStore } from "../../store/premiumStore";
 import { toTenglish } from "../../lib/tenglish";
 import { ModelDownloadDialog } from "./ModelDownloadDialog";
 
@@ -30,7 +29,6 @@ export default function CaptionsButton() {
   }
 
   async function start() {
-    if (!usePremiumStore.getState().requirePremium("captions")) return;
     const consented = await request();
     if (!consented) return; // user cancelled — abort cleanly, no error toast
     setBusy(true);
@@ -79,14 +77,13 @@ export default function CaptionsButton() {
     <>
       <button
         onClick={async () => {
-          if (!usePremiumStore.getState().requirePremium("captions")) return;
           const consented = await request();
           if (!consented) return;
           openDialog();
         }}
         className="rounded bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700"
       >
-        Auto captions ⭐PRO
+        Auto captions
         {ready && (
           <span className="ml-2 inline-flex items-center gap-1 rounded bg-cyan-900/60 px-1.5 py-0.5 text-[10px] text-cyan-300">
             • Ready offline

@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import { useEditorStore } from "../../store/editorStore";
 import { useAiStore } from "../../store/aiStore";
-import { usePremiumStore } from "../../store/premiumStore";
 import { preloadCutout } from "../../engine/cutout";
 import { useModelConsent } from "../../lib/useModelConsent";
 import { ModelDownloadDialog } from "./ModelDownloadDialog";
@@ -40,7 +39,6 @@ export default function RotoBrushControls({ segId }: { segId: string }) {
 
   async function handleToggle() {
     if (!enabled) {
-      if (!usePremiumStore.getState().requirePremium("roto-brush")) return;
       const consented = await request();
       if (!consented) return;
       st().setRotoMode(segId, roto ?? defaultRoto());
