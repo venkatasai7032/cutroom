@@ -13,6 +13,7 @@
     "check-fonts": "node scripts/check-fonts.mjs"
   },
   "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
     "@capacitor/android": "^8.6.3",
     "@capacitor/core": "^8.6.3",
     "@huggingface/transformers": "^4.3.1",

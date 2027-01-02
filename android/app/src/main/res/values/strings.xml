@@ -4,4 +4,8 @@
     <string name="title_activity_main">Cutroom</string>
     <string name="package_name">com.cutroom.app</string>
     <string name="custom_url_scheme">com.cutroom.app</string>
+    <!-- AdMob application ID. TEST ID ONLY (committed): replace with the
+         real AdMob App ID (ca-app-pub-...~...) from admob.google.com
+         before any release build. See docs/MONEY_SETUP.md. -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
 </resources>

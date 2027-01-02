@@ -79,8 +79,9 @@ export default function PrivacyPage() {
           <div>
             <h2 className="font-semibold text-neutral-100">Advertising</h2>
             <p className="mt-1">
-              While a video is exporting, the export dialog shows ads
-              served by Google AdSense next to the rendering progress. Google and its partners may use cookies and similar
+              While a video is exporting, the export dialog shows Google
+              ads next to the rendering progress — AdSense on the web
+              build, AdMob in the Android app. Google and its partners may use cookies and similar
               technologies to serve, measure and (where permitted)
               personalise ads based on your visits to this and other sites.
               Advertising never receives your media, projects or edits —

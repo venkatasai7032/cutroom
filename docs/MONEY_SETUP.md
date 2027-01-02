@@ -5,35 +5,50 @@ external accounts. **Never share bank details, PAN, passwords or OTPs
 with anyone (including chat/AI)** — they go only into the provider's own
 website over HTTPS.
 
-## 1. Ads (Google AdSense)
+## 1. Ads — AdMob in the app (AdSense fallback on web)
 
-App-side ready: `src/lib/ads.ts` + `src/components/ads/AdSlot.tsx`.
-Ads render **only** when env vars are set, and only in one place: the
-export dialog, while a video is rendering next to the progress
-percentage. Free and Premium users see them equally; the ad disappears
-when rendering finishes, and exporting is never slowed to extend it.
-Cutroom ships as an app only — there is no marketing website, so there
-are no homepage/page ads. (For a Play Store native build, Google
-requires AdMob in-app ads instead of web AdSense tags in a WebView —
-swap the network then, keeping the same export-dialog placement.)
+Cutroom ships as an app only, and Google does not allow web AdSense
+tags inside a packaged app's WebView. So:
 
-Steps for the owner:
+- **Android app (Capacitor):** AdMob banner during export, via
+  `@capacitor-community/admob` (`src/components/ads/ExportAd.tsx`).
+  Consent is requested first; the banner appears only when ads may be
+  requested, and is removed when rendering finishes.
+- **Web/PWA build:** the AdSense slot in the same export dialog
+  (`src/lib/ads.ts`), unchanged.
+- Free and Premium users see ads equally, only while rendering.
+  Exporting is never slowed to extend ad time.
 
-1. Deploy the site on your own domain first (AdSense rejects
-   `vercel.app` preview domains in most cases) and confirm the
-   `/privacy` page loads.
-2. Create an account at <https://adsense.google.com> with a Google
-   account; add your domain and request review (approval can take
-   days to ~2 weeks).
-3. After approval, copy your publisher id (`ca-pub-…`) and create one
-   **responsive/display** ad unit for the export dialog.
-4. Set in the hosting dashboard (Vercel → Settings → Environment
-   Variables) and redeploy:
-   - `NEXT_PUBLIC_ADSENSE_CLIENT`
-   - `NEXT_PUBLIC_ADSENSE_SLOT_EXPORT`
-5. AdSense payouts: add your bank account + tax info inside AdSense
-   when earnings cross its threshold, and verify your identity/address
-   (PIN by post) before the payment threshold.
+### Owner process in AdMob (account already exists)
+
+1. Open <https://admob.google.com> → **Apps** → **Add app**.
+2. Platform **Android**, app linked to Play Store? Choose **No** for
+   now (switch after the Play listing exists).
+3. App name `Cutroom`, **package name `com.cutroom.app`** (must match
+   `android/app/build.gradle` `applicationId`), category video/photo.
+4. AdMob shows your **App ID** (`ca-app-pub-…~…`) — copy it.
+   It must match `admob_app_id` in
+   `android/app/src/main/res/values/strings.xml` (a Google TEST id is
+   committed there for dev builds — replace before release).
+5. **Monetize → Ad units → + Create ad unit → Banner**, name it
+   `Export banner`, format **Anchored adaptive**, create. Copy the
+   **Ad Unit ID** (`ca-app-pub-…/…`).
+6. Send both IDs to the developer (they are not secrets — they appear
+   in every ad request) to set:
+   - `NEXT_PUBLIC_ADMOB_APP_ID_ANDROID` (hosting env, for app-side checks)
+   - `NEXT_PUBLIC_ADMOB_BANNER_UNIT_ID` (hosting env)
+   - `admob_app_id` in `strings.xml` (native side), then `npx cap sync android`
+     and a release build.
+7. **Payments:** in AdMob → Payments, complete the payments profile
+   (tax info, then bank account) when prompted. Payouts have a
+   **$100 threshold** and arrive monthly after verification — bank
+   details go only into AdMob's own pages.
+8. Before the Play Store release, host an **app-ads.txt** file on your
+   developer domain listing your AdMob publisher id (AdMob → Apps →
+   app-ads.txt shows the exact line).
+
+Test builds keep working with no ids at all: no banner unit id means
+no native ads, and exporting is unaffected either way.
 
 ## 2. Premium payments
 
