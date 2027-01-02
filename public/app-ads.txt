@@ -1,0 +1,2 @@
+# Replace the comment below with your real AdMob publisher line (see docs/DEPLOY_FREE.md):
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
